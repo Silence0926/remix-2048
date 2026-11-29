@@ -509,3 +509,36 @@ test("Freeze use can be undone with its duration and charge restored", () => {
   assert.equal(game.freezeUses, 1);
   assert.equal(game.lastState, null);
 });
+
+
+test("Timed-mode undo restores the board without refunding elapsed time", () => {
+  const game = makeStatefulGame([[2, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  const previous = game.snapshotState();
+  game.lastState = previous;
+  game.score = 44;
+  game.remainingTime = 51;
+  game.stopTimer = () => { game.timerStopped = true; };
+  game.startTimer = () => { game.timerRestarted = true; };
+  game.renderAll = () => {};
+
+  game.undoMove();
+
+  assert.equal(game.score, previous.score);
+  assert.equal(game.remainingTime, 51);
+  assert.equal(game.timerStopped, true);
+  assert.equal(game.timerRestarted, true);
+  assert.equal(game.lastState, null);
+});
+
+test("undo cannot restore a round after game over", () => {
+  const game = makeStatefulGame([[2, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  const previous = game.snapshotState();
+  game.lastState = previous;
+  game.gameOver = true;
+  game.renderAll = () => { throw new Error("game-over undo must not render"); };
+
+  game.undoMove();
+
+  assert.equal(game.lastState, previous);
+  assert.equal(game.gameOver, true);
+});
