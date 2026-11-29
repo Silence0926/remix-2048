@@ -1672,7 +1672,8 @@ class Remix2048Web {
 
   createRoundCompletionRecord() {
     const id = this.createSessionOwnerId();
-    const roundTile = Math.max(this.readNonNegativeInteger(this.maxTile), ...this.grid.flat().map((tile) => this.readNonNegativeInteger(tile)));
+    const boardTiles = Array.isArray(this.grid) ? this.grid.flat() : [];
+    const roundTile = Math.max(this.readNonNegativeInteger(this.maxTile), ...boardTiles.map((tile) => this.readNonNegativeInteger(tile)));
     return {
       id,
       at: new Date().toISOString(),
