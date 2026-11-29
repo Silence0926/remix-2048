@@ -192,7 +192,8 @@ class Remix2048Web {
 
   readNonNegativeInteger(value, fallback = 0) {
     const parsed = typeof value === "number" ? value : Number(value);
-    return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : fallback;
+    const integer = Math.floor(parsed);
+    return Number.isFinite(parsed) && integer >= 0 && Number.isSafeInteger(integer) ? integer : fallback;
   }
 
   bindEvents() {
