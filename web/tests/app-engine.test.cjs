@@ -2066,6 +2066,74 @@ test("storage wrappers contain a throwing localStorage property getter", () => {
 });
 
 
+test("canonical progression read failure blocks commits instead of treating records as missing", () => {
+  const game = Object.create(Game.prototype);
+  const original = sandbox.localStorage;
+  const values = new Map();
+  let writes = 0;
+  sandbox.localStorage = {
+    getItem(key) {
+      if (key === "remix2048_progress_v2") throw new Error("SecurityError");
+      return values.has(key) ? values.get(key) : null;
+    },
+    setItem(key, value) { writes += 1; values.set(key, String(value)); }
+  };
+  const payload = {
+    stats: { games: 0, totalMoves: 0, bestScore: 0, bestTile: 0, totalScore: 0, bestCombo: 0, totalMerges: 0 },
+    history: [], achievements: [], completedRoundIds: []
+  };
+  assert.equal(game.commitUnifiedProgress(payload), false);
+  assert.equal(writes, 0);
+  assert.equal(game.readUnifiedProgressEnvelope().source, "unavailable");
+  sandbox.localStorage = original;
+});
+
+test("backup read failure blocks progression replacement even when primary is readable", () => {
+  const game = Object.create(Game.prototype);
+  const original = sandbox.localStorage;
+  const payload = {
+    stats: { games: 2, totalMoves: 4, bestScore: 20, bestTile: 8, totalScore: 30, bestCombo: 1, totalMerges: 2 },
+    history: [], achievements: [], completedRoundIds: []
+  };
+  const envelope = { version: 2, revision: 4, checksum: game.checksumProgressPayload(payload), data: payload };
+  const primaryRaw = JSON.stringify(envelope);
+  let writes = 0;
+  sandbox.localStorage = {
+    getItem(key) {
+      if (key === "remix2048_progress_v2") return primaryRaw;
+      if (key === "remix2048_progress_v2_backup") throw new Error("SecurityError");
+      return null;
+    },
+    setItem() { writes += 1; }
+  };
+  const next = { ...payload, stats: { ...payload.stats, games: 3 } };
+  assert.equal(game.commitUnifiedProgress(next), false);
+  assert.equal(writes, 0);
+  sandbox.localStorage = original;
+});
+
+test("pending completion remains intact when canonical progress cannot be read", () => {
+  const game = Object.create(Game.prototype);
+  const original = sandbox.localStorage;
+  const pending = { id: "read-blocked-pending", at: "2026-11-29T10:00:00.000Z", score: 30, mode: "Classic", size: 4, moves: 3, highestTile: 8, bestCombo: 1, merges: 1, tasksCompleted: 0 };
+  const values = new Map([["remix2048_pending_completion_v1", JSON.stringify(pending)]]);
+  game.canMutateSession = () => true;
+  game.toast = () => {};
+  game.playSound = () => {};
+  sandbox.localStorage = {
+    getItem(key) {
+      if (key === "remix2048_progress_v2" || key === "remix2048_progress_v2_backup") throw new Error("SecurityError");
+      return values.has(key) ? values.get(key) : null;
+    },
+    setItem(key, value) { values.set(key, String(value)); },
+    removeItem(key) { values.delete(key); }
+  };
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(values.has("remix2048_pending_completion_v1"), true);
+  assert.equal(values.has("remix2048_progress_v2"), false);
+  sandbox.localStorage = original;
+});
+
 test("progression commit continues from the verified backup revision after primary corruption", () => {
   const game = Object.create(Game.prototype);
   game.getAchievementDefinitions = () => [{ id: "first-round" }];
