@@ -978,7 +978,7 @@ test("local history rejects malformed rows and normalizes numeric fields", () =>
     { at: "2026-11-29T00:00:00.000Z", mode: "Unknown", size: 4 },
     { at: "2026-11-29T00:00:00.000Z", mode: "Daily", size: 4, score: -9, moves: "5", highestTile: "NaN" }
   ])]]), getItem(key) { return this.values.has(key) ? this.values.get(key) : null; } };
-  assert.deepEqual(Array.from(game.getLocalHistory()), [{
+  assert.deepEqual(JSON.parse(JSON.stringify(game.getLocalHistory())), [{
     at: "2026-11-29T00:00:00.000Z", score: 0, mode: "Daily", size: 4, moves: 5,
     highestTile: 0, bestCombo: 0, merges: 0, tasksCompleted: 0
   }]);
