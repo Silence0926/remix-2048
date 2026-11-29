@@ -227,9 +227,13 @@ class Remix2048Web {
     this.documentVisibilityHandler = () => {
       if (this.modeName !== "Timed" || this.gameOver || this.isPaused) return;
       this.syncTimedClock();
-      if (!this.gameOver) this.saveActiveSession();
+      if (!this.gameOver && this.sessionOwnership === "owner") {
+        this.saveActiveSession();
+        if (document.visibilityState === "visible" && !this.timerId) this.startTimer();
+      }
     };
     document.addEventListener("visibilitychange", this.documentVisibilityHandler);
+    document.addEventListener("resume", () => this.resumeAfterSuspension());
     window.addEventListener("pagehide", () => this.handlePageHide());
     window.addEventListener("pageshow", (event) => this.handlePageShow(event));
     document.addEventListener("freeze", () => this.persistBeforeSuspension());
@@ -254,7 +258,7 @@ class Remix2048Web {
         this.sessionOwnershipChannel.addEventListener("message", (event) => {
           const message = event.data;
           if (this.sessionOwnership === "owner" && message && message.type === "observer-ready" && message.protocol === 1) {
-            this.publishSessionPreview();
+            this.sendOwnerHandshake();
             return;
           }
           if (this.sessionOwnership !== "observer") return;
@@ -303,6 +307,25 @@ class Remix2048Web {
   createSessionOwnerId() {
     if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
     return `owner-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+
+  sendOwnerHandshake() {
+    if (this.sessionOwnership !== "owner" || !this.sessionOwnershipChannel || !this.sessionOwnerId) return false;
+    this.sessionOwnershipChannel.postMessage({
+      type: "owner-present", protocol: 1, ownerId: this.sessionOwnerId, sentAt: Date.now()
+    });
+    return this.publishSessionPreview();
+  }
+
+  resumeAfterSuspension() {
+    if (this.sessionOwnership !== "owner" || this.gameOver || this.isPaused) return false;
+    if (this.modeName === "Timed") {
+      this.syncTimedClock();
+      if (!this.gameOver && !this.timerId) this.startTimer();
+      if (!this.gameOver) this.saveActiveSession();
+    }
+    this.publishSessionPreview();
+    return true;
   }
 
   persistBeforeSuspension() {
