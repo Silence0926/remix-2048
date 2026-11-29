@@ -20,10 +20,11 @@ const sandbox = {
   },
   console
 };
-vm.runInNewContext(source + "\nglobalThis.__Remix2048Web = Remix2048Web;\nglobalThis.__RNG = RNG;\nglobalThis.__bindServiceWorkerRefresh = bindServiceWorkerRefresh;", sandbox);
+vm.runInNewContext(source + "\nglobalThis.__Remix2048Web = Remix2048Web;\nglobalThis.__RNG = RNG;\nglobalThis.__bindServiceWorkerRefresh = bindServiceWorkerRefresh;\nglobalThis.__SessionLockCoordinator = SessionLockCoordinator;", sandbox);
 
 const Game = sandbox.__Remix2048Web;
 const RNGClass = sandbox.__RNG;
+const SessionLockCoordinator = sandbox.__SessionLockCoordinator;
 
 function makeGame(grid, frozenCells = {}) {
   const game = Object.create(Game.prototype);
@@ -1378,4 +1379,77 @@ test("active-session quota failures produce one warning and preserve gameplay", 
   assert.equal(game.gameOver, false);
   game.saveActiveSession();
   assert.equal(warnings, 1);
+});
+
+
+function makeExclusiveLockManager() {
+  let owner = null;
+  const waiters = [];
+  return {
+    request(name, options, callback) {
+      assert.equal(name, "remix2048-active-session-v1");
+      assert.equal(options.mode, "exclusive");
+      assert.equal(options.ifAvailable, true);
+      return new Promise((resolve, reject) => {
+        const grant = () => {
+          if (owner) {
+            callback(null).then(resolve, reject);
+            return;
+          }
+          owner = true;
+          Promise.resolve(callback({ name })).then(() => {
+            owner = false;
+            const next = waiters.shift();
+            if (next) next();
+            resolve();
+          }, reject);
+        };
+        grant();
+      });
+    },
+    get isLocked() { return owner; }
+  };
+}
+
+test("only one concurrent tab can acquire the active-session Web Lock", async () => {
+  const lockManager = makeExclusiveLockManager();
+  const first = new SessionLockCoordinator(lockManager);
+  const second = new SessionLockCoordinator(lockManager);
+  const firstAcquired = await first.acquire();
+  const secondAcquired = await second.acquire();
+  assert.equal(firstAcquired, true);
+  assert.equal(secondAcquired, false);
+  assert.equal(first.state, "owner");
+  assert.equal(second.state, "observer");
+  assert.equal(lockManager.isLocked, true);
+  first.release();
+});
+
+test("releasing the active-session lock allows a later tab to acquire it", async () => {
+  const lockManager = makeExclusiveLockManager();
+  const first = new SessionLockCoordinator(lockManager);
+  const second = new SessionLockCoordinator(lockManager);
+  assert.equal(await first.acquire(), true);
+  assert.equal(first.release(), true);
+  assert.equal(first.state, "released");
+  assert.equal(await second.acquire(), true);
+  assert.equal(second.state, "owner");
+  second.release();
+});
+
+test("session lock coordinator fails closed when Web Locks are unavailable", async () => {
+  const coordinator = new SessionLockCoordinator(null);
+  assert.equal(await coordinator.acquire(), false);
+  assert.equal(coordinator.state, "unsupported");
+  assert.equal(coordinator.release(), false);
+});
+
+test("session ownership mutation guard rejects observer and released tabs", () => {
+  const game = Object.create(Game.prototype);
+  game.sessionOwnership = "observer";
+  assert.equal(game.canMutateSession(), false);
+  game.sessionOwnership = "released";
+  assert.equal(game.canMutateSession(), false);
+  game.sessionOwnership = "owner";
+  assert.equal(game.canMutateSession(), true);
 });
