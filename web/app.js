@@ -84,26 +84,34 @@ class SessionLockCoordinator {
     let releaseLock;
     const holdLock = new Promise((resolve) => { releaseLock = resolve; });
 
-    this.requestPromise = this.lockManager.request(
-      this.lockName,
-      { mode: "exclusive", ifAvailable: true },
-      async (lock) => {
-        if (!lock) {
-          this.state = "observer";
-          resolveAcquired(false);
-          return;
+    try {
+      const requestResult = this.lockManager.request(
+        this.lockName,
+        { mode: "exclusive", ifAvailable: true },
+        async (lock) => {
+          if (!lock) {
+            this.state = "observer";
+            resolveAcquired(false);
+            return;
+          }
+          this.state = "owner";
+          this.releaseCurrent = releaseLock;
+          resolveAcquired(true);
+          await holdLock;
+          this.state = "released";
+          this.releaseCurrent = null;
         }
-        this.state = "owner";
-        this.releaseCurrent = releaseLock;
-        resolveAcquired(true);
-        await holdLock;
-        this.state = "released";
-        this.releaseCurrent = null;
-      }
-    ).catch(() => {
+      );
+      this.requestPromise = Promise.resolve(requestResult).catch(() => {
+        this.state = "unsupported";
+        resolveAcquired(false);
+      });
+    } catch {
+      // Some restricted browser contexts can throw before request() returns
+      // its Promise. Treat this exactly like an unavailable lock capability.
       this.state = "unsupported";
       resolveAcquired(false);
-    });
+    }
 
     return acquired;
   }
@@ -279,7 +287,9 @@ class Remix2048Web {
       this.showSessionOwnershipNotice(
         this.sessionOwnership === "unsupported"
           ? "This browser cannot safely coordinate multiple game tabs. Please use a browser with Web Locks support."
-          : "Another tab owns the active game. This tab is read-only; close the other tab, then reload this page to take ownership."
+          : (typeof BroadcastChannel === "function"
+            ? "Another tab owns the active game. This tab is read-only; close the other tab, then reload this page to take ownership."
+            : "Another tab owns the active game. This tab is read-only. Live board preview is unavailable in this browser; close the other tab, then reload this page to take ownership.")
       );
       if (this.sessionOwnershipChannel) {
         this.sessionOwnershipChannel.postMessage({ type: "observer-ready", protocol: 1 });
