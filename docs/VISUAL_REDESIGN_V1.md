@@ -590,3 +590,19 @@ Status terms: **Automated** means covered by the repository's CI suite; **Real-b
 - Added regression tests for denied primary/backup removal, journal retention, retry after cleanup becomes available, idempotent progression, removal ordering, and observer isolation.
 - GitHub Actions passed on exact code/test SHA `61459bc4d07055e3b46109e284f35d459ef60314`: 119 passed, 0 failed, 0 skipped; JavaScript syntax checks passed ([run 46254814702](https://github.com/Silence0926/remix-2048/actions/runs/46254814702)).
 - Real-browser storage denial, quota exhaustion, crash timing and multi-tab recovery remain manual QA items.
+
+
+## Phase 33 — Persistence and recovery path audit
+
+### Active-session read/write hardening
+- `restoreActiveSession()` checks primary and backup reads independently. A read exception is not treated as an absent save; startup is blocked instead of initializing a fresh writable round over unknown persisted state.
+- Invalid saved-round records may be discarded only after both primary and backup slots are removed and verified absent. Failed cleanup leaves the recovery gate closed.
+- Expired Timed-mode snapshots follow the same verified cleanup rule; a failed cleanup cannot silently fall through into a new round.
+- `saveActiveSession()` aborts if the existing primary cannot be read. If a valid primary exists, its exact previous bytes must be written to and read back from the backup slot before the primary can be replaced.
+- New primary snapshots are read back and compared byte-for-byte after writing. A failed or unverifiable write is reported without claiming the round was saved.
+- Startup distinguishes “no saved round exists” from “recovery was blocked”; only the former may initialize a fresh writable round.
+
+### Regression coverage
+- Added tests for primary and backup read denial, primary preservation when the read fails, backup preservation failure, and invalid-save cleanup denial.
+- This audit is limited to browser localStorage active-session persistence and recovery. Real-browser storage permission changes, quota exhaustion, crash timing, multi-tab scheduling and PWA lifecycle remain manual QA requirements.
+- CI verification pending for the final Phase 33 code/test SHA.
