@@ -484,3 +484,19 @@ Status terms: **Automated** means covered by the repository's CI suite; **Real-b
 - CI on implementation/test commit `43df83c5ef8e35962fb78a53360c2450ae60f6c7`: 103 tests passed, 0 failed, 0 skipped; JavaScript syntax checks passed.
 - Service Worker cache namespace bumped to `remix2048-web-v14`.
 - Browser-level crash timing and real storage quota behavior remain unverified; deterministic tests validate selection and revision rules, not browser process scheduling or physical storage durability.
+
+
+## Phase 29 — Fail-closed backup preservation under storage pressure
+
+### Commit safety refinement
+- A verified Primary envelope is the only known-good copy when no valid Backup exists. Replacing it without first preserving it would turn a recoverable storage failure into permanent loss.
+- Progression commit now requires the best-effort backup write to succeed before replacing a selected verified Primary envelope.
+- If backup preservation fails (for example, quota exhaustion or write denial), the commit aborts and leaves the current Primary untouched.
+- If the selected source is Backup because Primary is corrupt or older, Backup remains untouched while the new envelope is written to Primary. If that Primary write fails, the selected Backup remains available.
+- This establishes a fail-closed ordering for canonical progression writes. It does not make localStorage a transactional database; it narrows the destructive failure window.
+
+### Verification
+- Added a deterministic test proving a denied Backup write prevents Primary replacement and leaves the only verified snapshot intact.
+- Service Worker app-shell cache namespace bumped to `remix2048-web-v15`.
+- CI result for final implementation/test commit will be recorded after completion.
+- Actual quota exhaustion and browser storage eviction still require manual browser QA.
