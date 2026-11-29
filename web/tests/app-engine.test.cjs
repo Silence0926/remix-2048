@@ -2546,6 +2546,61 @@ test("observer ownership blocks Timed-mode clock mutation and timer creation", (
   assert.equal(game.timerId, null);
 });
 
+test("Web Locks synchronous request failures degrade to unsupported instead of rejecting", async () => {
+  const coordinator = new SessionLockCoordinator({
+    request() { throw new Error("SecurityError: Web Locks unavailable in this context"); }
+  });
+  assert.equal(await coordinator.acquire(), false);
+  assert.equal(coordinator.state, "unsupported");
+});
+
+test("Web Locks asynchronous request rejection degrades to unsupported", async () => {
+  const coordinator = new SessionLockCoordinator({
+    request() { return Promise.reject(new Error("Web Locks request rejected")); }
+  });
+  assert.equal(await coordinator.acquire(), false);
+  assert.equal(coordinator.state, "unsupported");
+});
+
+test("missing Web Locks capability fails closed without creating a writable owner", async () => {
+  const coordinator = new SessionLockCoordinator(null);
+  assert.equal(await coordinator.acquire(), false);
+  assert.equal(coordinator.state, "unsupported");
+});
+
+test("missing Web Audio API leaves sound playback as a harmless no-op", () => {
+  const game = Object.create(Game.prototype);
+  game.isMuted = false;
+  game.audioContext = null;
+  const originalAudioContext = sandbox.window.AudioContext;
+  const originalWebkitAudioContext = sandbox.window.webkitAudioContext;
+  delete sandbox.window.AudioContext;
+  delete sandbox.window.webkitAudioContext;
+  try {
+    assert.doesNotThrow(() => game.playSound("merge"));
+    assert.equal(game.audioContext, null);
+  } finally {
+    sandbox.window.AudioContext = originalAudioContext;
+    sandbox.window.webkitAudioContext = originalWebkitAudioContext;
+  }
+});
+
+test("client identity generation falls back when crypto.randomUUID is unavailable", () => {
+  const game = Object.create(Game.prototype);
+  const values = new Map();
+  game.storageGet = (key) => values.get(key) ?? null;
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  const originalCrypto = sandbox.window.crypto;
+  delete sandbox.window.crypto;
+  try {
+    const id = game.getOrCreateClientId();
+    assert.match(id, /^web-[0-9a-f]+$/);
+    assert.equal(values.get("remix2048_client_id"), id);
+  } finally {
+    sandbox.window.crypto = originalCrypto;
+  }
+});
+
 test("stale overlapping ownership initialization releases its own acquired Web Lock", async () => {
   let held = false;
   const lockManager = {
