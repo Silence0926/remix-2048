@@ -755,10 +755,18 @@ class Remix2048Web {
       return;
     }
     this.lastState = this.snapshotState();
+    const target = this.getCellNode(r, c);
+    target.classList.add("tile-break");
+    this.isAnimating = true;
     this.grid[r][c] = 0;
     this.hammerUses -= 1;
     this.selectedTool = null;
     this.renderAll();
+    window.setTimeout(() => {
+      target.classList.remove("tile-break");
+      this.isAnimating = false;
+      this.renderTools();
+    }, 260);
   }
 
   useFreeze(r, c) {
@@ -779,6 +787,9 @@ class Remix2048Web {
     this.freezeUses -= 1;
     this.selectedTool = null;
     this.renderAll();
+    const target = this.getCellNode(r, c);
+    target.classList.add("tile-freeze");
+    window.setTimeout(() => target.classList.remove("tile-freeze"), 420);
   }
 
   undoMove() {
