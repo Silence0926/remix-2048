@@ -62,6 +62,61 @@ class RNG {
   }
 }
 
+class SessionLockCoordinator {
+  constructor(lockManager, lockName = "remix2048-active-session-v1") {
+    this.lockManager = lockManager;
+    this.lockName = lockName;
+    this.state = "pending";
+    this.releaseCurrent = null;
+    this.requestPromise = null;
+  }
+
+  async acquire() {
+    if (!this.lockManager || typeof this.lockManager.request !== "function") {
+      this.state = "unsupported";
+      return false;
+    }
+    if (this.state === "owner") return true;
+    if (this.state === "observer" || this.state === "unsupported") return false;
+
+    let resolveAcquired;
+    const acquired = new Promise((resolve) => { resolveAcquired = resolve; });
+    let releaseLock;
+    const holdLock = new Promise((resolve) => { releaseLock = resolve; });
+
+    this.requestPromise = this.lockManager.request(
+      this.lockName,
+      { mode: "exclusive", ifAvailable: true },
+      async (lock) => {
+        if (!lock) {
+          this.state = "observer";
+          resolveAcquired(false);
+          return;
+        }
+        this.state = "owner";
+        this.releaseCurrent = releaseLock;
+        resolveAcquired(true);
+        await holdLock;
+        this.state = "released";
+        this.releaseCurrent = null;
+      }
+    ).catch(() => {
+      this.state = "unsupported";
+      resolveAcquired(false);
+    });
+
+    return acquired;
+  }
+
+  release() {
+    if (this.state !== "owner" || !this.releaseCurrent) return false;
+    this.releaseCurrent();
+    this.releaseCurrent = null;
+    this.state = "released";
+    return true;
+  }
+}
+
 class Remix2048Web {
   constructor() {
     this.refs = {
@@ -158,6 +213,7 @@ class Remix2048Web {
     this.touchStart = null;
     this.sessionOwnership = "pending";
     this.sessionLockRelease = null;
+    this.sessionCoordinator = null;
     this.sessionOwnershipChannel = null;
     this.sessionOwnershipNotice = null;
 
@@ -171,7 +227,7 @@ class Remix2048Web {
     document.addEventListener("visibilitychange", this.documentVisibilityHandler);
     window.addEventListener("pagehide", () => {
       if (this.sessionOwnership === "owner") this.saveActiveSession();
-      if (this.sessionLockRelease) this.sessionLockRelease();
+      if (this.sessionCoordinator) this.sessionCoordinator.release();
       if (this.sessionOwnershipChannel) this.sessionOwnershipChannel.postMessage({ type: "owner-releasing" });
     });
     this.applyTheme();
@@ -180,40 +236,16 @@ class Remix2048Web {
   }
 
   async initializeSessionOwnership() {
-    if (!navigator.locks || typeof navigator.locks.request !== "function") {
-      this.sessionOwnership = "unsupported";
-      this.showSessionOwnershipNotice("This browser cannot safely coordinate multiple game tabs. Please use a browser with Web Locks support.");
-      return false;
-    }
+    this.sessionCoordinator = new SessionLockCoordinator(navigator.locks);
+    const ownsSession = await this.sessionCoordinator.acquire();
+    this.sessionOwnership = this.sessionCoordinator.state;
 
-    let resolveAcquired;
-    const acquired = new Promise((resolve) => { resolveAcquired = resolve; });
-    let releaseLock;
-    const holdLock = new Promise((resolve) => { releaseLock = resolve; });
-    this.sessionLockRelease = releaseLock;
-
-    const lockRequest = navigator.locks.request(
-      "remix2048-active-session-v1",
-      { mode: "exclusive", ifAvailable: true },
-      async (lock) => {
-        if (!lock) {
-          resolveAcquired(false);
-          return;
-        }
-        this.sessionOwnership = "owner";
-        resolveAcquired(true);
-        await holdLock;
-      }
-    ).catch(() => {
-      resolveAcquired(false);
-      this.sessionOwnership = "unsupported";
-    });
-
-    const ownsSession = await acquired;
     if (!ownsSession) {
-      this.sessionOwnership = "observer";
-      this.sessionLockRelease = null;
-      this.showSessionOwnershipNotice("Another tab owns the active game. This tab is read-only; close the other tab to start playing here.");
+      this.showSessionOwnershipNotice(
+        this.sessionOwnership === "unsupported"
+          ? "This browser cannot safely coordinate multiple game tabs. Please use a browser with Web Locks support."
+          : "Another tab owns the active game. This tab is read-only; close the other tab to start playing here."
+      );
       return false;
     }
 
@@ -232,7 +264,6 @@ class Remix2048Web {
     });
 
     if (!this.restoreActiveSession()) this.restartGame();
-    await lockRequest;
     return true;
   }
 
