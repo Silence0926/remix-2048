@@ -192,3 +192,16 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Added seven regression tests for corrupt statistics, legacy best-score migration, malformed history, achievement ID validation, invalid numeric parsing, rollback after a failed write, and successful consistent persistence.
 - Latest automated run: https://github.com/Silence0926/remix-2048/actions/runs/46245260842 — 51 passed, 0 failed. The run tested exact head commit 759999eedf059dae505745fc8c25992e0f416eff.
 - Rollback is best-effort because browser storage offers no true transaction primitive; if the browser refuses both the original write and rollback writes (for example, under severe quota/storage failure), complete atomicity cannot be guaranteed. Real-browser quota behavior still requires manual QA.
+
+## Phase 6 — Sixteenth quality-review pass: cross-session persistence and recovery
+
+- Added a versioned active-round save at remix2048_active_session_v1. The current round is saved after rendered state changes and pause/resume transitions; Timed mode refreshes the save during each timer tick.
+- Startup now validates and attempts to restore a saved round instead of always discarding it by immediately starting a new game. A recovered round opens paused, so the player explicitly resumes it; transient animation state is not restored.
+- Timed-mode recovery deducts elapsed wall-clock time since the last save. Expired timed sessions are discarded rather than receiving free time after a reload.
+- Added structural validation for save version, timestamp, board dimensions, tile values, game mode, counters, task definitions/completion counts, frozen-cell coordinates/durations, RNG state and milestone values. Malformed or unsupported saves are removed and the game safely starts a fresh round.
+- The previous one-move Undo snapshot is intentionally not persisted across reloads. This avoids restoring a stale transient snapshot; Undo remains available for actions performed in the current page session.
+- Completed rounds remove the active-session save, preventing a finished round from reappearing after reload. The existing lifetime statistics/history/achievement records remain separate.
+- Restored sessions rebuild the board and refresh the legacy online leaderboard display. The service-worker cache was bumped from remix2048-web-v3 to remix2048-web-v4 so the updated recovery code can be fetched as a new app asset set.
+- Added ten regression tests for valid/invalid saves, paused recovery, timed elapsed-time deduction, expired sessions, save cleanup, malformed tasks, frozen-cell validation, invalid tile/task counters, and implausible future timestamps.
+- Latest automated run: https://github.com/Silence0926/remix-2048/actions/runs/46246424566 — 61 passed, 0 failed. The run tested exact PR head commit 333e646295f2e3fb76f355866628eecc02b26b97.
+- Limitations: no real-browser reload, browser-tab crash, PWA lifecycle, multi-device, or storage-quota testing has been performed. Saves are local to the browser profile and are not synchronized across devices. The single-step Undo snapshot is intentionally session-scoped.
