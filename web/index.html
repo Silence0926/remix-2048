@@ -109,6 +109,22 @@
       <span class="desktop-hint">Desktop: Arrow keys · H/F/U/R/P/M</span>
     </footer>
   </main>
+  <div id="gameOverModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle">
+    <section class="result-card">
+      <div class="result-confetti" aria-hidden="true">✦ ✧ ✦</div>
+      <p class="eyebrow">ROUND COMPLETE</p>
+      <h2 id="gameOverTitle">Nice run!</h2>
+      <p id="finalReason" class="result-reason">Every move counts.</p>
+      <div class="result-score"><span>FINAL SCORE</span><strong id="finalScore">0</strong></div>
+      <div class="result-stats">
+        <div><span>Highest tile</span><strong id="finalTile">0</strong></div>
+        <div><span>Best combo</span><strong id="finalCombo">x1.0</strong></div>
+        <div><span>Moves</span><strong id="finalSteps">0</strong></div>
+        <div><span>Tasks</span><strong id="finalTasks">0 / 0</strong></div>
+      </div>
+      <button id="playAgainBtn" class="play-again-button" type="button">Play again <span>↗</span></button>
+    </section>
+  </div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
   <script src="app.js"></script>
