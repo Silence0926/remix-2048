@@ -774,3 +774,12 @@ The application uses feature detection rather than browser user-agent allowlists
 - The ledger is intentionally bounded: after an ID is evicted by 500 newer completions, an extremely stale replay of that old ID can be counted again. This is a known retention boundary, not an unlimited exactly-once guarantee.
 - Game history remains capped at the latest 20 rounds.
 - All new stress scenarios are deterministic Node.js tests using controlled storage doubles. They do not replace real-browser crash, quota, storage-permission, multi-tab scheduling, PWA, or physical-device QA.
+
+
+### Phase 38 follow-up — Offline preview isolation
+
+- Browser smoke testing of the branch preview exposed a default API resolution to localhost:8787 when no cloud endpoint was configured. That caused unnecessary local-network requests even though the redesigned product is intended to work offline-first.
+- Changed the default API base to empty. Cloud leaderboard fetch and score submission now short-circuit when no explicit API endpoint is configured; local leaderboard compatibility and records remain available.
+- Explicit API configuration through the existing query, local-storage, or global override remains supported. No backend or leaderboard source files were removed.
+- Added regression coverage for empty default API resolution and zero outbound fetches in local-only mode.
+- Bumped the app-shell Service Worker cache namespace to remix2048-web-v21.
