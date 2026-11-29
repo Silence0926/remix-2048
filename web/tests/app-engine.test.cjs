@@ -1026,7 +1026,8 @@ test("unified progression commit failure leaves legacy records unchanged", () =>
     values.set(key, String(value));
     return true;
   };
-  assert.equal(game.recordLocalProgress(), false);
+  const completion = { id: "failed-commit", at: "2026-11-29T10:00:00.000Z", score: 100, mode: "Classic", size: 4, moves: 7, highestTile: 16, bestCombo: 2, merges: 2, tasksCompleted: 1 };
+  assert.equal(game.recordLocalProgress(completion), false);
   assert.equal(writes, 1);
   assert.equal(values.has("remix2048_progress_v2"), false);
   assert.equal(values.get("remix2048_stats_v1"), originalStats);
@@ -1040,7 +1041,8 @@ test("successful progression writes sanitized stats, history and achievements co
   game.storageGet = (key) => values.has(key) ? values.get(key) : null;
   game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
   game.storageRemove = (key) => values.delete(key);
-  assert.equal(game.recordLocalProgress(), true);
+  const completion = { id: "successful-round", at: "2026-11-29T10:00:00.000Z", score: 100, mode: "Daily", size: 4, moves: 4, highestTile: 512, bestCombo: 3, merges: 2, tasksCompleted: 1 };
+  assert.equal(game.recordLocalProgress(completion), true);
   const stats = JSON.parse(values.get("remix2048_stats_v1"));
   const history = JSON.parse(values.get("remix2048_history_v1"));
   const achievements = JSON.parse(values.get("remix2048_achievements_v1"));
@@ -1841,7 +1843,7 @@ test("round completion commit is idempotent for the same completion ID", () => {
   const second = game.readUnifiedProgress();
   assert.equal(second.stats.games, 1);
   assert.equal(second.history.length, 1);
-  assert.deepEqual(second.completedRoundIds, ["round-test-001"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(second.completedRoundIds)), ["round-test-001"]);
 });
 
 test("pending completion recovery commits once and removes its journal", () => {
