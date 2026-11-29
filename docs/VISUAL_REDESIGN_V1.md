@@ -149,3 +149,11 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Kept ordinary short taps eligible for normal cell-click behavior.
 - Added three deterministic event-handler regression tests for touch cancellation, multi-touch cleanup and swipe-click suppression.
 - These tests exercise registered handlers in a simulated event environment; physical-device and real-browser touch QA remains outstanding.
+
+## Phase 6 — Eleventh quality-review pass
+
+- Found a control-state mismatch during move animations: game methods correctly rejected tool, Undo and Pause actions while animating, but the corresponding controls could still appear enabled.
+- Updated renderTools() to disable Hammer, Freeze, Undo and Pause while an animation is active.
+- Move-feedback animation now refreshes control availability both when the animation starts and when it completes, so controls return to the correct state without waiting for another unrelated render.
+- Added two regression tests covering the disabled/enabled control state and animation lifecycle refresh.
+- The automated suite now contains 40 tests. Browser/device QA remains outstanding.
