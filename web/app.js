@@ -523,6 +523,7 @@ class Remix2048Web {
   }
 
   clearActiveSessionSaves() {
+    if (!this.canMutateSession()) return false;
     const primaryRemoved = this.storageRemove(this.getActiveSessionKey());
     const backupRemoved = this.storageRemove(this.getActiveSessionBackupKey());
     if (!primaryRemoved || !backupRemoved) return false;
@@ -534,6 +535,7 @@ class Remix2048Web {
   }
 
   removePendingCompletionJournal() {
+    if (!this.canMutateSession()) return false;
     if (!this.storageRemove(this.getPendingCompletionKey())) return false;
     const remaining = this.storageGet(this.getPendingCompletionKey());
     return this.lastStorageReadSucceeded !== false && remaining === null;
@@ -1747,7 +1749,7 @@ class Remix2048Web {
   }
 
   commitUnifiedProgress(payload) {
-    if (!this.validateProgressPayload(payload)) return false;
+    if (!this.canMutateSession() || !this.validateProgressPayload(payload)) return false;
     const selected = this.readUnifiedProgressEnvelope();
     if (selected && selected.source === "unavailable") return false;
     const previous = selected ? selected.envelope : null;
@@ -1889,7 +1891,7 @@ class Remix2048Web {
   }
 
   recordLocalProgress(completion = this.pendingRoundCompletion) {
-    if (!this.validatePendingCompletion(completion)) return false;
+    if (!this.canMutateSession() || !this.validatePendingCompletion(completion)) return false;
     const selected = this.readUnifiedProgressEnvelope();
     if (selected && selected.source === "unavailable") {
       this.toast("Progress storage could not be read. The pending round was kept for recovery.");
