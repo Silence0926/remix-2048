@@ -1454,3 +1454,24 @@ test("session ownership mutation guard rejects observer and released tabs", () =
   game.sessionOwnership = "owner";
   assert.equal(game.canMutateSession(), true);
 });
+
+
+test("observer tabs cannot write or remove the active-session snapshot", () => {
+  const game = Object.create(Game.prototype);
+  let writes = 0;
+  let removals = 0;
+  Object.assign(game, {
+    sessionOwnership: "observer",
+    gameOver: false,
+    grid: [[2, 0, 0, 0]],
+    size: 4,
+    modeName: "Classic",
+    storageSet() { writes += 1; return true; },
+    storageRemove() { removals += 1; return true; },
+    storageGet() { throw new Error("observer must not read/restore the writable snapshot"); }
+  });
+  assert.equal(game.saveActiveSession(), false);
+  assert.equal(game.restoreActiveSession(), false);
+  assert.equal(writes, 0);
+  assert.equal(removals, 0);
+});
