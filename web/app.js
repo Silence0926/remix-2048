@@ -475,6 +475,26 @@ class Remix2048Web {
     return "remix2048_active_session_v1";
   }
 
+  getActiveSessionBackupKey() {
+    return "remix2048_active_session_backup_v1";
+  }
+
+  clearActiveSessionSaves() {
+    const primary = this.storageRemove(this.getActiveSessionKey());
+    const backup = this.storageRemove(this.getActiveSessionBackupKey());
+    return primary && backup;
+  }
+
+  parseActiveSession(raw) {
+    if (typeof raw !== "string" || !raw) return null;
+    try {
+      const session = JSON.parse(raw);
+      return this.validateActiveSession(session) ? session : null;
+    } catch {
+      return null;
+    }
+  }
+
   validateActiveSession(session) {
     if (!session || typeof session !== "object" || Array.isArray(session) || session.version !== 1) return false;
     if (!Number.isInteger(session.size) || session.size < 3 || session.size > 6) return false;
@@ -529,7 +549,7 @@ class Remix2048Web {
   saveActiveSession() {
     if (!this.canMutateSession()) return false;
     if (this.gameOver || !Array.isArray(this.grid) || !this.grid.length) {
-      this.storageRemove(this.getActiveSessionKey());
+      this.clearActiveSessionSaves();
       return false;
     }
     const session = {
@@ -539,7 +559,14 @@ class Remix2048Web {
       modeName: this.modeName,
       state: this.snapshotState()
     };
-    const saved = this.storageSet(this.getActiveSessionKey(), JSON.stringify(session));
+    const serialized = JSON.stringify(session);
+    const previousRaw = this.storageGet(this.getActiveSessionKey());
+    const previousSession = this.parseActiveSession(previousRaw);
+    // Preserve the last known-good snapshot before replacing the primary slot.
+    // If the primary write fails (for example, quota exhaustion), recovery can
+    // still use the previous round snapshot.
+    if (previousSession) this.storageSet(this.getActiveSessionBackupKey(), previousRaw);
+    const saved = this.storageSet(this.getActiveSessionKey(), serialized);
     if (!saved && !this.sessionSaveWarningShown) {
       this.sessionSaveWarningShown = true;
       this.toast("Current round could not be saved in this browser.");
@@ -549,18 +576,23 @@ class Remix2048Web {
 
   restoreActiveSession() {
     if (!this.canMutateSession()) return false;
-    const raw = this.storageGet(this.getActiveSessionKey());
-    if (!raw) return false;
-    let session;
-    try {
-      session = JSON.parse(raw);
-    } catch {
-      this.storageRemove(this.getActiveSessionKey());
+    const primaryRaw = this.storageGet(this.getActiveSessionKey());
+    const backupRaw = this.storageGet(this.getActiveSessionBackupKey());
+    if (!primaryRaw && !backupRaw) return false;
+    let session = this.parseActiveSession(primaryRaw);
+    let recoveredFromBackup = false;
+    if (!session) {
+      session = this.parseActiveSession(backupRaw);
+      recoveredFromBackup = Boolean(session);
+    }
+    if (!session) {
+      this.clearActiveSessionSaves();
       return false;
     }
-    if (!this.validateActiveSession(session)) {
-      this.storageRemove(this.getActiveSessionKey());
-      return false;
+    if (recoveredFromBackup) {
+      // Best-effort repair. The backup remains intact if this write fails.
+      this.storageSet(this.getActiveSessionKey(), JSON.stringify(session));
+      this.toast("Recovered your previous round from a backup save.");
     }
 
     const state = JSON.parse(JSON.stringify(session.state));
@@ -568,7 +600,7 @@ class Remix2048Web {
       const elapsedSeconds = Math.max(0, Math.floor((Date.now() - session.savedAt) / 1000));
       state.remainingTime = Math.max(0, state.remainingTime - elapsedSeconds);
       if (state.remainingTime <= 0) {
-        this.storageRemove(this.getActiveSessionKey());
+        this.clearActiveSessionSaves();
         return false;
       }
     }
@@ -1454,7 +1486,7 @@ class Remix2048Web {
     this.refs.finalTasks.textContent = this.tasksCompleted + " / " + this.tasks.length;
     this.refs.gameOverModal.classList.remove("hidden");
     this.refs.playAgainBtn.focus();
-    this.storageRemove(this.getActiveSessionKey());
+    this.clearActiveSessionSaves();
     if (this.sessionOwnershipChannel) this.sessionOwnershipChannel.postMessage({
       type: "round-ended", protocol: 1, ownerId: this.sessionOwnerId, sentAt: Date.now()
     });
