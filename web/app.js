@@ -858,7 +858,14 @@ class Remix2048Web {
     this.renderAll();
     const target = this.getCellNode(r, c);
     target.classList.add("tile-freeze");
-    window.setTimeout(() => target.classList.remove("tile-freeze"), 420);
+    // An older Freeze effect on the same cell must not clear a newer one.
+    if (!this.freezeAnimationTokens) this.freezeAnimationTokens = new WeakMap();
+    const token = (this.freezeAnimationTokens.get(target) || 0) + 1;
+    this.freezeAnimationTokens.set(target, token);
+    window.setTimeout(() => {
+      if (this.freezeAnimationTokens.get(target) !== token) return;
+      target.classList.remove("tile-freeze");
+    }, 420);
   }
 
   undoMove() {
