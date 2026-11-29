@@ -533,3 +533,31 @@ Status terms: **Automated** means covered by the repository's CI suite; **Real-b
 - Added six deterministic regression tests for the combined paths and owner-only recovery boundary.
 - These tests use controlled storage doubles; they do not simulate actual browser quota eviction, process termination, private-mode restrictions, or filesystem durability.
 - Real-browser multi-tab, restart/crash, and quota-pressure QA remains outstanding.
+
+
+## Phase 31 — Migration and cross-store consistency audit
+
+### Canonical read failure is not an absent record
+- The previous storage wrapper returned the same fallback value for a missing key and a thrown localStorage.getItem() operation. This made a transient read denial indistinguishable from first-run migration.
+- storageGet() now records whether the last underlying read succeeded. A genuinely missing key remains a normal null/fallback result; an exception is explicitly marked as an unavailable read.
+- readUnifiedProgressEnvelope() now checks both Primary and Backup read outcomes. If either read is unavailable, it returns an explicit unavailable state rather than selecting a partial view.
+- commitUnifiedProgress() fails closed when canonical state cannot be read. It does not write a new revision based on an assumption that the existing records are absent.
+- recordLocalProgress() also stops before legacy migration when canonical reads are unavailable. A pending completion remains in its journal for a later retry rather than being applied to an incomplete or stale view.
+- UI read helpers may still fall back to legacy display data when no valid canonical envelope is available; the write path is stricter and distinguishes unavailable from absent.
+
+### Cross-store lifecycle review
+- A round completion first writes its immutable pending-completion journal, then commits the canonical progression envelope, then best-effort removes the journal.
+- The active-round snapshots are cleared after terminal completion. If progression persistence fails but the pending journal succeeds, the completed round is recoverable without reopening the finished board.
+- If pending-journal creation itself fails but canonical commit succeeds, the canonical record remains the commit point. If both journal and canonical commit fail, browser storage cannot promise durable recovery; the UI reports the limitation.
+- Recovery remains gated by Web Locks ownership before reading the pending journal. Observer tabs do not read or mutate completion-recovery state.
+- Legacy statistics/history/achievement keys remain compatibility mirrors. Canonical progression is authoritative when its envelope validates; a partial mirror update cannot supersede it.
+
+### New regression coverage
+- Primary canonical read throws: no canonical write is attempted.
+- Backup read throws while Primary is readable: commit fails closed because the highest verified revision cannot be established.
+- Pending completion exists while canonical reads fail: the pending journal remains untouched for a later retry.
+- Existing legacy migration, checksum, revision-selection, backup-preservation, and pending-journal idempotency tests remain in the same suite.
+
+### Remaining audit boundary
+- This phase does not introduce a separate durable database or browser storage transaction. It prevents a read exception from being mistaken for an empty database.
+- Actual browser storage revocation, profile corruption, browser crash timing, and quota exhaustion still require real-browser/device QA.
