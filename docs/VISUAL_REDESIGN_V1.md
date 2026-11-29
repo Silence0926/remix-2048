@@ -500,3 +500,36 @@ Status terms: **Automated** means covered by the repository's CI suite; **Real-b
 - Service Worker app-shell cache namespace bumped to `remix2048-web-v15`.
 - CI on final implementation/cache commit `bfc0036be97cd9f5aac910518217000dae9710bb`: 104 tests passed, 0 failed, 0 skipped; JavaScript syntax checks passed.
 - Actual quota exhaustion and browser storage eviction still require manual browser QA.
+
+
+## Phase 30 — Combined storage failure matrix
+
+### Recovery invariants under overlapping failures
+- Added combined-path regression coverage rather than testing each storage failure only in isolation.
+- Corrupt Primary + valid Backup + pending completion: the verified Backup remains authoritative; recovery commits the pending completion into a newer Primary revision and retains the previous Backup.
+- Valid Primary + denied Backup write + pending completion: recovery fails closed; the Primary is not replaced and the pending journal remains available for a later retry.
+- Backup preservation succeeds + Primary write fails: both the original Primary and its verified Backup remain intact; the pending journal is retained.
+- Canonical commit succeeds + pending-journal cleanup fails: a subsequent startup recognizes the completion ID and does not increment statistics or add a duplicate history row.
+- Backup preservation succeeds + one Primary write fails: a later recovery retry commits the completion exactly once and removes the journal.
+- Observer ownership: recovery returns before reading the pending journal; a non-owner cannot inspect or mutate pending-completion state through this recovery path.
+
+### Completion-ID retention boundary
+- The canonical payload retains at most the latest 500 completion IDs. Idempotency is therefore guaranteed while a completion ID remains in that bounded ledger.
+- A pending journal is a single in-flight completion, so normal recovery occurs immediately after the corresponding canonical commit and before hundreds of later completions can evict its ID.
+- The 500-ID bound is a storage-growth trade-off, not an unlimited historical deduplication guarantee. If an old journal were externally restored after its ID had been evicted, the current bounded ledger alone could no longer prove it had already been committed. This is outside the normal single-pending-journal lifecycle and remains an explicit limitation.
+
+### Failure matrix
+
+| Initial state | Injected failure / operation | Expected authoritative state | Recovery result |
+|---|---|---|---|
+| Primary corrupt; Backup valid; pending journal valid | Commit pending record | Backup remains valid; new Primary advances from Backup revision | Completion committed once; journal removed |
+| Primary valid; Backup absent; pending journal valid | Backup write denied | Original Primary remains authoritative | No progression change; journal retained |
+| Primary valid; pending journal valid | Backup succeeds; Primary write denied | Original Primary and matching Backup remain valid | No progression change; journal retained |
+| Canonical commit already contains completion ID; journal remains | Journal removal denied | Canonical record remains authoritative | Next startup recognizes ID; no double count |
+| Primary valid; pending journal valid | First Primary write denied after Backup preservation | Verified Backup remains available | Retry commits once when storage permits |
+| Any state; observer tab | Recovery invoked without ownership | No pending-journal read or write | Recovery exits immediately |
+
+### Verification and remaining limits
+- Added six deterministic regression tests for the combined paths and owner-only recovery boundary.
+- These tests use controlled storage doubles; they do not simulate actual browser quota eviction, process termination, private-mode restrictions, or filesystem durability.
+- Real-browser multi-tab, restart/crash, and quota-pressure QA remains outstanding.
