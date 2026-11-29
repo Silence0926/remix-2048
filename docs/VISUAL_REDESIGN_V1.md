@@ -335,7 +335,7 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Bumped the Service Worker app-shell cache to `remix2048-web-v8`.
 
 ### Verification
-- CI on code/test commit `2247376ef3578cfd567ff35edb0746d29fa9f068`: 79 tests passed, 0 failed; JavaScript syntax checks passed.
+- CI on latest production-code commit `d5706e430334ba6327a086ad3aae4880f6ebd7a6`: 79 tests passed, 0 failed; JavaScript syntax checks passed.
 - Added tests for malformed protocol messages, stale snapshots, valid observer preview application, read-only enforcement and owner-only publication.
 - Automated tests do not replace actual two-tab browser verification. No interactive browser test has been performed.
 
