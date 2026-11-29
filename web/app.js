@@ -1079,6 +1079,7 @@ class Remix2048Web {
   renderStats() {
     this.refs.score.textContent = String(this.score);
     this.refs.combo.textContent = `x${this.getComboMultiplier().toFixed(1)}`;
+    this.refs.combo.parentElement.classList.toggle("combo-ready", this.comboStreak > 0);
     this.refs.steps.textContent = String(this.stepsTaken);
     this.refs.best.textContent = String(this.bestScore);
   }
@@ -1097,40 +1098,41 @@ class Remix2048Web {
 
   animateMoveFeedback(previousGrid, nextGrid, spawnedPos) {
     const changed = [];
+    const merged = [];
     for (let r = 0; r < this.size; r += 1) {
       for (let c = 0; c < this.size; c += 1) {
-        if (previousGrid[r][c] !== nextGrid[r][c] && nextGrid[r][c] !== 0) changed.push([r, c]);
+        const before = previousGrid[r][c];
+        const after = nextGrid[r][c];
+        if (before !== after && after !== 0) {
+          changed.push([r, c]);
+          if (after > before && before > 0) merged.push([r, c]);
+        }
       }
     }
     if (spawnedPos) changed.push(spawnedPos);
-
     if (!changed.length) return;
-
     this.isAnimating = true;
-    let i = 0;
-    const pulse = () => {
-      if (i >= changed.length) {
-        this.isAnimating = false;
-        this.renderBoard();
-        return;
-      }
-
-      const [r, c] = changed[i];
+    changed.forEach(([r, c]) => {
       const node = this.getCellNode(r, c);
-      node.style.boxShadow = `inset 0 0 0 3px ${spawnedPos && spawnedPos[0] === r && spawnedPos[1] === c ? "#1f7a8c" : "#d8613c"}`;
-
-      setTimeout(() => {
-        if (this.isFrozen(r, c)) {
-          node.style.boxShadow = "inset 0 0 0 3px #2f8fb9";
-        } else {
-          node.style.boxShadow = "";
-        }
-        i += 1;
-        pulse();
-      }, 55);
-    };
-
-    pulse();
+      const isSpawned = spawnedPos && spawnedPos[0] === r && spawnedPos[1] === c;
+      const isMerged = merged.some(([mr, mc]) => mr === r && mc === c);
+      node.classList.remove("tile-spawn", "tile-merge", "tile-pop");
+      void node.offsetWidth;
+      node.classList.add(isSpawned ? "tile-spawn" : (isMerged ? "tile-merge" : "tile-pop"));
+    });
+    if (merged.length > 0) {
+      this.refs.combo.parentElement.classList.remove("combo-active");
+      void this.refs.combo.parentElement.offsetWidth;
+      this.refs.combo.parentElement.classList.add("combo-active");
+    }
+    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 40 : 230;
+    window.setTimeout(() => {
+      changed.forEach(([r, c]) => {
+        this.getCellNode(r, c).classList.remove("tile-spawn", "tile-merge", "tile-pop");
+      });
+      this.isAnimating = false;
+      this.renderBoard();
+    }, duration);
   }
 
   toast(message) {
