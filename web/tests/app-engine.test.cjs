@@ -1075,6 +1075,7 @@ function makeRecoveryGame(values = new Map()) {
     stopTimer() {},
     createBoard() { this.boardCreated = true; },
     renderAll() { this.rendered = true; },
+    refreshOnlineLeaderboards() { this.leaderboardsRefreshed = true; },
     toast(message) { this.lastToast = message; },
     storageGet(key) { return values.has(key) ? values.get(key) : null; },
     storageSet(key, value) { values.set(key, String(value)); return true; },
@@ -1108,6 +1109,7 @@ test("active-session recovery restores a round paused and clears transient undo 
   assert.equal(game.lastState, null);
   assert.equal(game.boardCreated, true);
   assert.equal(game.rendered, true);
+  assert.equal(game.leaderboardsRefreshed, true);
   assert.equal(game.refs.pauseMask.classList !== undefined, true);
 });
 
@@ -1171,4 +1173,10 @@ test("active-session schema rejects invalid tile values and task counters", () =
   session.state.grid[0][0] = 4;
   session.state.tasksCompleted = 1;
   assert.equal(game.validateActiveSession(session), false);
+});
+
+
+test("active-session schema rejects timestamps implausibly far in the future", () => {
+  const game = Object.create(Game.prototype);
+  assert.equal(game.validateActiveSession(makeActiveSession("Classic", Date.now() + 3600000)), false);
 });
