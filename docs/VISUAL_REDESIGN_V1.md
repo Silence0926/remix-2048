@@ -313,7 +313,7 @@ These are first-pass feedback animations. Full directional movement interpolatio
 
 ### Verification
 - CI on code commit `bcd6798302ee563e435572d96095b697c33240f5`: 75 tests passed, 0 failed; syntax checks passed.
-- The subsequent observer-persistence test adds one more regression case and requires its own latest-commit CI run before this phase can be marked fully verified.
+- CI on exact code/test commit `a85c87fabf3c44cc8ea9c0444d1d0c8005fab9e9`: 76 tests passed, 0 failed; JavaScript syntax checks passed.
 - No real-browser two-tab, crash, BFCache or PWA lifecycle test has been performed.
 
 ### Remaining limitations
