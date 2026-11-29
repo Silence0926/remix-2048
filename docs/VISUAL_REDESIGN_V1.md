@@ -388,7 +388,7 @@ These are first-pass feedback animations. Full directional movement interpolatio
 
 ### Verification
 - Added regression tests for corrupt-primary/valid-backup fallback, both-copies-invalid cleanup and primary-write failure preserving the backup.
-- CI result for the final implementation will be recorded after the latest workflow completes.
+- CI on final code/test commit `b0144956805b257f679e9658f45bc090cf112c85`: 89 tests passed, 0 failed; JavaScript syntax checks passed.
 
 ## QA test matrix — status baseline
 
