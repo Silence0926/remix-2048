@@ -631,8 +631,10 @@ class Remix2048Web {
   storageGet(key, fallback = null) {
     try {
       const value = localStorage.getItem(key);
+      this.lastStorageReadSucceeded = true;
       return value === null ? fallback : value;
     } catch {
+      this.lastStorageReadSucceeded = false;
       return fallback;
     }
   }
@@ -1558,8 +1560,13 @@ class Remix2048Web {
   }
 
   readUnifiedProgressEnvelope() {
-    const primary = this.parseUnifiedProgress(this.storageGet(this.getLocalProgressKey()));
-    const backup = this.parseUnifiedProgress(this.storageGet(this.getLocalProgressBackupKey()));
+    const primaryRaw = this.storageGet(this.getLocalProgressKey());
+    if (this.lastStorageReadSucceeded === false) return { envelope: null, source: "unavailable" };
+    const backupRaw = this.storageGet(this.getLocalProgressBackupKey());
+    if (this.lastStorageReadSucceeded === false) return { envelope: null, source: "unavailable" };
+
+    const primary = this.parseUnifiedProgress(primaryRaw);
+    const backup = this.parseUnifiedProgress(backupRaw);
     if (!primary) return backup ? { envelope: backup, source: "backup" } : null;
     if (!backup) return { envelope: primary, source: "primary" };
     if (backup.revision > primary.revision) return { envelope: backup, source: "backup" };
@@ -1568,7 +1575,7 @@ class Remix2048Web {
 
   readUnifiedProgress() {
     const selected = this.readUnifiedProgressEnvelope();
-    return selected ? selected.envelope.data : null;
+    return selected && selected.envelope ? selected.envelope.data : null;
   }
 
   buildLegacyProgressPayload() {
@@ -1625,6 +1632,7 @@ class Remix2048Web {
   commitUnifiedProgress(payload) {
     if (!this.validateProgressPayload(payload)) return false;
     const selected = this.readUnifiedProgressEnvelope();
+    if (selected && selected.source === "unavailable") return false;
     const previous = selected ? selected.envelope : null;
     if (previous && previous.revision >= Number.MAX_SAFE_INTEGER) {
       // Do not wrap a monotonic revision counter and make new data appear older.
@@ -1740,7 +1748,12 @@ class Remix2048Web {
 
   recordLocalProgress(completion = this.pendingRoundCompletion) {
     if (!this.validatePendingCompletion(completion)) return false;
-    const current = this.readUnifiedProgress() || this.buildLegacyProgressPayload();
+    const selected = this.readUnifiedProgressEnvelope();
+    if (selected && selected.source === "unavailable") {
+      this.toast("Progress storage could not be read. The pending round was kept for recovery.");
+      return false;
+    }
+    const current = selected ? selected.envelope.data : this.buildLegacyProgressPayload();
     if (current.completedRoundIds.includes(completion.id)) {
       this.storageRemove(this.getPendingCompletionKey());
       return true;
