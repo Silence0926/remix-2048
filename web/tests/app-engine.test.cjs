@@ -1281,7 +1281,7 @@ test("service worker returns a 503 for a missing offline asset instead of the ap
   const harness = makeServiceWorkerHarness();
   let responsePromise;
   harness.handlers.fetch({
-    request: { method: "GET", mode: "no-cors", url: "https://example.test/remix-2048/missing.png" },
+    request: { method: "GET", mode: "no-cors", url: "https://example.test/remix-2048/styles.css" },
     respondWith(promise) { responsePromise = promise; },
     waitUntil() {}
   });
