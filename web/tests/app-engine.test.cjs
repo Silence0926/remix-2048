@@ -542,3 +542,58 @@ test("undo cannot restore a round after game over", () => {
   assert.equal(game.lastState, previous);
   assert.equal(game.gameOver, true);
 });
+
+
+test("a stale move-animation callback cannot unlock a restarted round", () => {
+  let finishAnimation;
+  sandbox.window.matchMedia = () => ({ matches: false });
+  sandbox.window.setTimeout = (callback, delay) => {
+    assert.equal(delay, 230);
+    finishAnimation = callback;
+    return 1;
+  };
+  const game = makeStatefulGame([[2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  game.animationGeneration = 4;
+  const classes = new Set();
+  const node = { classList: { add: (...names) => names.forEach((name) => classes.add(name)), remove: (...names) => names.forEach((name) => classes.delete(name)) }, get offsetWidth() { return 1; } };
+  game.getCellNode = () => node;
+  game.renderBoard = () => { game.renderedStaleBoard = true; };
+  game.refs.combo = { parentElement: { classList: { remove() {}, add() {} }, get offsetWidth() { return 1; } } };
+
+  game.animateMoveFeedback([[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], [[2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], [0, 0]);
+  assert.equal(game.isAnimating, true);
+  game.animationGeneration += 1;
+  game.isAnimating = true;
+
+  finishAnimation();
+
+  assert.equal(game.isAnimating, true);
+  assert.equal(game.renderedStaleBoard, undefined);
+});
+
+test("a stale Hammer callback cannot unlock a restarted round", () => {
+  let finishAnimation;
+  sandbox.window.setTimeout = (callback, delay) => {
+    assert.equal(delay, 260);
+    finishAnimation = callback;
+    return 1;
+  };
+  const game = makeStatefulGame([[2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  game.animationGeneration = 7;
+  game.hammerUses = 1;
+  game.selectedTool = "hammer";
+  game.getCellNode = () => ({ classList: { add() {}, remove() {} } });
+  game.renderAll = () => {};
+  game.renderTools = () => { game.renderToolsCalled = true; };
+  game.playSound = () => {};
+
+  game.useHammer(0, 0);
+  assert.equal(game.isAnimating, true);
+  game.animationGeneration += 1;
+  game.isAnimating = true;
+
+  finishAnimation();
+
+  assert.equal(game.isAnimating, true);
+  assert.equal(game.renderToolsCalled, undefined);
+});
