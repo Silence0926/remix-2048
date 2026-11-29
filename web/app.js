@@ -160,7 +160,108 @@ class Remix2048Web {
     this.bindEvents();
     this.applyTheme();
     this.bindInstallPrompt();
-    this.restartGame();
+    if (!this.restoreActiveSession()) this.restartGame();
+  }
+
+  getActiveSessionKey() {
+    return "remix2048_active_session_v1";
+  }
+
+  validateActiveSession(session) {
+    if (!session || typeof session !== "object" || Array.isArray(session) || session.version !== 1) return false;
+    if (!Number.isInteger(session.size) || session.size < 3 || session.size > 6) return false;
+    if (!["Classic", "Timed", "Steps", "Daily"].includes(session.modeName)) return false;
+    if (session.modeName === "Daily" && session.size !== 4) return false;
+    if (!Number.isFinite(session.savedAt) || session.savedAt <= 0) return false;
+
+    const state = session.state;
+    if (!state || typeof state !== "object" || Array.isArray(state)) return false;
+    if (!Array.isArray(state.grid) || state.grid.length !== session.size) return false;
+    const validNumber = (value) => Number.isSafeInteger(value) && value >= 0;
+    if (!state.grid.every((row) => Array.isArray(row) && row.length === session.size &&
+      row.every((tile) => validNumber(tile) && (tile === 0 || (tile & (tile - 1)) === 0)))) return false;
+
+    const numericFields = ["score", "comboStreak", "maxTile", "maxComboStreak", "totalMerges", "stepsTaken",
+      "bestMoveScore", "bestMoveTurn", "remainingTime", "tasksCompleted", "hammerUses", "freezeUses", "rngState"];
+    if (!numericFields.every((key) => validNumber(state[key]))) return false;
+    if (state.rngState === 0 || state.remainingTime > 86400 || state.hammerUses > 2 || state.freezeUses > 2) return false;
+    if (state.gameOver !== false || state.modeName !== session.modeName) return false;
+    if (!Array.isArray(state.tasks) || state.tasks.length > 12 ||
+      !state.tasks.every((task) => task && typeof task === "object" && !Array.isArray(task))) return false;
+    if (!state.frozenCells || typeof state.frozenCells !== "object" || Array.isArray(state.frozenCells)) return false;
+    for (const [key, duration] of Object.entries(state.frozenCells)) {
+      const match = /^(\d+),(\d+)$/.exec(key);
+      if (!match || Number(match[1]) >= session.size || Number(match[2]) >= session.size ||
+        !Number.isInteger(duration) || duration < 1 || duration > 3) return false;
+    }
+    if (!Array.isArray(state.milestonesReached) || !state.milestonesReached.every(validNumber)) return false;
+    if (state.dailySeed !== null && typeof state.dailySeed !== "string") return false;
+    return true;
+  }
+
+  saveActiveSession() {
+    if (this.gameOver || !Array.isArray(this.grid) || !this.grid.length) {
+      this.storageRemove(this.getActiveSessionKey());
+      return false;
+    }
+    const session = {
+      version: 1,
+      savedAt: Date.now(),
+      size: this.size,
+      modeName: this.modeName,
+      state: this.snapshotState()
+    };
+    const saved = this.storageSet(this.getActiveSessionKey(), JSON.stringify(session));
+    if (!saved && !this.sessionSaveWarningShown) {
+      this.sessionSaveWarningShown = true;
+      this.toast("Current round could not be saved in this browser.");
+    }
+    return saved;
+  }
+
+  restoreActiveSession() {
+    const raw = this.storageGet(this.getActiveSessionKey());
+    if (!raw) return false;
+    let session;
+    try {
+      session = JSON.parse(raw);
+    } catch {
+      this.storageRemove(this.getActiveSessionKey());
+      return false;
+    }
+    if (!this.validateActiveSession(session)) {
+      this.storageRemove(this.getActiveSessionKey());
+      return false;
+    }
+
+    const state = JSON.parse(JSON.stringify(session.state));
+    if (session.modeName === "Timed") {
+      const elapsedSeconds = Math.max(0, Math.floor((Date.now() - session.savedAt) / 1000));
+      state.remainingTime = Math.max(0, state.remainingTime - elapsedSeconds);
+      if (state.remainingTime <= 0) {
+        this.storageRemove(this.getActiveSessionKey());
+        return false;
+      }
+    }
+
+    this.stopTimer();
+    this.animationGeneration += 1;
+    this.size = session.size;
+    this.modeName = session.modeName;
+    this.refs.gridSize.value = String(this.size);
+    this.refs.mode.value = this.modeName;
+    this.restoreState(state);
+    this.gameOver = false;
+    this.isPaused = true;
+    this.isAnimating = false;
+    this.selectedTool = null;
+    this.lastState = null;
+    this.refs.pauseMask.classList.remove("hidden");
+    this.refs.gameOverModal.classList.add("hidden");
+    this.createBoard();
+    this.renderAll();
+    this.toast("Your previous round has been restored. Resume when ready.");
+    return true;
   }
 
   storageGet(key, fallback = null) {
@@ -905,6 +1006,7 @@ class Remix2048Web {
     this.renderTools();
     this.renderModeStatus();
     this.refs.pauseMask.classList.toggle("hidden", !this.isPaused);
+    this.saveActiveSession();
   }
 
   toggleMute() {
@@ -965,6 +1067,7 @@ class Remix2048Web {
         return;
       }
       this.renderModeStatus();
+      this.saveActiveSession();
     }, 1000);
   }
 
@@ -1010,6 +1113,7 @@ class Remix2048Web {
     this.refs.finalTasks.textContent = this.tasksCompleted + " / " + this.tasks.length;
     this.refs.gameOverModal.classList.remove("hidden");
     this.refs.playAgainBtn.focus();
+    this.storageRemove(this.getActiveSessionKey());
   }
 
   getLocalStats() {
@@ -1411,6 +1515,8 @@ class Remix2048Web {
     this.checkMilestones();
 
     if (!this.gameOver && this.checkGameOver()) this.endGame("No more valid moves");
+    if (this.gameOver) this.storageRemove(this.getActiveSessionKey());
+    else this.saveActiveSession();
   }
 
   animateMoveFeedback(previousGrid, nextGrid, spawnedPos) {
