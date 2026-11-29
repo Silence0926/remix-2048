@@ -1285,3 +1285,25 @@ test("service worker returns a 503 for a missing offline asset instead of the ap
   assert.equal(response.status, 503);
   assert.match(await response.text(), /not available in the app cache/);
 });
+
+
+test("pause input cannot overwrite game-over state when the timed deadline has expired", () => {
+  const originalNow = Date.now;
+  const now = originalNow();
+  Date.now = () => now;
+  try {
+    const game = Object.create(Game.prototype);
+    Object.assign(game, {
+      modeName: "Timed", isPaused: false, isAnimating: false, gameOver: false,
+      timerDeadline: now - 1, remainingTime: 1,
+      renderModeStatus() {},
+      endGame() { this.gameOver = true; this.isPaused = false; },
+      stopTimer() {}
+    });
+    game.togglePause();
+    assert.equal(game.gameOver, true);
+    assert.equal(game.isPaused, false);
+  } finally {
+    Date.now = originalNow;
+  }
+});
