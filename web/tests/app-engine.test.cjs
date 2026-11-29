@@ -1494,6 +1494,7 @@ test("observer preview applies a valid owner snapshot without enabling mutation"
   game.sessionOwnership = "observer";
   game.sessionPreviewLastAt = 0;
   game.sessionOwnershipNotice = { textContent: "" };
+  game.showSessionOwnershipNotice = (message) => { game.sessionOwnershipNotice.textContent = message; };
   game.refs = {
     gridSize: { value: "" }, mode: { value: "" },
     pauseMask: disabled, gameOverModal: { classList: { add() {} } }
