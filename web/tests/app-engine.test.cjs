@@ -1978,3 +1978,29 @@ test("progression revision exhaustion fails closed instead of wrapping to one", 
   assert.equal(game.commitUnifiedProgress(payload), false);
   assert.equal(JSON.parse(values.get("remix2048_progress_v2")).revision, Number.MAX_SAFE_INTEGER);
 });
+
+
+test("progression commit preserves the only verified primary when backup write fails", () => {
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [{ id: "first-round" }];
+  const oldPayload = {
+    stats: { games: 2, totalMoves: 4, bestScore: 20, bestTile: 8, totalScore: 30, bestCombo: 1, totalMerges: 2 },
+    history: [], achievements: ["first-round"], completedRoundIds: []
+  };
+  const oldEnvelope = {
+    version: 2, revision: 9,
+    checksum: game.checksumProgressPayload(oldPayload), data: oldPayload
+  };
+  const oldRaw = JSON.stringify(oldEnvelope);
+  const values = new Map([["remix2048_progress_v2", oldRaw]]);
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => {
+    if (key === "remix2048_progress_v2_backup") return false;
+    values.set(key, String(value));
+    return true;
+  };
+  const nextPayload = { ...oldPayload, stats: { ...oldPayload.stats, games: 3 } };
+  assert.equal(game.commitUnifiedProgress(nextPayload), false);
+  assert.equal(values.get("remix2048_progress_v2"), oldRaw);
+  assert.equal(values.has("remix2048_progress_v2_backup"), false);
+});
