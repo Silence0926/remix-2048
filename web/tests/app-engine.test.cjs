@@ -2021,8 +2021,10 @@ test("pending completion recovery commits once and removes its journal", () => {
   values.set("remix2048_pending_completion_v1", JSON.stringify(completion));
   assert.equal(game.recoverPendingRoundCompletion(), true);
   assert.equal(values.has("remix2048_pending_completion_v1"), false);
+  assert.equal(values.has("remix2048_active_session_v1"), false);
+  assert.equal(values.has("remix2048_active_session_backup_v1"), false);
   assert.equal(game.readUnifiedProgress().stats.games, 1);
-  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(game.recoverPendingRoundCompletion(), true);
   assert.equal(game.readUnifiedProgress().stats.games, 1);
 });
 
@@ -2037,6 +2039,111 @@ test("invalid pending completion records are discarded without changing progress
   assert.equal(values.has("remix2048_pending_completion_v1"), false);
 });
 
+
+
+test("pending completion recovery keeps journal and blocks restore when primary active save cannot be removed", () => {
+  const values = new Map();
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  game.canMutateSession = () => true;
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  game.storageRemove = (key) => key === "remix2048_active_session_v1" ? false : values.delete(key);
+  game.toast = () => {};
+  game.playSound = () => {};
+  values.set("remix2048_active_session_v1", "stale-primary");
+  values.set("remix2048_active_session_backup_v1", "stale-backup");
+  values.set("remix2048_pending_completion_v1", JSON.stringify(makePendingCompletionForTest("cleanup-primary-denied")));
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(values.has("remix2048_pending_completion_v1"), true);
+  assert.equal(values.has("remix2048_active_session_v1"), true);
+  assert.equal(values.has("remix2048_active_session_backup_v1"), false);
+  assert.equal(game.sessionRecoveryBlocked, true);
+  assert.equal(game.canMutateSession(), false);
+});
+
+test("pending completion recovery keeps journal and blocks restore when backup active save cannot be removed", () => {
+  const values = new Map();
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  game.canMutateSession = () => true;
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  game.storageRemove = (key) => key === "remix2048_active_session_backup_v1" ? false : values.delete(key);
+  game.toast = () => {};
+  game.playSound = () => {};
+  values.set("remix2048_active_session_v1", "stale-primary");
+  values.set("remix2048_active_session_backup_v1", "stale-backup");
+  values.set("remix2048_pending_completion_v1", JSON.stringify(makePendingCompletionForTest("cleanup-backup-denied")));
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(values.has("remix2048_pending_completion_v1"), true);
+  assert.equal(values.has("remix2048_active_session_v1"), false);
+  assert.equal(values.has("remix2048_active_session_backup_v1"), true);
+  assert.equal(game.sessionRecoveryBlocked, true);
+  assert.equal(game.canMutateSession(), false);
+});
+
+test("pending completion recovery retry clears both saves before deleting journal and never double-counts", () => {
+  const values = new Map();
+  let denyBackupOnce = true;
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  game.canMutateSession = () => true;
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  game.storageRemove = (key) => {
+    if (key === "remix2048_active_session_backup_v1" && denyBackupOnce) {
+      denyBackupOnce = false;
+      return false;
+    }
+    return values.delete(key);
+  };
+  game.toast = () => {};
+  game.playSound = () => {};
+  values.set("remix2048_active_session_v1", "stale-primary");
+  values.set("remix2048_active_session_backup_v1", "stale-backup");
+  values.set("remix2048_pending_completion_v1", JSON.stringify(makePendingCompletionForTest("cleanup-retry-once")));
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(values.has("remix2048_pending_completion_v1"), true);
+  assert.equal(game.readUnifiedProgress().stats.games, 1);
+  game.sessionRecoveryBlocked = false;
+  assert.equal(game.recoverPendingRoundCompletion(), true);
+  assert.equal(values.has("remix2048_active_session_v1"), false);
+  assert.equal(values.has("remix2048_active_session_backup_v1"), false);
+  assert.equal(values.has("remix2048_pending_completion_v1"), false);
+  assert.equal(game.readUnifiedProgress().stats.games, 1);
+  assert.equal(game.readUnifiedProgress().completedRoundIds.filter((id) => id === "cleanup-retry-once").length, 1);
+});
+
+test("pending journal is removed only after both active-session removals are verified", () => {
+  const values = new Map();
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  game.canMutateSession = () => true;
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  game.storageRemove = (key) => values.delete(key);
+  game.toast = () => {};
+  game.playSound = () => {};
+  values.set("remix2048_active_session_v1", "stale-primary");
+  values.set("remix2048_active_session_backup_v1", "stale-backup");
+  values.set("remix2048_pending_completion_v1", JSON.stringify(makePendingCompletionForTest("cleanup-order")));
+  assert.equal(game.recoverPendingRoundCompletion(), true);
+  assert.equal(values.has("remix2048_active_session_v1"), false);
+  assert.equal(values.has("remix2048_active_session_backup_v1"), false);
+  assert.equal(values.has("remix2048_pending_completion_v1"), false);
+});
+
+test("observer cannot inspect pending journal or clear active-session saves", () => {
+  let reads = 0, removals = 0;
+  const game = Object.create(Game.prototype);
+  game.canMutateSession = () => false;
+  game.storageGet = () => { reads += 1; return "pending"; };
+  game.storageRemove = () => { removals += 1; return true; };
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(reads, 0);
+  assert.equal(removals, 0);
+});
 
 test("storage wrappers contain getItem, setItem and removeItem failures", () => {
   const game = Object.create(Game.prototype);
