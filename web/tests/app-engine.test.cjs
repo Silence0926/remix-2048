@@ -1664,3 +1664,47 @@ test("observer and paused owner cannot restart a frozen timed clock", () => {
   assert.equal(game.resumeAfterSuspension(), false);
   assert.equal(starts, 0);
 });
+
+
+test("active-session recovery falls back to a valid backup when the primary is corrupt", () => {
+  const backup = makeActiveSession();
+  const values = new Map([
+    ["remix2048_active_session_v1", "{corrupt-json"],
+    ["remix2048_active_session_backup_v1", JSON.stringify(backup)]
+  ]);
+  const game = makeRecoveryGame(values);
+  assert.equal(game.restoreActiveSession(), true);
+  assert.equal(game.score, backup.state.score);
+  assert.equal(game.lastToast, "Recovered your previous round from a backup save.");
+  assert.doesNotThrow(() => JSON.parse(values.get("remix2048_active_session_v1")));
+});
+
+test("active-session recovery clears both slots only when neither copy is valid", () => {
+  const values = new Map([
+    ["remix2048_active_session_v1", "{broken"],
+    ["remix2048_active_session_backup_v1", JSON.stringify({ version: 99 })]
+  ]);
+  const game = makeRecoveryGame(values);
+  assert.equal(game.restoreActiveSession(), false);
+  assert.equal(values.has("remix2048_active_session_v1"), false);
+  assert.equal(values.has("remix2048_active_session_backup_v1"), false);
+});
+
+test("failed primary save preserves the previous known-good backup", () => {
+  const previous = makeActiveSession();
+  const values = new Map([["remix2048_active_session_v1", JSON.stringify(previous)]]);
+  const game = makeRecoveryGame(values);
+  game.storageSet = (key, value) => {
+    if (key === "remix2048_active_session_v1") return false;
+    values.set(key, String(value));
+    return true;
+  };
+  Object.assign(game, {
+    gameOver: false, grid: [[2, 0, 0, 0]], size: 4, modeName: "Classic",
+    sessionOwnership: "owner",
+    snapshotState() { return makeActiveSession().state; }
+  });
+  assert.equal(game.saveActiveSession(), false);
+  assert.equal(values.get("remix2048_active_session_backup_v1"), JSON.stringify(previous));
+  assert.equal(JSON.parse(values.get("remix2048_active_session_v1")).state.score, previous.state.score);
+});
