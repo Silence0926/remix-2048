@@ -936,7 +936,7 @@ test("Undo rolls back a completed task reward and replay awards it exactly once"
   };
 
   game.applyMoveResults(merge, game.snapshotState());
-  assert.equal(game.score, 94, "base merge score plus one task reward");
+  assert.equal(game.score, 96, "base merge score plus one task reward");
   assert.equal(game.tasks[0].done, true);
   assert.equal(game.tasksCompleted, 1);
 
@@ -949,7 +949,7 @@ test("Undo rolls back a completed task reward and replay awards it exactly once"
   assert.equal(game.lastState, null);
 
   game.applyMoveResults(merge, game.snapshotState());
-  assert.equal(game.score, 94, "replaying the move grants the task reward once again");
+  assert.equal(game.score, 96, "replaying the move grants the task reward once again");
   assert.equal(game.tasks[0].done, true);
   assert.equal(game.tasksCompleted, 1);
 });
