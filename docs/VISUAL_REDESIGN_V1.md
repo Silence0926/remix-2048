@@ -745,3 +745,32 @@ The application uses feature detection rather than browser user-agent allowlists
 - BroadcastChannel messages are best-effort UI synchronization only. A missed preview may leave an observer display stale, but observer mutation guards remain in force.
 - If storage becomes unavailable during terminal completion, the game must not claim durable progress. The completion journal and active-session cleanup rules continue to gate recovery.
 - Node.js fault injection validates controlled exception paths, not actual browser process crashes, storage quotas, permission transitions, cross-tab event ordering, or operating-system suspension. Those remain explicit manual QA items.
+
+
+## Phase 38 — Data Integrity & Recovery Stress Testing
+
+### Defect found and fixed
+
+- The normal call paths already gated terminal completion and pending recovery through canMutateSession(), but four lower-level persistence mutators did not enforce that invariant themselves: recordLocalProgress(), commitUnifiedProgress(), clearActiveSessionSaves(), and removePendingCompletionJournal().
+- This was a defense-in-depth gap: an Observer tab or a recovery-blocked owner could invoke one of those methods directly and reach storage mutation even though normal UI/terminal paths were guarded.
+- Added canMutateSession() checks at each mutation boundary. Calls from Observer or recovery-blocked states now return without reading, writing, or removing storage. Existing owner flows remain unchanged.
+- Bumped the Service Worker app-shell cache namespace to remix2048-web-v20 because app.js changed.
+
+### Stress coverage added
+
+- Repeated 35 completion cycles with duplicate replay attempts; verifies exactly-once stats/history and the 20-record history bound.
+- Exercised 501 distinct completions; verifies the completion ledger remains capped at 500 IDs and records the documented idempotency horizon.
+- Tested conflicting Primary/Backup revisions where the higher revision contains the duplicate completion ID.
+- Tested checksum-corrupt Primary fallback to a valid Backup.
+- Tested both canonical copies corrupt with legacy mirror recovery and canonical revision reinitialization.
+- Injected simultaneous canonical read failures and simultaneous backup/primary write failures; pending journal and active saves remain preserved.
+- Injected sequential backup-save cleanup and journal-removal failures across three recovery attempts; completion remains counted exactly once.
+- Added direct-call tests proving Observer and recovery-blocked owner states cannot invoke the four persistence mutators.
+
+### Guarantees and limits
+
+- The newest valid Primary/Backup revision remains authoritative; equal revisions continue to prefer Primary.
+- Completion retries are idempotent while the completion ID remains in the latest 500-ID ledger.
+- The ledger is intentionally bounded: after an ID is evicted by 500 newer completions, an extremely stale replay of that old ID can be counted again. This is a known retention boundary, not an unlimited exactly-once guarantee.
+- Game history remains capped at the latest 20 rounds.
+- All new stress scenarios are deterministic Node.js tests using controlled storage doubles. They do not replace real-browser crash, quota, storage-permission, multi-tab scheduling, PWA, or physical-device QA.
