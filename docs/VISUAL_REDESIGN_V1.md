@@ -270,3 +270,28 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Research and architecture decision documented; production multi-tab locking is not yet implemented.
 - The nineteenth-round implementation remains covered by GitHub Actions on exact code/test commit `bb339c8acaa940319b27aa206a59000fda94ab3e`: 71 passed, 0 failed. The subsequent documentation-only update is not a code/test change.
 - Draft PR remains open and unmerged. No production deployment or interactive two-tab browser test has been performed.
+
+
+## Phase 6 — Twenty-first quality-review pass: Initial multi-tab ownership implementation
+
+### Implemented
+- Added an asynchronous active-session ownership gate using the browser Web Locks API with the exclusive lock name `remix2048-active-session-v1` and `ifAvailable: true`.
+- The game restores or creates a writable round only after the current tab acquires the lock. A tab that cannot acquire it enters an observer/read-only state and is shown an accessible ownership notice.
+- Added mutation guards to active-session save/restore, restart, movement, tool activation, cell interaction, pause and round completion. This prevents a non-owner tab from writing the active round or recording round completion.
+- Added best-effort BroadcastChannel owner-presence/releasing messages. BroadcastChannel is informational only; Web Locks remains the authority.
+- Added a storage-event signal so a non-owner tab can be informed when the active-session snapshot changes.
+- Added a pagehide handler that saves only for the owner and releases the Web Lock. The browser also releases the lock when the owning execution context terminates.
+- Added styling for the read-only ownership notice and bumped the Service Worker cache to `remix2048-web-v7` for the updated app shell.
+- Preserved compatibility with isolated engine test instances that do not construct the browser ownership coordinator.
+
+### Verification
+- GitHub Actions passed on exact code commit `74628d3a9bdbf97482fa249417c07a5f69388ffa`: 71 tests passed, 0 failed; JavaScript syntax checks passed.
+- The existing 71-test suite is regression coverage for the game engine and prior Service Worker behavior. It does not yet contain dedicated Web Locks concurrency tests.
+
+### Known limitations / next work
+- Browsers without Web Locks currently fail closed and display a compatibility notice; a dedicated single-tab fallback is not yet implemented.
+- The second tab currently receives a read-only notice rather than a synchronized live board preview.
+- Owner takeover after close/crash relies on the browser releasing the Web Lock; a real two-tab/browser crash test remains outstanding.
+- BroadcastChannel messages are informational and are not used as proof of ownership.
+- The ownership coordinator still needs dedicated deterministic tests for concurrent acquisition, lock release, unsupported API behavior, owner-only writes, observer restrictions and BFCache/page lifecycle.
+- Timed-mode suspension, BFCache restoration, and actual PWA multi-tab behavior still require real-browser validation.
