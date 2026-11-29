@@ -588,5 +588,5 @@ Status terms: **Automated** means covered by the repository's CI suite; **Real-b
 
 ### Verification
 - Added regression tests for denied primary/backup removal, journal retention, retry after cleanup becomes available, idempotent progression, removal ordering, and observer isolation.
-- CI status is pending for this phase until the updated code and tests run on the same commit.
+- GitHub Actions passed on exact code/test SHA `61459bc4d07055e3b46109e284f35d459ef60314`: 119 passed, 0 failed, 0 skipped; JavaScript syntax checks passed ([run 46254814702](https://github.com/Silence0926/remix-2048/actions/runs/46254814702)).
 - Real-browser storage denial, quota exhaustion, crash timing and multi-tab recovery remain manual QA items.
