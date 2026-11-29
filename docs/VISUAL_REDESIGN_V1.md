@@ -140,3 +140,12 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Found a timer lifecycle race: an interval callback already queued by the browser could run after Restart and decrement the new Timed round. Added a timer-generation token; stopping/restarting a timer invalidates callbacks from its previous generation.
 - Added deterministic regression tests for both cases, plus a check that a queued timer callback cannot mutate a finished round.
 - These are engine-level tests; browser/device QA remains outstanding.
+
+
+## Phase 6 — Tenth quality-review pass
+
+- Hardened touch gesture lifecycle: touchend now always clears its pending origin, multi-touch endings cannot leave stale coordinates, and touchcancel explicitly resets the gesture.
+- Recognized swipes now cancel the browser's native click and temporarily suppress the synthetic click during capture, preventing a swipe from accidentally activating a selected Hammer/Freeze tile.
+- Kept ordinary short taps eligible for normal cell-click behavior.
+- Added three deterministic event-handler regression tests for touch cancellation, multi-touch cleanup and swipe-click suppression.
+- These tests exercise registered handlers in a simulated event environment; physical-device and real-browser touch QA remains outstanding.
