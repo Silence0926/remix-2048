@@ -864,7 +864,7 @@ class Remix2048Web {
     const fromQuery = new URLSearchParams(window.location.search).get("api");
     const fromStorage = this.storageGet("remix2048_api_base");
     const fromGlobal = window.REMIX2048_API_BASE;
-    const picked = (fromQuery || fromStorage || fromGlobal || "http://localhost:8787/api").trim();
+    const picked = (fromQuery || fromStorage || fromGlobal || "").trim();
     const normalized = picked.replace(/\/$/, "");
 
     if (fromQuery) {
@@ -2055,6 +2055,7 @@ class Remix2048Web {
   }
 
   async fetchCloudBoard(scope, seed = null) {
+    if (!this.apiBase) return [];
     const params = new URLSearchParams({ scope });
     if (seed) params.set("seed", String(seed));
     const response = await fetch(`${this.apiBase}/leaderboard?${params.toString()}`);
@@ -2065,6 +2066,7 @@ class Remix2048Web {
   }
 
   async submitOnlineScore(entry) {
+    if (!this.apiBase) return;
     try {
       const response = await fetch(`${this.apiBase}/score`, {
         method: "POST",
@@ -2081,6 +2083,14 @@ class Remix2048Web {
   }
 
   async refreshOnlineLeaderboards(force = false) {
+    if (!this.apiBase) {
+      this.onlineDailyBoard = [];
+      this.onlineAllTimeBoard = [];
+      this.cloudReachable = false;
+      this.setCloudStatus("local only", false);
+      this.renderLeaderboard();
+      return;
+    }
     const now = Date.now();
     if (!force && now - this.lastCloudFetchAt < 12000) return;
     this.lastCloudFetchAt = now;
