@@ -2336,6 +2336,29 @@ test("pending completion remains intact when canonical progress cannot be read",
   sandbox.localStorage = original;
 });
 
+test("pending completion remains intact when legacy migration reads are denied", () => {
+  const game = Object.create(Game.prototype);
+  const original = sandbox.localStorage;
+  const pending = { id: "legacy-read-blocked", at: "2026-11-29T10:00:00.000Z", score: 30, mode: "Classic", size: 4, moves: 3, highestTile: 8, bestCombo: 1, merges: 1, tasksCompleted: 0 };
+  const values = new Map([["remix2048_pending_completion_v1", JSON.stringify(pending)]]);
+  game.canMutateSession = () => true;
+  game.toast = () => {};
+  game.playSound = () => {};
+  sandbox.localStorage = {
+    getItem(key) {
+      if (key === "remix2048_stats_v1") throw new Error("SecurityError");
+      return values.has(key) ? values.get(key) : null;
+    },
+    setItem(key, value) { values.set(key, String(value)); },
+    removeItem(key) { values.delete(key); }
+  };
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(values.has("remix2048_pending_completion_v1"), true);
+  assert.equal(values.has("remix2048_progress_v2"), false);
+  assert.equal(game.getLocalStats().games, 0);
+  sandbox.localStorage = original;
+});
+
 test("progression commit continues from the verified backup revision after primary corruption", () => {
   const game = Object.create(Game.prototype);
   game.getAchievementDefinitions = () => [{ id: "first-round" }];
