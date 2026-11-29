@@ -876,3 +876,39 @@ test("an old Freeze timeout cannot clear a newer Freeze effect on the same cell 
   callbacks[1]();
   assert.equal(classes.has("tile-freeze"), false, "the current callback clears its own effect");
 });
+
+
+test("Hammer cannot mutate the round while paused, animating or after game over", () => {
+  for (const state of [{ isPaused: true }, { isAnimating: true }, { gameOver: true }]) {
+    const game = makeStatefulGame([[2, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+    Object.assign(game, { isPaused: false, isAnimating: false, gameOver: false }, state);
+    game.hammerUses = 1;
+    game.selectedTool = "hammer";
+    game.lastState = null;
+    game.getCellNode = () => { throw new Error("blocked Hammer must not access a tile"); };
+    game.renderAll = () => { throw new Error("blocked Hammer must not render"); };
+
+    game.useHammer(0, 0);
+
+    assert.equal(game.grid[0][0], 2);
+    assert.equal(game.hammerUses, 1);
+    assert.equal(game.lastState, null);
+  }
+});
+
+test("Freeze cannot mutate the round while paused, animating or after game over", () => {
+  for (const state of [{ isPaused: true }, { isAnimating: true }, { gameOver: true }]) {
+    const game = makeStatefulGame([[2, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+    Object.assign(game, { isPaused: false, isAnimating: false, gameOver: false }, state);
+    game.freezeUses = 1;
+    game.selectedTool = "freeze";
+    game.lastState = null;
+    game.renderAll = () => { throw new Error("blocked Freeze must not render"); };
+
+    game.useFreeze(0, 0);
+
+    assert.equal(game.isFrozen(0, 0), false);
+    assert.equal(game.freezeUses, 1);
+    assert.equal(game.lastState, null);
+  }
+});
