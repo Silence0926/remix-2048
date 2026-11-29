@@ -837,11 +837,14 @@ class Remix2048Web {
   }
 
   undoMove() {
-    if (!this.lastState || this.isPaused || this.isAnimating) return;
+    if (!this.lastState || this.isPaused || this.isAnimating || this.gameOver) return;
+    const currentRemainingTime = this.remainingTime;
+    if (this.modeName === "Timed") this.stopTimer();
     this.restoreState(this.lastState);
     this.lastState = null;
     if (this.modeName === "Timed") {
-      this.stopTimer();
+      // Undo restores the board, not elapsed wall-clock time.
+      this.remainingTime = currentRemainingTime;
       this.startTimer();
     }
     this.renderAll();
