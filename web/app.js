@@ -1479,7 +1479,9 @@ class Remix2048Web {
     const pendingSaved = this.storageSet(this.getPendingCompletionKey(), JSON.stringify(completion));
     const progressSaved = this.recordLocalProgress(completion);
     if (!progressSaved) {
-      this.toast("Round finished, but progress is pending. Keep this browser data; recovery will retry next time.");
+      this.toast(pendingSaved
+        ? "Round finished, but progress is pending. Keep this browser data; recovery will retry next time."
+        : "Round finished, but browser storage is unavailable. Progress could not be saved.");
     }
     this.recordLeaderboardResult();
     this.refreshOnlineLeaderboards(true);
