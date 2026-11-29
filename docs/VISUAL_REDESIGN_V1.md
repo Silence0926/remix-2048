@@ -431,4 +431,4 @@ Status terms: **Automated** means covered by the repository's CI suite; **Real-b
 
 ### Verification
 - Added tests for canonical envelope version/revision/checksum, checksum mismatch fallback, legacy compatibility, failed canonical commit, best-effort mirror failure, malformed payload rejection and backup restoration.
-- The CI run on the latest code/test commit will be recorded after completion.
+- CI on final code/test commit `6cad31d5e05be46d00dcba731bbd58b27d4bfebe`: 95 tests passed, 0 failed; JavaScript syntax checks passed.
