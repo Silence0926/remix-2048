@@ -180,3 +180,15 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - No production-code change was required in this pass; the existing snapshot/restore path correctly rolls back task progress and its reward.
 - GitHub Actions passed on commit e79b5483923f25228a971a2490b3011bdf451f5d: 44 tests passed, 0 failed. JavaScript syntax checks passed.
 - Browser/device visual QA remains outstanding.
+
+## Phase 6 — Fifteenth quality-review pass: local progression and persistence integrity
+
+- Hardened lifetime-statistics parsing: malformed JSON, non-object values, missing fields, negative values, non-numeric values, NaN, infinity and unsafe integers now fall back to safe non-negative integer values instead of contaminating displayed totals.
+- Preserved the legacy remix2048_best key as a migration/compatibility source. Its value is parsed defensively and merged into the new statistics view; invalid or negative legacy values cannot initialize the personal best as NaN.
+- Validated history records before rendering: malformed rows, invalid dates, unsupported game modes and invalid board sizes are discarded. Numeric fields are normalized, and the 20-record storage bound remains in place.
+- Achievement storage now accepts only known achievement IDs and removes duplicates/unknown values.
+- Local progression writes still use the three established keys for backward compatibility. Since browser localStorage does not provide multi-key transactions, writes now check each result and attempt to roll back earlier writes if a later key fails. A save failure is reported to the player instead of silently presenting the operation as successful.
+- Round-end idempotency and the existing Undo boundary remain unchanged: progression is recorded only by the guarded round-completion path, not by ordinary moves or Undo.
+- Added seven regression tests for corrupt statistics, legacy best-score migration, malformed history, achievement ID validation, invalid numeric parsing, rollback after a failed write, and successful consistent persistence.
+- Latest automated run: https://github.com/Silence0926/remix-2048/actions/runs/46245260842 — 51 passed, 0 failed. The run tested exact head commit 759999eedf059dae505745fc8c25992e0f416eff.
+- Rollback is best-effort because browser storage offers no true transaction primitive; if the browser refuses both the original write and rollback writes (for example, under severe quota/storage failure), complete atomicity cannot be guaranteed. Real-browser quota behavior still requires manual QA.
