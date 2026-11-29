@@ -20,7 +20,7 @@ const sandbox = {
   },
   console
 };
-vm.runInNewContext(source + "\nglobalThis.__Remix2048Web = Remix2048Web;\nglobalThis.__RNG = RNG;", sandbox);
+vm.runInNewContext(source + "\nglobalThis.__Remix2048Web = Remix2048Web;\nglobalThis.__RNG = RNG;\nglobalThis.__bindServiceWorkerRefresh = bindServiceWorkerRefresh;", sandbox);
 
 const Game = sandbox.__Remix2048Web;
 const RNGClass = sandbox.__RNG;
@@ -1306,4 +1306,20 @@ test("pause input cannot overwrite game-over state when the timed deadline has e
   } finally {
     Date.now = originalNow;
   }
+});
+
+
+test("service worker controller changes reload the page only once", () => {
+  let controllerChange;
+  let reloads = 0;
+  const serviceWorker = {
+    addEventListener(name, callback) {
+      assert.equal(name, "controllerchange");
+      controllerChange = callback;
+    }
+  };
+  sandbox.__bindServiceWorkerRefresh(serviceWorker, () => { reloads += 1; });
+  controllerChange();
+  controllerChange();
+  assert.equal(reloads, 1);
 });
