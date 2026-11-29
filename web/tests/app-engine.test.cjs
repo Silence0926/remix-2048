@@ -13,6 +13,7 @@ const sandbox = {
   document: {},
   navigator: {},
   Date,
+  URLSearchParams,
   localStorage: {
     values: new Map(),
     getItem(key) { return this.values.has(key) ? this.values.get(key) : null; },
