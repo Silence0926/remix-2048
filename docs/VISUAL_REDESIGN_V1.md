@@ -783,3 +783,31 @@ The application uses feature detection rather than browser user-agent allowlists
 - Explicit API configuration through the existing query, local-storage, or global override remains supported. No backend or leaderboard source files were removed.
 - Added regression coverage for empty default API resolution and zero outbound fetches in local-only mode.
 - Bumped the app-shell Service Worker cache namespace to remix2048-web-v21.
+
+
+## Phase 39 — Distinct Theme Identity Pass
+
+### Scope delivered
+
+The five theme choices are now treated as separate visual identities rather than palette variants. The game engine, board dimensions, scoring, storage keys, and input model are unchanged.
+
+- **Candy World:** candy-swirl ambient ornaments, sprinkle-pattern board surface, glossy rounded tile finish, jelly-like merge pulse, and candy-pop spawn motion.
+- **Ocean Dream:** translucent bubble scenery, dotted underwater board texture, glass/water tile highlights, ripple merge feedback, and buoyant bubble spawn motion.
+- **Forest Garden:** leaf-shaped ambient scenery, organic striped board texture, softly beveled botanical tile finish, bloom merge feedback, and upward growth spawn motion.
+- **Sunset Dream:** warm sun-disc and horizon scenery, layered sunset atmosphere, softly glowing tile finish, flare merge feedback, and sunrise-style tile arrival.
+- **Neon Arcade:** rotated luminous panel scenery, electronic grid atmosphere and board, scanline-like tile texture, energy-pulse merge feedback, and digital materialization spawn motion.
+- Added a decorative scene layer with `aria-hidden="true"` and `pointer-events:none`; it does not intercept game input or add focusable controls.
+- All theme-specific animation rules remain subject to the existing global `prefers-reduced-motion` override.
+- No external image assets, fonts, runtime libraries, or network requests were added for the theme effects.
+
+### Automated coverage
+
+- Added source-level regression tests confirming all five themes define separate environment, scenery, board, tile, merge, and spawn rules.
+- Added markup and pointer-isolation checks for the decorative scenery layer.
+- Existing game-engine tests remain in place to guard gameplay and persistence behavior.
+
+### Explicit remaining work
+
+- Theme-specific synthesized sound profiles are not included in this pass; the existing shared sound toggle and sound effects remain unchanged.
+- Visual polish still requires human review at desktop and mobile breakpoints. The automated suite verifies authored theme rules, not rendered screenshots, color contrast in every browser, or actual animation appearance.
+- This phase does not claim real-browser or physical-device QA.
