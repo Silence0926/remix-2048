@@ -295,3 +295,29 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - BroadcastChannel messages are informational and are not used as proof of ownership.
 - The ownership coordinator still needs dedicated deterministic tests for concurrent acquisition, lock release, unsupported API behavior, owner-only writes, observer restrictions and BFCache/page lifecycle.
 - Timed-mode suspension, BFCache restoration, and actual PWA multi-tab behavior still require real-browser validation.
+
+
+## Phase 6 — Twenty-second quality-review pass: Lock coordination and lifecycle hardening
+
+### Engineering changes
+- Extracted Web Locks handling into a dedicated `SessionLockCoordinator` with explicit `pending`, `owner`, `observer`, `unsupported` and `released` states.
+- The coordinator requests an exclusive origin-scoped lock with `ifAvailable: true`; a contending tab does not queue and unexpectedly become the writer later.
+- Added deterministic tests using a controllable exclusive-lock test double:
+  - concurrent tab contention grants only one owner;
+  - a later tab can acquire after the owner releases;
+  - missing Web Locks support fails closed;
+  - observer/released states fail the mutation guard;
+  - observer tabs cannot read, write or remove the active-session snapshot.
+- Added BFCache restoration handling: a page that released its lock during `pagehide` attempts a fresh acquisition on a persisted `pageshow`. It must regain ownership before restoring or creating a writable round.
+- Updated the observer notice to instruct users to reload after closing the owning tab; automatic promotion is deliberately not performed.
+
+### Verification
+- CI on code commit `bcd6798302ee563e435572d96095b697c33240f5`: 75 tests passed, 0 failed; syntax checks passed.
+- The subsequent observer-persistence test adds one more regression case and requires its own latest-commit CI run before this phase can be marked fully verified.
+- No real-browser two-tab, crash, BFCache or PWA lifecycle test has been performed.
+
+### Remaining limitations
+- Observer tabs do not yet receive a live board preview.
+- A read-only tab does not automatically retry ownership after the current owner closes; user must reload.
+- Web Locks unsupported browsers remain fail-closed; no unsafe localStorage lease fallback is provided.
+- Deterministic test doubles validate the coordinator contract but cannot reproduce every browser scheduling, process suspension or BFCache behavior.
