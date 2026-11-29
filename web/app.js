@@ -1528,19 +1528,29 @@ class Remix2048Web {
     return true;
   }
 
-  readUnifiedProgress() {
-    const raw = this.storageGet(this.getLocalProgressKey());
-    if (!raw) return null;
+  getLocalProgressBackupKey() {
+    return "remix2048_progress_v2_backup";
+  }
+
+  parseUnifiedProgress(raw) {
+    if (typeof raw !== "string" || !raw) return null;
     try {
       const envelope = JSON.parse(raw);
       if (!envelope || envelope.version !== 2 || !Number.isSafeInteger(envelope.revision) ||
         envelope.revision < 1 || typeof envelope.checksum !== "string" ||
         !this.validateProgressPayload(envelope.data) ||
         this.checksumProgressPayload(envelope.data) !== envelope.checksum) return null;
-      return envelope.data;
+      return envelope;
     } catch {
       return null;
     }
+  }
+
+  readUnifiedProgress() {
+    const primary = this.parseUnifiedProgress(this.storageGet(this.getLocalProgressKey()));
+    if (primary) return primary.data;
+    const backup = this.parseUnifiedProgress(this.storageGet(this.getLocalProgressBackupKey()));
+    return backup ? backup.data : null;
   }
 
   buildLegacyProgressPayload() {
@@ -1597,14 +1607,12 @@ class Remix2048Web {
   commitUnifiedProgress(payload) {
     if (!this.validateProgressPayload(payload)) return false;
     const previousRaw = this.storageGet(this.getLocalProgressKey());
-    let revision = 1;
-    if (previousRaw) {
-      try {
-        const previous = JSON.parse(previousRaw);
-        if (previous && Number.isSafeInteger(previous.revision) && previous.revision > 0) {
-          revision = previous.revision + 1;
-        }
-      } catch {}
+    const previous = this.parseUnifiedProgress(previousRaw);
+    let revision = previous && previous.revision < Number.MAX_SAFE_INTEGER
+      ? previous.revision + 1 : 1;
+    if (previous) {
+      // Preserve the last verified canonical record before replacing it.
+      this.storageSet(this.getLocalProgressBackupKey(), previousRaw);
     }
     const envelope = {
       version: 2,
