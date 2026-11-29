@@ -45,3 +45,13 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Added a replay action that starts a fresh round without changing the existing mode or grid selection behavior.
 - Added a brief break/flash effect for Hammer and a frost pulse for Freeze.
 - Kept the existing score-record compatibility calls unchanged in this phase.
+
+## Phase 4 — Offline personal progression
+
+- Added local lifetime statistics: completed rounds, total moves, best score, best tile, average score, and total merges.
+- Added a bounded recent-round history (latest 20 stored; latest 8 displayed).
+- Added seven local achievements: first completed round, 512, 1024, 2048, a 3-merge streak, 50 lifetime merges, and completing Daily mode.
+- New records use namespaced localStorage keys: `remix2048_stats_v1`, `remix2048_history_v1`, and `remix2048_achievements_v1`.
+- Existing local leaderboard keys and cloud compatibility code are left unchanged.
+- Undo snapshots include the per-round merge counter so undone merges are not counted in lifetime totals.
+- Data is browser-local and is not synchronized across devices or browsers.
