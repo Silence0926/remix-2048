@@ -1,4 +1,4 @@
-const CACHE_NAME = "remix2048-web-v2";
+const CACHE_NAME = "remix2048-web-v3";
 const ASSETS = [
   "./",
   "./index.html",
