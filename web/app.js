@@ -179,7 +179,7 @@ class Remix2048Web {
     if (!Array.isArray(state.grid) || state.grid.length !== session.size) return false;
     const validNumber = (value) => Number.isSafeInteger(value) && value >= 0;
     if (!state.grid.every((row) => Array.isArray(row) && row.length === session.size &&
-      row.every((tile) => validNumber(tile) && (tile === 0 || (tile & (tile - 1)) === 0)))) return false;
+      row.every((tile) => validNumber(tile) && (tile === 0 || Number.isInteger(Math.log2(tile)))))) return false;
 
     const numericFields = ["score", "comboStreak", "maxTile", "maxComboStreak", "totalMerges", "stepsTaken",
       "bestMoveScore", "bestMoveTurn", "remainingTime", "tasksCompleted", "hammerUses", "freezeUses", "rngState"];
