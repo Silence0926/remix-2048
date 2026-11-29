@@ -1,4 +1,5 @@
 name: Deploy isolated redesign preview
+# Preview refresh marker: Phase 39 distinct theme identity pass
 
 on:
   push:
