@@ -567,3 +567,26 @@ Status terms: **Automated** means covered by the repository's CI suite; **Real-b
 - The terminal path attempts to remove both active-session snapshots after recording a completed round, but removal can fail under storage restrictions. The current startup sequence invokes pending-completion recovery and then proceeds to active-session restoration without making successful removal of both session slots a prerequisite.
 - Therefore, if a pending completion is committed but stale active-session removal is denied, a prior in-progress snapshot may still be eligible for restoration. The pending completion ID prevents duplicate progression only for that completion record; it does not itself invalidate the old active-session snapshot.
 - This is a distinct cross-store lifecycle gap, not covered by the 113 deterministic tests. Phase 32 must make terminal completion recovery and active-session invalidation a coordinated startup gate, preserve the pending journal until both active-session slots are safely invalidated, and add regression coverage for denied primary/backup removal plus restart recovery. If safe invalidation cannot be established, startup must fail closed rather than restore or overwrite the stale snapshot.
+
+
+## Phase 32 — Terminal completion and active-session recovery coordination
+
+### Coordinated terminal lifecycle
+- Terminal completion now writes the immutable pending-completion journal before attempting the canonical progression commit. If journal creation fails, progression is not committed through this path.
+- The active-session primary and backup are removed independently and then read back. Cleanup is considered successful only when both reads succeed and both keys are absent.
+- A pending completion is not removed until its canonical completion ID is committed or already recognized, and both active-session slots have been verified absent.
+- Startup acquires Web Locks ownership first, then runs completion recovery. Active-session restoration and new-round initialization are gated on successful recovery. A blocked recovery shows a read-only notice and disables session mutations.
+- If the canonical commit succeeded but active-session cleanup failed, the journal remains. The next owner startup recognizes the completion ID idempotently, retries both removals, and only then removes the journal.
+- If journal removal fails after both saves were cleared, startup remains blocked until the journal can be verified absent; retry does not double-count.
+
+### Failure handling and explicit limits
+- Primary removal denied: pending journal retained; startup does not restore the old primary or backup.
+- Backup removal denied: pending journal retained; startup does not restore the old primary or backup.
+- Storage read failure while checking the journal or either save slot: recovery fails closed.
+- Observer tabs never read the pending journal or remove active-session saves.
+- If the initial journal write itself fails, the game does not commit progression through the terminal path. It still attempts to clear both active-session slots. If storage simultaneously refuses journal creation and one or both removals, browser localStorage offers no durable transaction/tombstone mechanism capable of guaranteeing cross-key recovery; the current tab is blocked, but a reload after all writes are denied cannot be made provably safe. This remains an explicit browser-storage limitation, not a claimed guarantee.
+
+### Verification
+- Added regression tests for denied primary/backup removal, journal retention, retry after cleanup becomes available, idempotent progression, removal ordering, and observer isolation.
+- CI status is pending for this phase until the updated code and tests run on the same commit.
+- Real-browser storage denial, quota exhaustion, crash timing and multi-tab recovery remain manual QA items.
