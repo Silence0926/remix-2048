@@ -713,3 +713,35 @@ The application uses feature detection rather than browser user-agent allowlists
 - localStorage remains browser-local and cannot provide transactional durability. If storage is inaccessible during the current owner/recovery startup gate, the application may block writable session initialization; it must not report a successful durable save or bypass the existing recovery gates. A future volatile-only mode would require a separately designed ownership and completion policy.
 - The automated suite uses controlled Node.js browser/API doubles. It does not certify actual browser engines, autoplay policies, private browsing, storage quota behavior, touch hardware, assistive technology, or PWA lifecycle behavior.
 - Browser-specific support claims remain provisional until the manual acceptance matrix is executed on current Chromium, Firefox and Safari desktop/mobile versions. No real-browser compatibility run is claimed in this phase.
+
+
+## Phase 37 — Runtime Compatibility & Fault Injection Testing
+
+### Runtime fault findings and fixes
+
+- **BroadcastChannel post failure:** initialization guarded channel construction, and preview publication had a local catch, but several owner/observer lifecycle notifications called `postMessage()` directly. A channel that became closed or invalid after initialization could therefore throw during ownership initialization, pagehide, or round completion.
+- Added `postSessionMessage(message)` as the single guarded send boundary. It catches runtime send failures, best-effort closes the failed channel, clears the channel reference, and returns false. It does not change `sessionOwnership`, release the Web Lock, or block local gameplay; BroadcastChannel remains advisory rather than an ownership authority.
+- Replaced direct session-channel sends throughout owner handshake, observer-ready, owner-present, pagehide release, preview, and round-ended paths with the guarded boundary.
+- Added two deterministic fault-injection tests: a closed channel send is contained and disabled; loss of the channel does not revoke a valid Web Locks owner.
+- Bumped the app-shell Service Worker cache to `remix2048-web-v19`.
+
+### Fault-injection coverage and remaining scope
+
+| Fault scenario | Automated coverage / expected invariant |
+|---|---|
+| BroadcastChannel throws during runtime send | Covered: channel is disabled; Web Locks owner remains writable |
+| localStorage getter/method throws | Covered by existing storage-wrapper tests; persistence/recovery fails closed |
+| Pending completion journal cannot be written | Existing terminal-completion tests verify progression is not committed without the journal |
+| Progression write or backup verification fails | Existing recovery matrix verifies the pending journal remains retryable and previous known-good state is preserved |
+| Web Locks request throws/rejects | Covered in Phase 36; coordinator becomes unsupported/read-only |
+| Owner/observer cross-tab contention and browser lifecycle interruption | Deterministic coordinator/lifecycle logic tests exist; real browser scheduling still requires manual testing |
+| Browser process termination between individual storage operations | Not fully reproducible in the Node harness; manual browser/device testing remains required |
+| Actual quota exhaustion and storage permission revocation mid-session | Storage failures are simulated; real browser quota/permission behavior remains unverified |
+| BroadcastChannel constructor/addEventListener failure | Constructor/listener setup is guarded; runtime send failure is now additionally covered |
+
+### Runtime integrity boundaries
+
+- Web Locks is the sole authority for writable session ownership. Losing BroadcastChannel does not grant ownership to an observer or release the active lock.
+- BroadcastChannel messages are best-effort UI synchronization only. A missed preview may leave an observer display stale, but observer mutation guards remain in force.
+- If storage becomes unavailable during terminal completion, the game must not claim durable progress. The completion journal and active-session cleanup rules continue to gate recovery.
+- Node.js fault injection validates controlled exception paths, not actual browser process crashes, storage quotas, permission transitions, cross-tab event ordering, or operating-system suspension. Those remain explicit manual QA items.
