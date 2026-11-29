@@ -299,7 +299,14 @@ class Remix2048Web {
     });
 
     if (this.sessionOwnershipNotice) this.sessionOwnershipNotice.classList.add("hidden");
-    this.recoverPendingRoundCompletion();
+    this.sessionRecoveryBlocked = false;
+    const recoveryReady = this.recoverPendingRoundCompletion();
+    if (!recoveryReady || this.sessionRecoveryBlocked) {
+      this.sessionRecoveryBlocked = true;
+      this.stopTimer();
+      this.showSessionOwnershipNotice("A previous round is still being finalized because browser storage could not be verified. Keep this tab open and reload after storage becomes available; no saved board will be restored yet.");
+      return false;
+    }
     if (!this.restoreActiveSession()) this.restartGame();
     this.publishSessionPreview();
     return true;
@@ -377,7 +384,8 @@ class Remix2048Web {
   canMutateSession() {
     // Objects created by isolated engine tests predate browser ownership setup.
     // Real app instances always initialize this field to "pending" in the constructor.
-    return this.sessionOwnership === "owner" || this.sessionOwnership === undefined;
+    const ownsSession = this.sessionOwnership === "owner" || this.sessionOwnership === undefined;
+    return ownsSession && this.sessionRecoveryBlocked !== true;
   }
 
   publishSessionPreview() {
@@ -481,9 +489,28 @@ class Remix2048Web {
   }
 
   clearActiveSessionSaves() {
-    const primary = this.storageRemove(this.getActiveSessionKey());
-    const backup = this.storageRemove(this.getActiveSessionBackupKey());
-    return primary && backup;
+    const primaryRemoved = this.storageRemove(this.getActiveSessionKey());
+    const backupRemoved = this.storageRemove(this.getActiveSessionBackupKey());
+    if (!primaryRemoved || !backupRemoved) return false;
+    const primary = this.storageGet(this.getActiveSessionKey());
+    const primaryReadable = this.lastStorageReadSucceeded !== false;
+    const backup = this.storageGet(this.getActiveSessionBackupKey());
+    const backupReadable = this.lastStorageReadSucceeded !== false;
+    return primaryReadable && backupReadable && primary === null && backup === null;
+  }
+
+  removePendingCompletionJournal() {
+    if (!this.storageRemove(this.getPendingCompletionKey())) return false;
+    const remaining = this.storageGet(this.getPendingCompletionKey());
+    return this.lastStorageReadSucceeded !== false && remaining === null;
+  }
+
+  blockSessionRecovery(message) {
+    this.sessionRecoveryBlocked = true;
+    this.stopTimer();
+    if (this.sessionOwnership === "owner") this.showSessionOwnershipNotice(message ||
+      "Round recovery is blocked until browser storage can be verified. The saved board will not be restored.");
+    return false;
   }
 
   parseActiveSession(raw) {
@@ -1479,11 +1506,12 @@ class Remix2048Web {
     const completion = this.createRoundCompletionRecord();
     this.pendingRoundCompletion = completion;
     const pendingSaved = this.storageSet(this.getPendingCompletionKey(), JSON.stringify(completion));
-    const progressSaved = this.recordLocalProgress(completion);
+    // Never commit progression without first creating the recovery journal.
+    const progressSaved = pendingSaved ? this.recordLocalProgress(completion) : false;
     if (!progressSaved) {
       this.toast(pendingSaved
         ? "Round finished, but progress is pending. Keep this browser data; recovery will retry next time."
-        : "Round finished, but browser storage is unavailable. Progress could not be saved.");
+        : "Round finished, but the completion journal could not be saved. Progress was not committed.");
     }
     this.recordLeaderboardResult();
     this.refreshOnlineLeaderboards(true);
@@ -1497,7 +1525,16 @@ class Remix2048Web {
     this.refs.finalTasks.textContent = this.tasksCompleted + " / " + this.tasks.length;
     this.refs.gameOverModal.classList.remove("hidden");
     this.refs.playAgainBtn.focus();
-    this.clearActiveSessionSaves();
+    const activeSavesCleared = this.clearActiveSessionSaves();
+    if (!activeSavesCleared) {
+      this.blockSessionRecovery("The round is finished, but browser storage could not clear both saved-board copies. Do not reload yet; recovery is blocked to prevent reopening the completed round.");
+    } else if (pendingSaved && progressSaved) {
+      if (!this.removePendingCompletionJournal()) {
+        this.blockSessionRecovery("The round is finished and its board copies are cleared, but the completion journal could not be verified as removed. Recovery is temporarily blocked.");
+      }
+    } else if (!pendingSaved) {
+      this.sessionRecoveryBlocked = false;
+    }
     if (this.sessionOwnershipChannel) this.sessionOwnershipChannel.postMessage({
       type: "round-ended", protocol: 1, ownerId: this.sessionOwnerId, sentAt: Date.now()
     });
@@ -1725,25 +1762,44 @@ class Remix2048Web {
 
   recoverPendingRoundCompletion() {
     if (!this.canMutateSession()) return false;
+    this.sessionRecoveryBlocked = false;
     const raw = this.storageGet(this.getPendingCompletionKey());
-    if (!raw) return false;
-    try {
-      const record = JSON.parse(raw);
-      if (!this.validatePendingCompletion(record)) {
-        this.storageRemove(this.getPendingCompletionKey());
-        this.toast("An invalid pending progress record was discarded.");
-        return false;
-      }
-      const saved = this.recordLocalProgress(record);
-      if (saved) {
-        this.storageRemove(this.getPendingCompletionKey());
-        this.toast("A previously pending round has been recovered.");
-      }
-      return saved;
-    } catch {
-      this.storageRemove(this.getPendingCompletionKey());
-      return false;
+    if (this.lastStorageReadSucceeded === false) {
+      return this.blockSessionRecovery("A pending round could not be checked because browser storage is unavailable. The saved board is locked to prevent stale recovery.");
     }
+    if (!raw) return true;
+
+    let record;
+    try {
+      record = JSON.parse(raw);
+    } catch {
+      if (!this.removePendingCompletionJournal()) {
+        return this.blockSessionRecovery("An invalid completion record could not be safely cleared. The saved board remains locked.");
+      }
+      this.toast("An invalid pending progress record was discarded.");
+      return true;
+    }
+    if (!this.validatePendingCompletion(record)) {
+      if (!this.removePendingCompletionJournal()) {
+        return this.blockSessionRecovery("An invalid completion record could not be safely cleared. The saved board remains locked.");
+      }
+      this.toast("An invalid pending progress record was discarded.");
+      return true;
+    }
+
+    // The journal stays authoritative until progression is committed and both
+    // active-session slots have been removed and verified.
+    if (!this.recordLocalProgress(record)) {
+      return this.blockSessionRecovery("A previous round is still awaiting progress recovery. Storage could not verify the commit, so the old board will not be restored.");
+    }
+    if (!this.clearActiveSessionSaves()) {
+      return this.blockSessionRecovery("The round result is recorded, but an old active-session save could not be cleared. Recovery is blocked to prevent reopening the finished round.");
+    }
+    if (!this.removePendingCompletionJournal()) {
+      return this.blockSessionRecovery("The old board was cleared, but the completion journal could not be verified as removed. Recovery is temporarily blocked.");
+    }
+    this.toast("A previously pending round has been recovered.");
+    return true;
   }
 
   recordLocalProgress(completion = this.pendingRoundCompletion) {
