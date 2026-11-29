@@ -316,3 +316,22 @@ kbd { display:inline-grid;place-items:center;min-width:20px;height:20px;padding:
   .action-button { min-height:46px; }
   .progress-section { margin-top:22px; }
 }
+
+
+.session-ownership-notice {
+  margin: 0 auto 14px;
+  padding: 12px 16px;
+  max-width: 720px;
+  border: 1px solid var(--border, rgba(90, 120, 150, 0.28));
+  border-radius: 14px;
+  background: var(--surface-soft, rgba(90, 120, 150, 0.1));
+  color: var(--text, inherit);
+  font-size: 0.92rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.session-ownership-notice[hidden],
+.session-ownership-notice.hidden {
+  display: none;
+}
