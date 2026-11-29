@@ -165,3 +165,10 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Added per-cell DOM-node animation tokens. A timeout now removes the visual class only if it still owns the latest token for that cell.
 - Added a deterministic regression test for Freeze → Undo → Freeze on the same cell, verifying the stale callback cannot clear the newer effect.
 - Browser/device visual QA remains outstanding.
+
+## Phase 6 — Thirteenth quality-review pass
+
+- Hardened the tool execution boundary: useHammer() and useFreeze() now independently reject execution when the round is paused, animating, or already over, rather than relying only on the board-click entry point.
+- Added two regression tests covering all three invalid states for both tools. They verify that blocked calls do not change the board, consume tool charges, create/replace the Undo snapshot, or proceed into rendering/tile effects.
+- The automated suite now contains 43 tests. GitHub Actions passed on commit d775e4f3efb58b58f3b556075d4a3977864901d5 (43 passed, 0 failed).
+- Browser/device visual QA remains outstanding.
