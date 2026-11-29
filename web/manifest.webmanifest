@@ -3,9 +3,9 @@
   "short_name": "2048 Remix",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f8f2e7",
-  "theme_color": "#d8613c",
-  "description": "2048 Remix playable on desktop and mobile with tools and modes.",
+  "background_color": "#fff8f2",
+  "theme_color": "#f0788d",
+  "description": "A colorful little 2048 puzzle break with themes, tools and game modes.",
   "icons": [
     {
       "src": "./icons/icon-192.svg",
