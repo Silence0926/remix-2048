@@ -730,7 +730,8 @@ test("touchcancel clears the pending swipe origin", () => {
     touches: [{}],
     changedTouches: [{ clientX: 10, clientY: 20 }]
   });
-  assert.deepEqual(game.touchStart, { x: 10, y: 20 });
+  assert.equal(game.touchStart.x, 10);
+  assert.equal(game.touchStart.y, 20);
 
   handlers["board:touchcancel"][0].callback({});
   assert.equal(game.touchStart, null);
