@@ -1477,7 +1477,7 @@ class Remix2048Web {
     const completion = this.createRoundCompletionRecord();
     this.pendingRoundCompletion = completion;
     const pendingSaved = this.storageSet(this.getPendingCompletionKey(), JSON.stringify(completion));
-    const progressSaved = pendingSaved && this.recordLocalProgress(completion);
+    const progressSaved = this.recordLocalProgress(completion);
     if (!progressSaved) {
       this.toast("Round finished, but progress is pending. Keep this browser data; recovery will retry next time.");
     }
