@@ -172,3 +172,11 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Added two regression tests covering all three invalid states for both tools. They verify that blocked calls do not change the board, consume tool charges, create/replace the Undo snapshot, or proceed into rendering/tile effects.
 - The automated suite now contains 43 tests. GitHub Actions passed on commit d775e4f3efb58b58f3b556075d4a3977864901d5 (43 passed, 0 failed).
 - Browser/device visual QA remains outstanding.
+
+## Phase 6 — Fourteenth quality-review pass
+
+- Added an end-to-end engine regression test for a score-threshold task completed by a merge: the task reward is included in the score, Undo restores the pre-move score/task state/completion count/merge count/step count, and replaying the same move awards the task reward exactly once again.
+- The test also exercises the combo bonus in the same move, so its expected score includes both merge scoring and the combo multiplier before the task reward.
+- No production-code change was required in this pass; the existing snapshot/restore path correctly rolls back task progress and its reward.
+- GitHub Actions passed on commit e79b5483923f25228a971a2490b3011bdf451f5d: 44 tests passed, 0 failed. JavaScript syntax checks passed.
+- Browser/device visual QA remains outstanding.
