@@ -68,3 +68,19 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Static source checks are not a substitute for testing actual browser audio policies, screen readers, or physical touch devices.
 
 - Bumped the service-worker cache name to `remix2048-web-v3` so clients can install the Phase 5 assets instead of retaining the previous cached bundle.
+
+## Phase 6 — Quality review and automated regression coverage
+
+- Added a dependency-free Node.js test suite at `web/tests/app-engine.test.cjs`. It loads the production game class in an isolated VM context and tests the existing game logic without changing the browser runtime architecture.
+- Added 12 regression tests covering pair merges, no cascading merges in one move, four-tile double merges, all four movement directions, frozen-cell movement boundaries, no-op moves, game-over detection, deterministic RNG sequences and RNG state restoration.
+- Added `.github/workflows/test-web.yml` to run JavaScript syntax checks and the game logic suite on relevant pushes and pull requests.
+- Latest GitHub Actions run completed successfully: [Web Game Logic Tests](https://github.com/Silence0926/remix-2048/actions/runs/46231089868).
+- Hardened browser storage access with guarded read/write helpers. If browser storage is blocked or unavailable, reads fall back safely and writes fail without throwing into gameplay. This protects initialization and progression/record writes from storage access exceptions.
+- No new runtime dependency was introduced.
+
+### Phase 6 validation boundaries
+
+- Automated tests validate deterministic game-engine methods, not the complete DOM event lifecycle.
+- Browser interaction, visual rendering across viewport sizes, actual Web Audio playback, screen-reader behavior, PWA installation/update behavior and physical-device touch behavior remain unverified and require browser/device QA.
+- Undo, timer expiry, tool animation timing, progression persistence under real browser quota pressure and full end-to-end round completion remain on the manual QA checklist.
+- The legacy leaderboard/backend compatibility code remains untouched.
