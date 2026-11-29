@@ -2513,6 +2513,7 @@ test("observer ownership blocks direct Hammer, Freeze and Undo engine calls", ()
   game.getCellNode = () => ({ classList: { add() {}, remove() {} } });
 
   const originalGrid = game.grid.map((row) => row.slice());
+  const originalFrozen = { ...game.frozenCells };
   const originalUndo = game.lastState;
   game.useHammer(0, 0);
   game.useFreeze(0, 0);
@@ -2521,7 +2522,7 @@ test("observer ownership blocks direct Hammer, Freeze and Undo engine calls", ()
   assert.deepEqual(game.grid, originalGrid);
   assert.equal(game.hammerUses, 1);
   assert.equal(game.freezeUses, 1);
-  assert.deepEqual(game.frozenCells, {});
+  assert.deepEqual(game.frozenCells, originalFrozen);
   assert.equal(game.lastState, originalUndo);
 });
 
