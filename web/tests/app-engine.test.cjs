@@ -1240,11 +1240,14 @@ const serviceWorkerSource = fs.readFileSync(serviceWorkerPath, "utf8");
 function makeServiceWorkerHarness(existingCaches = []) {
   const handlers = {};
   const deleted = [];
+  let claimed = false;
   const sandboxWorker = {
     self: {
       addEventListener(name, callback) { handlers[name] = callback; },
       skipWaiting() {},
-      clients: { claim() {} }
+      location: { origin: "https://example.test" },
+      registration: { scope: "https://example.test/remix-2048/" },
+      clients: { claim() { claimed = true; return Promise.resolve(); } }
     },
     caches: {
       async keys() { return existingCaches.slice(); },
@@ -1260,7 +1263,7 @@ function makeServiceWorkerHarness(existingCaches = []) {
     Response
   };
   vm.runInNewContext(serviceWorkerSource, sandboxWorker);
-  return { handlers, deleted, sandboxWorker };
+  return { handlers, deleted, sandboxWorker, get claimed() { return claimed; } };
 }
 
 test("service worker activation deletes only obsolete Remix 2048 caches", async () => {
@@ -1271,19 +1274,42 @@ test("service worker activation deletes only obsolete Remix 2048 caches", async 
   harness.handlers.activate({ waitUntil(promise) { activation = promise; } });
   await activation;
   assert.deepEqual(harness.deleted, ["remix2048-web-v4", "remix2048-web-v2"]);
+  assert.equal(harness.claimed, true);
 });
 
 test("service worker returns a 503 for a missing offline asset instead of the app shell", async () => {
   const harness = makeServiceWorkerHarness();
   let responsePromise;
   harness.handlers.fetch({
-    request: { method: "GET", mode: "no-cors", url: "https://example.test/missing.png" },
+    request: { method: "GET", mode: "no-cors", url: "https://example.test/remix-2048/missing.png" },
     respondWith(promise) { responsePromise = promise; },
     waitUntil() {}
   });
   const response = await responsePromise;
   assert.equal(response.status, 503);
   assert.match(await response.text(), /not available in the app cache/);
+});
+
+test("service worker leaves dynamic API requests to the network without caching them", () => {
+  const harness = makeServiceWorkerHarness();
+  let intercepted = false;
+  harness.handlers.fetch({
+    request: { method: "GET", mode: "cors", url: "https://example.test/api/leaderboard?mode=daily" },
+    respondWith() { intercepted = true; },
+    waitUntil() {}
+  });
+  assert.equal(intercepted, false);
+});
+
+test("service worker does not intercept cross-origin resources", () => {
+  const harness = makeServiceWorkerHarness();
+  let intercepted = false;
+  harness.handlers.fetch({
+    request: { method: "GET", mode: "cors", url: "https://cdn.example.net/library.js" },
+    respondWith() { intercepted = true; },
+    waitUntil() {}
+  });
+  assert.equal(intercepted, false);
 });
 
 
