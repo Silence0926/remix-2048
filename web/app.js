@@ -228,7 +228,13 @@ class Remix2048Web {
     window.addEventListener("pagehide", () => {
       if (this.sessionOwnership === "owner") this.saveActiveSession();
       if (this.sessionCoordinator) this.sessionCoordinator.release();
+      if (this.sessionOwnership === "owner") this.sessionOwnership = "released";
       if (this.sessionOwnershipChannel) this.sessionOwnershipChannel.postMessage({ type: "owner-releasing" });
+    });
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted && this.sessionOwnership === "released") {
+        this.initializeSessionOwnership();
+      }
     });
     this.applyTheme();
     this.bindInstallPrompt();
@@ -244,7 +250,7 @@ class Remix2048Web {
       this.showSessionOwnershipNotice(
         this.sessionOwnership === "unsupported"
           ? "This browser cannot safely coordinate multiple game tabs. Please use a browser with Web Locks support."
-          : "Another tab owns the active game. This tab is read-only; close the other tab to start playing here."
+          : "Another tab owns the active game. This tab is read-only; close the other tab, then reload this page to take ownership."
       );
       return false;
     }
@@ -263,6 +269,7 @@ class Remix2048Web {
       }
     });
 
+    if (this.sessionOwnershipNotice) this.sessionOwnershipNotice.classList.add("hidden");
     if (!this.restoreActiveSession()) this.restartGame();
     return true;
   }
