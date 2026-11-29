@@ -2545,3 +2545,39 @@ test("observer ownership blocks Timed-mode clock mutation and timer creation", (
   assert.equal(game.remainingTime, 37);
   assert.equal(game.timerId, null);
 });
+
+test("stale overlapping ownership initialization releases its own acquired Web Lock", async () => {
+  let held = false;
+  const lockManager = {
+    request(name, options, callback) {
+      assert.equal(name, "remix2048-active-session-v1");
+      assert.equal(options.ifAvailable, true);
+      if (held) return Promise.resolve().then(() => callback(null));
+      held = true;
+      return Promise.resolve(callback({ name })).then(() => { held = false; });
+    }
+  };
+  const originalLocks = sandbox.navigator.locks;
+  sandbox.navigator.locks = lockManager;
+  const game = Object.create(Game.prototype);
+  Object.assign(game, {
+    ownershipInitGeneration: 0,
+    sessionCoordinator: null,
+    sessionOwnershipChannel: null,
+    sessionOwnershipNotice: null,
+    showSessionOwnershipNotice() {}
+  });
+
+  try {
+    const firstInitialization = game.initializeSessionOwnership();
+    const secondInitialization = game.initializeSessionOwnership();
+    await Promise.all([firstInitialization, secondInitialization]);
+
+    assert.equal(game.ownershipInitGeneration, 2);
+    assert.equal(game.sessionOwnership, "observer");
+    assert.equal(held, false, "stale initialization must release the lock it acquired");
+  } finally {
+    sandbox.navigator.locks = originalLocks;
+  }
+});
+
