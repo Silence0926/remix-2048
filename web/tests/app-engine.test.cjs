@@ -3007,3 +3007,30 @@ test("Phase 38 follow-up: local-only mode skips all remote leaderboard requests"
     else sandbox.fetch = originalFetch;
   }
 });
+
+
+test("Phase 39: the document includes a non-interactive decorative theme scene", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /class="theme-scene" aria-hidden="true"/);
+  for (const ornament of ["scene-orb-one", "scene-orb-two", "scene-accent-one", "scene-accent-two"]) {
+    assert.match(html, new RegExp('class="[^"]*' + ornament + '[^"]*"'));
+  }
+});
+
+test("Phase 39: every theme has its own environment, board material and tile surface", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
+  for (const theme of ["candy", "ocean", "forest", "sunset", "neon"]) {
+    assert.ok(css.includes('html[data-theme="' + theme + '"] body'), theme + " environment background");
+    assert.ok(css.includes('html[data-theme="' + theme + '"] .scene-orb-one'), theme + " scenery");
+    assert.ok(css.includes('html[data-theme="' + theme + '"] .board'), theme + " board material");
+    assert.ok(css.includes('html[data-theme="' + theme + '"] .cell[data-value]'), theme + " tile material");
+    assert.ok(css.includes('html[data-theme="' + theme + '"] .cell.tile-merge'), theme + " merge animation");
+    assert.ok(css.includes('html[data-theme="' + theme + '"] .cell.tile-spawn'), theme + " spawn animation");
+  }
+});
+
+test("Phase 39: theme scenery is decorative and does not capture pointer input", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
+  assert.match(css, /\.theme-scene\s*\{[^}]*pointer-events:\s*none/s);
+  assert.match(css, /\.theme-scene\s*\{[^}]*z-index:\s*0/s);
+});
