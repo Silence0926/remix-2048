@@ -1775,17 +1775,17 @@ class Remix2048Web {
     try {
       record = JSON.parse(raw);
     } catch {
-      if (!this.removePendingCompletionJournal()) {
-        return this.blockSessionRecovery("An invalid completion record could not be safely cleared. The saved board remains locked.");
+      if (!this.clearActiveSessionSaves() || !this.removePendingCompletionJournal()) {
+        return this.blockSessionRecovery("An invalid completion journal was found and the old board could not be safely invalidated. Recovery remains blocked.");
       }
-      this.toast("An invalid pending progress record was discarded.");
+      this.toast("An invalid pending progress record was discarded after clearing old round saves.");
       return true;
     }
     if (!this.validatePendingCompletion(record)) {
-      if (!this.removePendingCompletionJournal()) {
-        return this.blockSessionRecovery("An invalid completion record could not be safely cleared. The saved board remains locked.");
+      if (!this.clearActiveSessionSaves() || !this.removePendingCompletionJournal()) {
+        return this.blockSessionRecovery("An invalid completion journal was found and the old board could not be safely invalidated. Recovery remains blocked.");
       }
-      this.toast("An invalid pending progress record was discarded.");
+      this.toast("An invalid pending progress record was discarded after clearing old round saves.");
       return true;
     }
 
