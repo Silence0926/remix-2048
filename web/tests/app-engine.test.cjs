@@ -1481,10 +1481,14 @@ test("observer preview rejects malformed and out-of-order messages", () => {
   const game = Object.create(Game.prototype);
   game.sessionOwnership = "observer";
   game.sessionPreviewLastAt = 200;
+  game.activePreviewOwnerId = "owner-a";
+  game.sessionPreviewLastRevision = 4;
   game.validateActiveSession = () => true;
-  assert.equal(game.handleSessionPreviewMessage({ type: "session-preview", protocol: 1, sentAt: 199 }), false);
-  assert.equal(game.handleSessionPreviewMessage({ type: "session-preview", protocol: 2, sentAt: 201 }), false);
-  assert.equal(game.handleSessionPreviewMessage({ type: "session-preview", protocol: 1, sentAt: 201, size: 99, modeName: "Classic", state: {} }), false);
+  assert.equal(game.handleSessionPreviewMessage({ type: "session-preview", protocol: 1, ownerId: "owner-a", revision: 5, sentAt: 199 }), false);
+  assert.equal(game.handleSessionPreviewMessage({ type: "session-preview", protocol: 2, ownerId: "owner-a", revision: 5, sentAt: 201 }), false);
+  assert.equal(game.handleSessionPreviewMessage({ type: "session-preview", protocol: 1, ownerId: "owner-a", revision: 5, sentAt: 201, size: 99, modeName: "Classic", state: {} }), false);
+  assert.equal(game.handleSessionPreviewMessage({ type: "session-preview", protocol: 1, ownerId: "old-owner", revision: 5, sentAt: 201, size: 4, modeName: "Classic", state: {} }), false);
+  assert.equal(game.handleSessionPreviewMessage({ type: "session-preview", protocol: 1, ownerId: "owner-a", revision: 4, sentAt: 201, size: 4, modeName: "Classic", state: {} }), false);
   assert.equal(game.sessionPreviewLastAt, 200);
 });
 
@@ -1493,6 +1497,8 @@ test("observer preview applies a valid owner snapshot without enabling mutation"
   const disabled = { classList: { toggle() {} } };
   game.sessionOwnership = "observer";
   game.sessionPreviewLastAt = 0;
+  game.sessionPreviewLastRevision = -1;
+  game.activePreviewOwnerId = "owner-a";
   game.sessionOwnershipNotice = { textContent: "" };
   game.showSessionOwnershipNotice = (message) => { game.sessionOwnershipNotice.textContent = message; };
   game.refs = {
@@ -1506,13 +1512,14 @@ test("observer preview applies a valid owner snapshot without enabling mutation"
     game[method] = () => {};
   }
   const message = {
-    type: "session-preview", protocol: 1, sentAt: 500, size: 4, modeName: "Classic",
+    type: "session-preview", protocol: 1, ownerId: "owner-a", revision: 1, sentAt: 500, size: 4, modeName: "Classic",
     state: { grid: Array.from({ length: 4 }, () => [0, 0, 0, 0]), score: 128 },
     isPaused: false, isAnimating: false, gameOver: false
   };
   assert.equal(game.handleSessionPreviewMessage(message), true);
   assert.equal(game.score, 128);
   assert.equal(game.sessionPreviewLastAt, 500);
+  assert.equal(game.sessionPreviewLastRevision, 1);
   assert.equal(game.canMutateSession(), false);
   assert.match(game.sessionOwnershipNotice.textContent, /read-only/i);
 });
@@ -1528,4 +1535,79 @@ test("only the owner can publish a live session preview", () => {
   game.gameOver = true;
   assert.equal(game.publishSessionPreview(), true);
   assert.equal(sent, 1);
+});
+
+
+test("observer accepts a new owner epoch and rejects delayed messages from the previous owner", () => {
+  const game = Object.create(Game.prototype);
+  game.sessionOwnership = "observer";
+  game.sessionPreviewLastRevision = 9;
+  game.sessionPreviewLastAt = 900;
+  game.activePreviewOwnerId = "owner-old";
+  assert.equal(game.handleSessionPreviewMessage({
+    type: "owner-present", protocol: 1, ownerId: "owner-new", sentAt: 1000
+  }), true);
+  assert.equal(game.sessionPreviewLastRevision, -1);
+  assert.equal(game.handleSessionPreviewMessage({
+    type: "owner-releasing", protocol: 1, ownerId: "owner-old", sentAt: 1001
+  }), false);
+  assert.equal(game.activePreviewOwnerId, "owner-new");
+});
+
+test("pagehide releases and announces only an actual owner", () => {
+  const owner = Object.create(Game.prototype);
+  const messages = [];
+  let released = 0;
+  Object.assign(owner, {
+    sessionOwnership: "owner",
+    sessionOwnerId: "owner-1",
+    ownershipInitGeneration: 2,
+    sessionOwnershipChannel: { postMessage(message) { messages.push(message); } },
+    sessionCoordinator: { release() { released += 1; } },
+    persistBeforeSuspension() { return true; }
+  });
+  assert.equal(owner.handlePageHide(), true);
+  assert.equal(released, 1);
+  assert.equal(owner.sessionOwnership, "released");
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].type, "owner-releasing");
+  assert.equal(messages[0].ownerId, "owner-1");
+
+  const observer = Object.create(Game.prototype);
+  let observerMessages = 0;
+  Object.assign(observer, {
+    sessionOwnership: "observer",
+    sessionOwnershipChannel: { postMessage() { observerMessages += 1; } }
+  });
+  assert.equal(observer.handlePageHide(), false);
+  assert.equal(observerMessages, 0);
+});
+
+test("suspension persists the timed wall-clock state and stops the interval", () => {
+  const game = Object.create(Game.prototype);
+  const calls = [];
+  Object.assign(game, {
+    sessionOwnership: "owner",
+    modeName: "Timed",
+    isPaused: false,
+    gameOver: false,
+    syncTimedClock() { calls.push("sync"); },
+    saveActiveSession() { calls.push("save"); },
+    stopTimer() { calls.push("stop"); }
+  });
+  assert.equal(game.persistBeforeSuspension(), true);
+  assert.deepEqual(calls, ["sync", "save", "stop"]);
+});
+
+test("BFCache pageshow reacquires ownership only for a persisted released page", () => {
+  const game = Object.create(Game.prototype);
+  game.sessionOwnership = "released";
+  let attempts = 0;
+  game.initializeSessionOwnership = () => { attempts += 1; };
+  assert.equal(game.handlePageShow({ persisted: false }), false);
+  assert.equal(game.handlePageShow({ persisted: true }), true);
+  assert.equal(attempts, 1);
+  game.sessionOwnership = "observer";
+  assert.equal(game.handlePageShow({ persisted: true }), false);
+  assert.equal(attempts, 1);
 });
