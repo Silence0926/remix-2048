@@ -807,7 +807,7 @@ class Remix2048Web {
   }
 
   useHammer(r, c) {
-    if (this.hammerUses <= 0) return;
+    if (this.gameOver || this.isPaused || this.isAnimating || this.hammerUses <= 0) return;
     if (this.isFrozen(r, c)) {
       this.selectedTool = null;
       this.renderTools();
@@ -838,7 +838,7 @@ class Remix2048Web {
   }
 
   useFreeze(r, c) {
-    if (this.freezeUses <= 0) return;
+    if (this.gameOver || this.isPaused || this.isAnimating || this.freezeUses <= 0) return;
     if (this.grid[r][c] === 0) {
       this.selectedTool = null;
       this.renderTools();
