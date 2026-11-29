@@ -1432,6 +1432,7 @@ test("releasing the active-session lock allows a later tab to acquire it", async
   assert.equal(await first.acquire(), true);
   assert.equal(first.release(), true);
   assert.equal(first.state, "released");
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(await second.acquire(), true);
   assert.equal(second.state, "owner");
   second.release();
