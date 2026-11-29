@@ -100,3 +100,11 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Added a deterministic regression test proving that restarting Daily mode with the same date seed reproduces the same initial board, generated tasks and RNG state.
 - Added an idempotency regression test proving that duplicate round-end calls do not duplicate local progression records, leaderboard writes, online refreshes or final rendering.
 - The automated suite now contains 25 tests. These are engine-level tests; browser interaction and device QA remain outstanding.
+
+
+## Phase 6 — Fifth quality-review pass
+
+- Found a UI-state defect in the restart flow: restarting while paused reset `isPaused` but did not hide the pause overlay, leaving the fresh board visually covered.
+- `restartGame()` now explicitly hides the pause mask while resetting the round.
+- Added a regression test that simulates restart from a paused state and verifies the overlay is cleared, the new round is unpaused, and the initial two tiles are spawned.
+- The automated suite now contains 26 tests. Browser/device QA remains outstanding.
