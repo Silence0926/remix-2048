@@ -120,8 +120,9 @@ class Remix2048Web {
     this.lastComboMultiplier = 1;
     this.gameOver = false;
     this.isPaused = false;
-    this.isMuted = false;
+    this.isMuted = localStorage.getItem("remix2048_muted_v1") === "true";
     this.isAnimating = false;
+    this.audioContext = null;
 
     this.modeName = "Classic";
     this.timeLimit = 120;
@@ -177,7 +178,8 @@ class Remix2048Web {
     this.refs.playerName.addEventListener("blur", () => this.updatePlayerName());
 
     window.addEventListener("keydown", (event) => {
-      if (this.gameOver) return;
+      if (this.gameOver || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable=true]")) return;
       const key = event.key.toLowerCase();
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", "h", "f", "u", "r", "p", "m"].includes(key)) {
         event.preventDefault();
@@ -195,12 +197,13 @@ class Remix2048Web {
     });
 
     this.refs.board.addEventListener("touchstart", (event) => {
+      if (event.touches.length !== 1) { this.touchStart = null; return; }
       const touch = event.changedTouches[0];
       this.touchStart = { x: touch.clientX, y: touch.clientY };
     }, { passive: true });
 
     this.refs.board.addEventListener("touchend", (event) => {
-      if (!this.touchStart) return;
+      if (!this.touchStart || event.changedTouches.length !== 1) return;
       const touch = event.changedTouches[0];
       const dx = touch.clientX - this.touchStart.x;
       const dy = touch.clientY - this.touchStart.y;
@@ -697,6 +700,8 @@ class Remix2048Web {
 
     this.maxComboStreak = Math.max(this.maxComboStreak, this.comboStreak);
     const gainedTotal = move.moveBaseScore + comboBonus;
+    if (move.mergedInMove > 0) this.playSound(this.comboStreak >= 2 ? "combo" : "merge");
+    else this.playSound("spawn");
     this.score += gainedTotal;
 
     if (gainedTotal > this.bestMoveScore) {
@@ -765,6 +770,7 @@ class Remix2048Web {
     this.lastState = this.snapshotState();
     const target = this.getCellNode(r, c);
     target.classList.add("tile-break");
+    this.playSound("hammer");
     this.isAnimating = true;
     this.grid[r][c] = 0;
     this.hammerUses -= 1;
@@ -792,6 +798,7 @@ class Remix2048Web {
     }
     this.lastState = this.snapshotState();
     this.frozenCells[this.keyForPos(r, c)] = 3;
+    this.playSound("freeze");
     this.freezeUses -= 1;
     this.selectedTool = null;
     this.renderAll();
@@ -823,7 +830,42 @@ class Remix2048Web {
 
   toggleMute() {
     this.isMuted = !this.isMuted;
+    localStorage.setItem("remix2048_muted_v1", String(this.isMuted));
     this.renderTools();
+    if (!this.isMuted) this.playSound("toggle");
+  }
+
+  playSound(kind) {
+    if (this.isMuted) return;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    try {
+      if (!this.audioContext) this.audioContext = new AudioContextClass();
+      const context = this.audioContext;
+      if (context.state === "suspended") context.resume().catch(() => {});
+      const patterns = {
+        toggle: [660], spawn: [420], merge: [520, 680], combo: [520, 660, 820],
+        hammer: [300, 180], freeze: [740, 920], achievement: [660, 830, 1040], gameOver: [440, 330, 220]
+      };
+      const notes = patterns[kind] || [440];
+      const now = context.currentTime;
+      notes.forEach((frequency, index) => {
+        const start = now + index * 0.075;
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = kind === "hammer" ? "triangle" : "sine";
+        oscillator.frequency.setValueAtTime(frequency, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.075, start + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.13);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(start);
+        oscillator.stop(start + 0.14);
+      });
+    } catch (error) {
+      // Audio is optional; gameplay must continue if the browser blocks it.
+    }
   }
 
   startTimer() {
@@ -865,6 +907,7 @@ class Remix2048Web {
   endGame(reason = "") {
     if (this.gameOver) return;
     this.gameOver = true;
+    this.playSound("gameOver");
     this.isPaused = false;
     this.refs.pauseMask.classList.add("hidden");
     this.stopTimer();
@@ -935,7 +978,7 @@ class Remix2048Web {
     const newlyUnlocked = [];
     this.getAchievementDefinitions().forEach((item) => { if (!unlocked.has(item.id) && item.unlocked(stats, updatedHistory)) { unlocked.add(item.id); newlyUnlocked.push(item); } });
     localStorage.setItem("remix2048_achievements_v1", JSON.stringify(Array.from(unlocked)));
-    newlyUnlocked.forEach((item) => this.toast("Achievement unlocked: " + item.title));
+    newlyUnlocked.forEach((item) => { this.toast("Achievement unlocked: " + item.title); this.playSound("achievement"); });
   }
 
   renderLocalProgress() {
@@ -1238,7 +1281,6 @@ class Remix2048Web {
   }
 
   toast(message) {
-    if (this.isMuted) return;
     this.refs.toast.textContent = message;
     this.refs.toast.classList.remove("hidden");
     clearTimeout(this.toastTimer);
