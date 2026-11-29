@@ -1324,6 +1324,7 @@ class Remix2048Web {
         !Number.isFinite(this.timerDeadline)) return;
     this.remainingTime = Math.max(0, Math.ceil((this.timerDeadline - Date.now()) / 1000));
     this.renderModeStatus();
+    this.publishSessionPreview();
     if (this.remainingTime === 0) this.endGame("Time is up");
   }
 
