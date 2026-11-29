@@ -244,13 +244,16 @@ class Remix2048Web {
 
   async initializeSessionOwnership() {
     const generation = ++this.ownershipInitGeneration;
-    this.sessionCoordinator = new SessionLockCoordinator(navigator.locks);
-    const ownsSession = await this.sessionCoordinator.acquire();
+    const coordinator = new SessionLockCoordinator(navigator.locks);
+    this.sessionCoordinator = coordinator;
+    const ownsSession = await coordinator.acquire();
     if (generation !== this.ownershipInitGeneration) {
-      if (ownsSession) this.sessionCoordinator.release();
+      // Release the exact coordinator that acquired the lock. A later lifecycle
+      // callback may already have replaced this.sessionCoordinator.
+      if (ownsSession) coordinator.release();
       return false;
     }
-    this.sessionOwnership = this.sessionCoordinator.state;
+    this.sessionOwnership = coordinator.state;
 
     if (typeof BroadcastChannel === "function" && !this.sessionOwnershipChannel) {
       try {
