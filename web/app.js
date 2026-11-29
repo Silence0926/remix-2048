@@ -1497,21 +1497,34 @@ class Remix2048Web {
         toggle: [660], spawn: [420], merge: [520, 680], combo: [520, 660, 820],
         hammer: [300, 180], freeze: [740, 920], achievement: [660, 830, 1040], gameOver: [440, 330, 220]
       };
+      // Each visual theme has a matching sound identity: timbre, pitch register,
+      // rhythm spacing, envelope and loudness change together, not just pitch.
+      const profiles = {
+        candy:  { type: "triangle", semitones: 2,  spacing: 0.062, duration: 0.115, volume: 0.055, attack: 0.009 },
+        ocean:  { type: "sine",     semitones: -5, spacing: 0.105, duration: 0.190, volume: 0.040, attack: 0.025 },
+        forest: { type: "triangle", semitones: -2, spacing: 0.085, duration: 0.155, volume: 0.046, attack: 0.014 },
+        sunset: { type: "sine",     semitones: 4,  spacing: 0.092, duration: 0.170, volume: 0.044, attack: 0.018 },
+        neon:   { type: "square",   semitones: 7,  spacing: 0.045, duration: 0.095, volume: 0.028, attack: 0.006 }
+      };
+      const themeName = (this.themes && this.themes[this.themeIndex]) || "candy";
+      const profile = profiles[themeName] || profiles.candy;
       const notes = patterns[kind] || [440];
+      const pitchScale = Math.pow(2, profile.semitones / 12);
       const now = context.currentTime;
-      notes.forEach((frequency, index) => {
-        const start = now + index * 0.075;
+      notes.forEach((baseFrequency, index) => {
+        const start = now + index * profile.spacing;
+        const end = start + profile.duration;
         const oscillator = context.createOscillator();
         const gain = context.createGain();
-        oscillator.type = kind === "hammer" ? "triangle" : "sine";
-        oscillator.frequency.setValueAtTime(frequency, start);
+        oscillator.type = profile.type;
+        oscillator.frequency.setValueAtTime(baseFrequency * pitchScale, start);
         gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.exponentialRampToValueAtTime(0.075, start + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.13);
+        gain.gain.exponentialRampToValueAtTime(profile.volume, start + profile.attack);
+        gain.gain.exponentialRampToValueAtTime(0.0001, end);
         oscillator.connect(gain);
         gain.connect(context.destination);
         oscillator.start(start);
-        oscillator.stop(start + 0.14);
+        oscillator.stop(end + 0.008);
       });
     } catch (error) {
       // Audio is optional; gameplay must continue if the browser blocks it.
