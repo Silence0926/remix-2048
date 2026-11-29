@@ -619,3 +619,26 @@ Status terms: **Automated** means covered by the repository's CI suite; **Real-b
 - The canonical progression commit path re-reads the selected primary envelope before preserving it. A denied read or changed/malformed revision now aborts the commit instead of treating the missing reread as permission to overwrite.
 - The backup write is read back and compared byte-for-byte before the canonical primary can be replaced.
 - Added regression tests for a denied preservation reread and a backup write that reports success without persisting the exact previous envelope.
+
+
+## Phase 34 — Cross-System State Consistency Audit
+
+### Engine-level ownership invariants
+- The cross-system review traced the Web Locks ownership boundary from tab initialization through preview rendering and into direct game-engine mutation methods.
+- The UI and several high-level event paths already enforced owner-only mutation, but the engine methods `useHammer()`, `useFreeze()` and `undoMove()` did not independently call the shared ownership/recovery guard.
+- This left an inconsistent defense-in-depth boundary: a non-owner could not normally reach these operations through the rendered controls, but direct method invocation could still mutate board/tool/undo state if a stale or future caller bypassed the event layer.
+- All three methods now reject calls unless `canMutateSession()` is true. Existing pause, animation, game-over, charge and undo-availability checks remain in place.
+- Added a regression test that invokes all three methods directly from an Observer state and verifies the board, Hammer/Freeze charges, frozen-cell map and Undo snapshot remain unchanged.
+
+### Cross-system review findings and boundaries
+- Game engine versus progression: round completion remains idempotent through the pending-completion journal and canonical completion-ID ledger; Undo remains a within-round snapshot operation and does not write lifetime progression directly.
+- Undo versus task rewards/merge totals: prior regression tests continue to cover rollback and exactly-once re-awarding; the Phase 34 ownership guard closes the remaining direct-call mutation gap for Observer tabs.
+- Timed mode versus lifecycle: the current implementation uses a wall-clock deadline and synchronizes on visibility, freeze/resume, pagehide and BFCache pageshow. Deterministic unit coverage exists, but browser scheduling and actual suspension behavior remain unverified.
+- Web Locks versus BroadcastChannel: Web Locks remains the exclusive authority; BroadcastChannel is preview/notification only. Observer preview application clears its Undo slot and selected tool, and does not acquire write authority.
+- Service Worker coexistence: app-shell assets are explicitly allowlisted and versioned. The cache namespace is advanced to `remix2048-web-v16` for this engine change so a newly activated worker does not intentionally retain the prior app.js bundle.
+- Terminal completion versus restoration: startup continues to recover the completion journal before restoring or creating an active round; journal removal remains gated on canonical completion and verified removal of both active-session slots.
+
+### Verification scope
+- Added direct Observer-call regression coverage for Hammer, Freeze and Undo.
+- Automated CI is required on the final implementation/test commit before this phase can be marked verified.
+- No interactive browser, real multi-tab, PWA update, visual, screen-reader or physical-device QA is claimed by this phase. Those remain manual acceptance items.
