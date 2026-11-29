@@ -668,7 +668,10 @@ test("a queued timer callback from the previous round cannot decrement the resta
   assert.equal(game.remainingTime, 20);
   assert.equal(game.timerId, 2);
 
-  newCallback();
+  const originalNow = Date.now;
+  const startedAt = originalNow();
+  Date.now = () => startedAt + 1000;
+  try { newCallback(); } finally { Date.now = originalNow; }
   assert.equal(game.remainingTime, 19);
   assert.deepEqual(cleared, [1]);
 });
@@ -691,7 +694,10 @@ test("a queued timer callback after game over cannot mutate the finished round",
   });
 
   game.startTimer();
-  callback();
+  const originalNow = Date.now;
+  const startedAt = originalNow();
+  Date.now = () => startedAt + 1000;
+  try { callback(); } finally { Date.now = originalNow; }
   assert.equal(game.remainingTime, 0);
   assert.equal(game.gameOver, true);
 
