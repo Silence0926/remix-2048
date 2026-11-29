@@ -131,6 +131,7 @@ class Remix2048Web {
     this.remainingTime = this.timeLimit;
     this.stepsLimit = 30;
     this.timerId = null;
+    this.timerDeadline = null;
     this.dailySeed = null;
 
     this.tasks = [];
@@ -158,6 +159,13 @@ class Remix2048Web {
 
     this.refs.playerName.value = this.playerName;
     this.bindEvents();
+    this.documentVisibilityHandler = () => {
+      if (this.modeName !== "Timed" || this.gameOver || this.isPaused) return;
+      this.syncTimedClock();
+      if (!this.gameOver) this.saveActiveSession();
+    };
+    document.addEventListener("visibilitychange", this.documentVisibilityHandler);
+    window.addEventListener("pagehide", () => this.saveActiveSession());
     this.applyTheme();
     this.bindInstallPrompt();
     if (!this.restoreActiveSession()) this.restartGame();
@@ -529,6 +537,7 @@ class Remix2048Web {
     this.milestonesReached.clear();
 
     this.remainingTime = this.timeLimit;
+    this.timerDeadline = null;
 
     this.resetRng();
     this.generateTasks();
@@ -1021,8 +1030,11 @@ class Remix2048Web {
   togglePause() {
     if (this.gameOver || this.isAnimating) return;
     this.isPaused = !this.isPaused;
-    if (this.isPaused) this.stopTimer();
-    else if (this.modeName === "Timed") this.startTimer();
+    if (this.isPaused) {
+      this.syncTimedClock();
+      this.stopTimer();
+      this.timerDeadline = null;
+    } else if (this.modeName === "Timed") this.startTimer();
     this.renderTools();
     this.renderModeStatus();
     this.refs.pauseMask.classList.toggle("hidden", !this.isPaused);
@@ -1071,6 +1083,9 @@ class Remix2048Web {
 
   startTimer() {
     this.stopTimer();
+    if (!Number.isFinite(this.timerDeadline)) {
+      this.timerDeadline = Date.now() + Math.max(0, this.remainingTime) * 1000;
+    }
     const generation = this.timerGeneration;
     this.timerId = setInterval(() => {
       // A queued callback from a stopped/restarted round must not touch the new timer.
@@ -1079,16 +1094,17 @@ class Remix2048Web {
         this.stopTimer();
         return;
       }
-      this.remainingTime -= 1;
-      if (this.remainingTime <= 0) {
-        this.remainingTime = 0;
-        this.renderModeStatus();
-        this.endGame("Time is up");
-        return;
-      }
-      this.renderModeStatus();
-      this.saveActiveSession();
+      this.syncTimedClock();
+      if (!this.gameOver) this.saveActiveSession();
     }, 1000);
+  }
+
+  syncTimedClock() {
+    if (this.modeName !== "Timed" || this.isPaused || this.gameOver ||
+        !Number.isFinite(this.timerDeadline)) return;
+    this.remainingTime = Math.max(0, Math.ceil((this.timerDeadline - Date.now()) / 1000));
+    this.renderModeStatus();
+    if (this.remainingTime === 0) this.endGame("Time is up");
   }
 
   stopTimer() {
