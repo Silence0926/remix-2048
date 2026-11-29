@@ -912,3 +912,44 @@ test("Freeze cannot mutate the round while paused, animating or after game over"
     assert.equal(game.lastState, null);
   }
 });
+
+
+test("Undo rolls back a completed task reward and replay awards it exactly once", () => {
+  const game = makeStatefulGame([[2, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  game.modeName = "Classic";
+  game.refs.mode.value = "Classic";
+  game.score = 40;
+  game.tasks = [{ type: "reach_score", target_score: 44, reward: 50, done: false, failed: false }];
+  game.tasksCompleted = 0;
+  game.playSound = () => {};
+  game.toast = () => {};
+  game.spawnNewTile = () => null;
+  game.renderAll = () => {};
+  game.animateMoveFeedback = () => {};
+
+  const merge = {
+    moved: true,
+    newGrid: [[4, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+    mergedInMove: 1,
+    mergeHappened: true,
+    moveBaseScore: 4
+  };
+
+  game.applyMoveResults(merge, game.snapshotState());
+  assert.equal(game.score, 94, "base merge score plus one task reward");
+  assert.equal(game.tasks[0].done, true);
+  assert.equal(game.tasksCompleted, 1);
+
+  game.undoMove();
+  assert.equal(game.score, 40);
+  assert.equal(game.tasks[0].done, false);
+  assert.equal(game.tasksCompleted, 0);
+  assert.equal(game.totalMerges, 3);
+  assert.equal(game.stepsTaken, 5);
+  assert.equal(game.lastState, null);
+
+  game.applyMoveResults(merge, game.snapshotState());
+  assert.equal(game.score, 94, "replaying the move grants the task reward once again");
+  assert.equal(game.tasks[0].done, true);
+  assert.equal(game.tasksCompleted, 1);
+});
