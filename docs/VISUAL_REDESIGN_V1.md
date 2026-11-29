@@ -677,3 +677,39 @@ Status terms: **Automated** means covered by the repository's CI suite; **Real-b
 - The overlapping-lock race fix is covered by deterministic Node.js regression testing.
 - Service Worker install ordering is covered by code review and syntax/automated checks; actual browser update/activation remains manual.
 - This repository environment does not provide a real interactive browser session for the above acceptance matrix. None of B-01 through B-12 is claimed as physically executed by this phase.
+
+
+## Phase 36 — Browser Compatibility & Progressive Enhancement Audit
+
+### Capability-based support policy
+
+The application uses feature detection rather than browser user-agent allowlists. Core puzzle rules and rendering remain the primary experience; optional platform capabilities must not be prerequisites for basic online play.
+
+| Capability | Required for core gameplay? | Supported behavior | Degraded / unsupported behavior |
+|---|---:|---|---|
+| Web Locks API | Yes, for writable session ownership | One tab obtains the exclusive origin-scoped lock and may restore or mutate the active round | If missing, denied, or rejected, the tab fails closed as read-only/unsupported. It must not invent a localStorage lease or start a competing writable round |
+| BroadcastChannel | No | Owner publishes live read-only previews and coordination notices | Without it, the owner can still play; another tab remains safely read-only but cannot receive a live board preview |
+| localStorage | No, for volatile in-memory play; yes, for persistence/recovery guarantees | Active rounds and progression are validated and stored with backup/recovery rules | Getter or method failures are contained. Persistence cannot be promised; recovery/write paths retain their fail-closed rules rather than treating inaccessible data as empty |
+| Service Worker / Cache API | No, for online gameplay | App shell can be cached for offline navigation and versioned updates | Missing API or registration failure leaves the online app available without offline/PWA guarantees |
+| Web Audio API | No | Optional synthesized effects are created on demand and resume is attempted after user interaction | Missing API, blocked autoplay, or playback exceptions are swallowed; mute state and gameplay remain functional |
+| crypto.randomUUID | No | Generates session/client identifiers | Falls back to timestamp plus random data; this is an identifier fallback, not a cryptographic security token |
+| Keyboard events | No, when pointer/touch is available | Arrow keys and documented shortcuts operate the board | Pointer/touch remains available; shortcuts ignore editable fields and modified key combinations |
+| Touch events | No, when pointer/keyboard is available | Single-touch swipes move tiles; cancellation and multi-touch are ignored | Keyboard and click/tap interaction remain available |
+| prefers-reduced-motion | No | CSS and JavaScript shorten or suppress non-essential animation | Browsers without the media query use the normal animation profile |
+| CSS layout/media queries | Rendering enhancement | Responsive grid, flexible layout and reduced-motion styles adapt to viewport/preferences | Older engines may render a simplified layout; no browser-engine visual certification is claimed |
+
+### Phase 36 code review and fixes
+
+- Found that `SessionLockCoordinator.acquire()` handled Promise rejection from `navigator.locks.request()` but did not handle a synchronous exception thrown before a Promise was returned. This could reject the async initialization path rather than entering the documented fail-closed state.
+- Wrapped the request invocation itself in `try/catch` and normalized asynchronous results through `Promise.resolve(...).catch(...)`. Both synchronous exceptions and asynchronous rejections now resolve acquisition as false and set the coordinator state to `unsupported`.
+- Clarified the read-only notice when BroadcastChannel is absent: the owner remains usable, but a second tab cannot receive a live preview and must reload after the owner closes.
+- Added deterministic tests for synchronous Web Locks exceptions, asynchronous rejection, missing Web Locks, missing Web Audio, and the `crypto.randomUUID` fallback.
+- Bumped the Service Worker app-shell cache namespace to `remix2048-web-v18` because the application script changed.
+
+### Compatibility boundaries and manual verification
+
+- Feature detection is based on API presence/behavior rather than user-agent strings.
+- Service Worker registration failure is intentionally non-fatal to online gameplay; offline/PWA behavior is an enhancement, not a boot prerequisite.
+- localStorage remains browser-local and cannot provide transactional durability. If storage is inaccessible, the application must not report a successful durable save or bypass the existing recovery gates.
+- The automated suite uses controlled Node.js browser/API doubles. It does not certify actual browser engines, autoplay policies, private browsing, storage quota behavior, touch hardware, assistive technology, or PWA lifecycle behavior.
+- Browser-specific support claims remain provisional until the manual acceptance matrix is executed on current Chromium, Firefox and Safari desktop/mobile versions. No real-browser compatibility run is claimed in this phase.
