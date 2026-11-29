@@ -1242,6 +1242,7 @@ function makeServiceWorkerHarness(existingCaches = []) {
   const deleted = [];
   let claimed = false;
   const sandboxWorker = {
+    URL,
     self: {
       addEventListener(name, callback) { handlers[name] = callback; },
       skipWaiting() {},
