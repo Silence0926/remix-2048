@@ -269,3 +269,36 @@ kbd { display:inline-grid;place-items:center;min-width:20px;height:20px;padding:
 @keyframes break-flash { from { opacity:1;transform:scale(.45); } to { opacity:0;transform:scale(1.7); } }
 @keyframes freeze-lock { 0% { box-shadow:inset 0 0 0 0 rgba(80,190,240,0); } 45% { box-shadow:inset 0 0 0 5px rgba(80,190,240,.85),0 0 18px rgba(80,190,240,.45); } 100% { box-shadow:inset 0 0 0 3px rgba(80,190,240,.75); } }
 @media (max-width:480px) { .result-card { padding:23px 18px;border-radius:22px; } .result-card h2 { font-size:1.85rem; } }
+
+/* Phase 4: offline personal progression */
+.progress-section { margin:26px 0 18px; }
+.section-heading { margin:0 0 14px; }
+.section-heading .eyebrow { margin:0 0 5px;color:var(--accent-strong);font-size:.65rem;font-weight:800;letter-spacing:.15em; }
+.section-heading h2 { margin:0;font-family:"Fredoka",sans-serif;font-size:1.55rem; }
+.section-heading p:last-child { margin:4px 0 0;color:var(--ink-soft);font-size:.8rem; }
+.progress-stats { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px; }
+.progress-stat { display:grid;gap:5px;min-width:0;padding:13px 15px;border:1px solid var(--line);border-radius:15px;background:var(--surface);box-shadow:var(--shadow-soft); }
+.progress-stat span { color:var(--ink-soft);font-size:.68rem;font-weight:700; }
+.progress-stat strong { overflow:hidden;color:var(--ink);font-family:"Fredoka",sans-serif;font-size:1.35rem;text-overflow:ellipsis;font-variant-numeric:tabular-nums; }
+.progress-panels { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
+.progress-panels .extra-card { min-width:0; }
+.achievement-list,.history-list { display:grid;gap:8px;margin:13px 0 0;padding:0;list-style:none; }
+.achievement { display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface); }
+.achievement.locked { opacity:.58;filter:saturate(.55); }
+.achievement.unlocked { background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent-strong) 24%,var(--line)); }
+.achievement-icon { display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:10px;background:var(--surface-solid);font-size:1.1rem; }
+.achievement-copy { display:grid;gap:2px;min-width:0;flex:1; }
+.achievement-copy strong { font-size:.78rem; }
+.achievement-copy small { color:var(--ink-soft);font-size:.66rem;line-height:1.35; }
+.achievement-state { color:var(--accent-strong);font-size:.62rem;font-weight:800;white-space:nowrap; }
+.history-row { display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font-size:.7rem; }
+.history-row time { color:var(--ink-soft);font-variant-numeric:tabular-nums; }
+.history-row span { overflow:hidden;color:var(--ink-soft);text-overflow:ellipsis;white-space:nowrap; }
+.history-row strong { font-size:.8rem;font-variant-numeric:tabular-nums; }
+.history-empty { padding:12px 0;color:var(--ink-soft);font-size:.75rem; }
+@media(max-width:680px) {
+  .progress-stats { grid-template-columns:repeat(2,minmax(0,1fr));gap:8px; }
+  .progress-panels { grid-template-columns:1fr; }
+  .progress-stat { padding:11px 12px; }
+  .progress-stat strong { font-size:1.2rem; }
+}
