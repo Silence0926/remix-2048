@@ -124,3 +124,11 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Updated `undoMove()` to preserve the live remaining-time value while restoring the board, score, tasks, tools and RNG state. The timer is stopped before restoration and restarted afterward.
 - Added a guard against attempting Undo after the round has ended.
 - Added two regression tests covering no time refund and the game-over undo guard. The suite now contains 30 tests; browser/device QA remains outstanding.
+
+
+## Phase 6 — Eighth quality-review pass
+
+- Found an asynchronous lifecycle race: a delayed animation callback from the previous round could run after Restart and clear `isAnimating` on the new round, potentially unlocking input while a new animation was still active.
+- Added a monotonically increasing `animationGeneration` token. Restart invalidates callbacks from prior rounds; move-feedback and Hammer callbacks now verify their generation before changing current-round state.
+- Added deterministic regression tests for stale move-animation and Hammer callbacks. The Freeze callback only removes a CSS class from its captured tile node and does not mutate current-round state; it remains a cosmetic callback.
+- Automated regression suite expanded to 32 tests. Browser/device QA remains outstanding.
