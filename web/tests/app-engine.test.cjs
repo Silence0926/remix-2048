@@ -1042,3 +1042,106 @@ test("successful progression writes sanitized stats, history and achievements co
   assert.ok(achievements.includes("combo-3"));
   assert.ok(achievements.includes("daily-finish"));
 });
+
+
+function makeActiveSession(modeName = "Classic", savedAt = Date.now()) {
+  return {
+    version: 1,
+    savedAt,
+    size: 4,
+    modeName,
+    state: {
+      grid: [[4, 0, 0, 0], [0, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+      score: 4, comboStreak: 1, gameOver: false, maxTile: 4, maxComboStreak: 1,
+      totalMerges: 1, stepsTaken: 2, bestMoveScore: 4, bestMoveTurn: 2,
+      modeName, remainingTime: 90, tasks: [], tasksCompleted: 0,
+      hammerUses: 2, freezeUses: 1, selectedTool: null, frozenCells: { "1,1": 2 },
+      dailySeed: null, rngState: 12345, milestonesReached: [4]
+    }
+  };
+}
+
+function makeRecoveryGame(values = new Map()) {
+  const game = Object.create(Game.prototype);
+  Object.assign(game, {
+    refs: {
+      gridSize: { value: "4" },
+      mode: { value: "Classic" },
+      pauseMask: { classList: { add() {}, remove() {} } },
+      gameOverModal: { classList: { add() {} } }
+    },
+    rng: { setState(value) { this.state = value; } },
+    animationGeneration: 0,
+    stopTimer() {},
+    createBoard() { this.boardCreated = true; },
+    renderAll() { this.rendered = true; },
+    toast(message) { this.lastToast = message; },
+    storageGet(key) { return values.has(key) ? values.get(key) : null; },
+    storageSet(key, value) { values.set(key, String(value)); return true; },
+    storageRemove(key) { values.delete(key); return true; }
+  });
+  return game;
+}
+
+test("active-session schema accepts a valid saved round", () => {
+  const game = Object.create(Game.prototype);
+  assert.equal(game.validateActiveSession(makeActiveSession()), true);
+});
+
+test("active-session recovery rejects corrupt schemas and clears the invalid save", () => {
+  const values = new Map([["remix2048_active_session_v1", JSON.stringify({ ...makeActiveSession(), state: { grid: [[2]] } })]]);
+  const game = makeRecoveryGame(values);
+  assert.equal(game.restoreActiveSession(), false);
+  assert.equal(values.has("remix2048_active_session_v1"), false);
+});
+
+test("active-session recovery restores a round paused and clears transient undo state", () => {
+  const values = new Map([["remix2048_active_session_v1", JSON.stringify(makeActiveSession())]]);
+  const game = makeRecoveryGame(values);
+  assert.equal(game.restoreActiveSession(), true);
+  assert.equal(game.size, 4);
+  assert.equal(game.modeName, "Classic");
+  assert.equal(game.score, 4);
+  assert.equal(game.stepsTaken, 2);
+  assert.equal(game.isPaused, true);
+  assert.equal(game.isAnimating, false);
+  assert.equal(game.lastState, null);
+  assert.equal(game.boardCreated, true);
+  assert.equal(game.rendered, true);
+  assert.equal(game.refs.pauseMask.classList !== undefined, true);
+});
+
+test("timed-session recovery deducts elapsed wall-clock time", () => {
+  const session = makeActiveSession("Timed", Date.now() - 5000);
+  session.state.remainingTime = 90;
+  const values = new Map([["remix2048_active_session_v1", JSON.stringify(session)]]);
+  const game = makeRecoveryGame(values);
+  assert.equal(game.restoreActiveSession(), true);
+  assert.ok(game.remainingTime <= 85 && game.remainingTime >= 84);
+  assert.equal(game.isPaused, true);
+});
+
+test("expired timed sessions are discarded instead of granting free time", () => {
+  const session = makeActiveSession("Timed", Date.now() - 120000);
+  session.state.remainingTime = 60;
+  const values = new Map([["remix2048_active_session_v1", JSON.stringify(session)]]);
+  const game = makeRecoveryGame(values);
+  assert.equal(game.restoreActiveSession(), false);
+  assert.equal(values.has("remix2048_active_session_v1"), false);
+});
+
+test("active-session save writes a versioned snapshot and terminal rounds remove it", () => {
+  const values = new Map();
+  const game = makeRecoveryGame(values);
+  Object.assign(game, {
+    gameOver: false, grid: [[2, 0, 0, 0]], size: 4, modeName: "Classic",
+    snapshotState() { return makeActiveSession().state; }
+  });
+  assert.equal(game.saveActiveSession(), true);
+  const saved = JSON.parse(values.get("remix2048_active_session_v1"));
+  assert.equal(saved.version, 1);
+  assert.equal(saved.modeName, "Classic");
+  game.gameOver = true;
+  assert.equal(game.saveActiveSession(), false);
+  assert.equal(values.has("remix2048_active_session_v1"), false);
+});
