@@ -299,6 +299,7 @@ class Remix2048Web {
     });
 
     if (this.sessionOwnershipNotice) this.sessionOwnershipNotice.classList.add("hidden");
+    this.recoverPendingRoundCompletion();
     if (!this.restoreActiveSession()) this.restartGame();
     this.publishSessionPreview();
     return true;
@@ -1473,8 +1474,13 @@ class Remix2048Web {
     this.stopTimer();
 
     this.bestScore = Math.max(this.bestScore, this.score);
-    this.storageSet("remix2048_best", String(this.bestScore));
-    this.recordLocalProgress();
+    const completion = this.createRoundCompletionRecord();
+    this.pendingRoundCompletion = completion;
+    const pendingSaved = this.storageSet(this.getPendingCompletionKey(), JSON.stringify(completion));
+    const progressSaved = pendingSaved && this.recordLocalProgress(completion);
+    if (!progressSaved) {
+      this.toast("Round finished, but progress is pending. Keep this browser data; recovery will retry next time.");
+    }
     this.recordLeaderboardResult();
     this.refreshOnlineLeaderboards(true);
     this.renderAll();
@@ -1521,6 +1527,9 @@ class Remix2048Web {
       ["score", "moves", "highestTile", "bestCombo", "merges", "tasksCompleted"]
         .every((key) => Number.isSafeInteger(round[key]) && round[key] >= 0));
     if (!validHistory) return false;
+    if (!Array.isArray(payload.completedRoundIds) || payload.completedRoundIds.length > 500 ||
+      new Set(payload.completedRoundIds).size !== payload.completedRoundIds.length ||
+      !payload.completedRoundIds.every((id) => typeof id === "string" && id.length > 0 && id.length <= 128)) return false;
     if (!Array.isArray(payload.achievements)) return false;
     const validIds = new Set(this.getAchievementDefinitions().map((item) => item.id));
     if (new Set(payload.achievements).size !== payload.achievements.length ||
@@ -1601,7 +1610,7 @@ class Remix2048Web {
     const normalizedAchievements = Array.from(new Set(achievements.filter(
       (id) => typeof id === "string" && validIds.has(id)
     )));
-    return { stats: normalizedStats, history: normalizedHistory, achievements: normalizedAchievements };
+    return { stats: normalizedStats, history: normalizedHistory, achievements: normalizedAchievements, completedRoundIds: [] };
   }
 
   commitUnifiedProgress(payload) {
@@ -1657,15 +1666,74 @@ class Remix2048Web {
     ];
   }
 
-  recordLocalProgress() {
-    const current = this.readUnifiedProgress() || this.buildLegacyProgressPayload();
-    const stats = { ...current.stats };
-    const roundScore = this.readNonNegativeInteger(this.score);
-    const roundMoves = this.readNonNegativeInteger(this.stepsTaken);
-    const roundMerges = this.readNonNegativeInteger(this.totalMerges);
-    const roundCombo = this.readNonNegativeInteger(this.maxComboStreak);
+  getPendingCompletionKey() {
+    return "remix2048_pending_completion_v1";
+  }
+
+  createRoundCompletionRecord() {
+    const id = this.createSessionOwnerId();
     const roundTile = Math.max(this.readNonNegativeInteger(this.maxTile), ...this.grid.flat().map((tile) => this.readNonNegativeInteger(tile)));
-    const roundTasks = this.readNonNegativeInteger(this.tasksCompleted);
+    return {
+      id,
+      at: new Date().toISOString(),
+      score: this.readNonNegativeInteger(this.score),
+      mode: ["Classic", "Timed", "Steps", "Daily"].includes(this.modeName) ? this.modeName : "Classic",
+      size: Math.min(6, Math.max(3, this.readNonNegativeInteger(this.size, 4))),
+      moves: this.readNonNegativeInteger(this.stepsTaken),
+      highestTile: roundTile,
+      bestCombo: this.readNonNegativeInteger(this.maxComboStreak),
+      merges: this.readNonNegativeInteger(this.totalMerges),
+      tasksCompleted: this.readNonNegativeInteger(this.tasksCompleted)
+    };
+  }
+
+  validatePendingCompletion(record) {
+    return !!record && typeof record === "object" && !Array.isArray(record) &&
+      typeof record.id === "string" && record.id.length > 0 && record.id.length <= 128 &&
+      typeof record.at === "string" && !Number.isNaN(Date.parse(record.at)) &&
+      ["Classic", "Timed", "Steps", "Daily"].includes(record.mode) &&
+      Number.isInteger(record.size) && record.size >= 3 && record.size <= 6 &&
+      ["score", "moves", "highestTile", "bestCombo", "merges", "tasksCompleted"]
+        .every((key) => Number.isSafeInteger(record[key]) && record[key] >= 0);
+  }
+
+  recoverPendingRoundCompletion() {
+    if (!this.canMutateSession()) return false;
+    const raw = this.storageGet(this.getPendingCompletionKey());
+    if (!raw) return false;
+    try {
+      const record = JSON.parse(raw);
+      if (!this.validatePendingCompletion(record)) {
+        this.storageRemove(this.getPendingCompletionKey());
+        this.toast("An invalid pending progress record was discarded.");
+        return false;
+      }
+      const saved = this.recordLocalProgress(record);
+      if (saved) {
+        this.storageRemove(this.getPendingCompletionKey());
+        this.toast("A previously pending round has been recovered.");
+      }
+      return saved;
+    } catch {
+      this.storageRemove(this.getPendingCompletionKey());
+      return false;
+    }
+  }
+
+  recordLocalProgress(completion = this.pendingRoundCompletion) {
+    if (!this.validatePendingCompletion(completion)) return false;
+    const current = this.readUnifiedProgress() || this.buildLegacyProgressPayload();
+    if (current.completedRoundIds.includes(completion.id)) {
+      this.storageRemove(this.getPendingCompletionKey());
+      return true;
+    }
+    const stats = { ...current.stats };
+    const roundScore = completion.score;
+    const roundMoves = completion.moves;
+    const roundMerges = completion.merges;
+    const roundCombo = completion.bestCombo;
+    const roundTile = completion.highestTile;
+    const roundTasks = completion.tasksCompleted;
 
     stats.games += 1;
     stats.totalMoves += roundMoves;
@@ -1676,10 +1744,10 @@ class Remix2048Web {
     stats.totalMerges += roundMerges;
 
     const history = [{
-      at: new Date().toISOString(),
+      at: completion.at,
       score: roundScore,
-      mode: ["Classic", "Timed", "Steps", "Daily"].includes(this.modeName) ? this.modeName : "Classic",
-      size: Math.min(6, Math.max(3, this.readNonNegativeInteger(this.size, 4))),
+      mode: completion.mode,
+      size: completion.size,
       moves: roundMoves,
       highestTile: roundTile,
       bestCombo: roundCombo,
@@ -1696,11 +1764,14 @@ class Remix2048Web {
       }
     });
 
-    const payload = { stats, history, achievements: Array.from(unlocked) };
+    const completedRoundIds = [...current.completedRoundIds, completion.id].slice(-500);
+    const payload = { stats, history, achievements: Array.from(unlocked), completedRoundIds };
     if (!this.commitUnifiedProgress(payload)) {
       this.toast("Progress could not be saved. Check browser storage space.");
       return false;
     }
+    this.storageRemove(this.getPendingCompletionKey());
+    this.pendingRoundCompletion = null;
     newlyUnlocked.forEach((item) => this.toast("Achievement unlocked: " + item.title));
     if (newlyUnlocked.length) this.playSound("achievement");
     return true;
