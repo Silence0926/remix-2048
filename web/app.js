@@ -1029,9 +1029,9 @@ class Remix2048Web {
 
   togglePause() {
     if (this.gameOver || this.isAnimating) return;
+    if (!this.isPaused && this.modeName === "Timed") this.syncTimedClock();
     this.isPaused = !this.isPaused;
     if (this.isPaused) {
-      this.syncTimedClock();
       this.stopTimer();
       this.timerDeadline = null;
     } else if (this.modeName === "Timed") this.startTimer();
