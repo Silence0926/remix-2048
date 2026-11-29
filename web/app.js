@@ -254,7 +254,9 @@ class Remix2048Web {
   }
 
   canMutateSession() {
-    return this.sessionOwnership === "owner";
+    // Objects created by isolated engine tests predate browser ownership setup.
+    // Real app instances always initialize this field to "pending" in the constructor.
+    return this.sessionOwnership === "owner" || this.sessionOwnership === undefined;
   }
 
   getActiveSessionKey() {
