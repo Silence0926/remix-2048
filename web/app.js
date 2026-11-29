@@ -292,7 +292,7 @@ class Remix2048Web {
             : "Another tab owns the active game. This tab is read-only. Live board preview is unavailable in this browser; close the other tab, then reload this page to take ownership.")
       );
       if (this.sessionOwnershipChannel) {
-        this.sessionOwnershipChannel.postMessage({ type: "observer-ready", protocol: 1 });
+        this.postSessionMessage({ type: "observer-ready", protocol: 1 });
       }
       return false;
     }
@@ -301,7 +301,7 @@ class Remix2048Web {
     this.activePreviewOwnerId = this.sessionOwnerId;
     this.sessionPreviewRevision = 0;
     if (this.sessionOwnershipChannel) {
-      this.sessionOwnershipChannel.postMessage({
+      this.postSessionMessage({
         type: "owner-present", protocol: 1, ownerId: this.sessionOwnerId, sentAt: Date.now()
       });
     }
@@ -331,9 +331,29 @@ class Remix2048Web {
     return `owner-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   }
 
+  postSessionMessage(message) {
+    if (!this.sessionOwnershipChannel) return false;
+    try {
+      this.sessionOwnershipChannel.postMessage(message);
+      return true;
+    } catch {
+      // BroadcastChannel is advisory only. If it fails after initialization,
+      // disable this channel without disturbing Web Locks ownership or gameplay.
+      try {
+        if (typeof this.sessionOwnershipChannel.close === "function") {
+          this.sessionOwnershipChannel.close();
+        }
+      } catch {
+        // Channel teardown is best-effort; ownership remains governed by Web Locks.
+      }
+      this.sessionOwnershipChannel = null;
+      return false;
+    }
+  }
+
   sendOwnerHandshake() {
     if (this.sessionOwnership !== "owner" || !this.sessionOwnershipChannel || !this.sessionOwnerId) return false;
-    this.sessionOwnershipChannel.postMessage({
+    this.postSessionMessage({
       type: "owner-present", protocol: 1, ownerId: this.sessionOwnerId, sentAt: Date.now()
     });
     return this.publishSessionPreview();
@@ -362,7 +382,7 @@ class Remix2048Web {
     if (this.sessionOwnership !== "owner") return false;
     this.persistBeforeSuspension();
     if (this.sessionOwnershipChannel && this.sessionOwnerId) {
-      this.sessionOwnershipChannel.postMessage({
+      this.postSessionMessage({
         type: "owner-releasing", protocol: 1, ownerId: this.sessionOwnerId, sentAt: Date.now()
       });
     }
@@ -405,7 +425,7 @@ class Remix2048Web {
   publishSessionPreview() {
     if (this.sessionOwnership !== "owner" || !this.sessionOwnershipChannel) return false;
     if (this.gameOver) {
-      this.sessionOwnershipChannel.postMessage({
+      this.postSessionMessage({
         type: "round-ended", protocol: 1, ownerId: this.sessionOwnerId, sentAt: Date.now()
       });
       return true;
@@ -424,7 +444,7 @@ class Remix2048Web {
       gameOver: this.gameOver
     };
     try {
-      this.sessionOwnershipChannel.postMessage(payload);
+      this.postSessionMessage(payload);
       return true;
     } catch {
       return false;
@@ -1586,7 +1606,7 @@ class Remix2048Web {
     } else if (!pendingSaved) {
       this.sessionRecoveryBlocked = false;
     }
-    if (this.sessionOwnershipChannel) this.sessionOwnershipChannel.postMessage({
+    if (this.sessionOwnershipChannel) this.postSessionMessage({
       type: "round-ended", protocol: 1, ownerId: this.sessionOwnerId, sentAt: Date.now()
     });
   }
