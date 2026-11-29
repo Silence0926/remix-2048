@@ -96,7 +96,10 @@ class Remix2048Web {
       finalCombo: document.getElementById("finalCombo"),
       finalSteps: document.getElementById("finalSteps"),
       finalTasks: document.getElementById("finalTasks"),
-      playAgainBtn: document.getElementById("playAgainBtn")
+      playAgainBtn: document.getElementById("playAgainBtn"),
+      localStats: document.getElementById("localStats"),
+      achievementList: document.getElementById("achievementList"),
+      gameHistory: document.getElementById("gameHistory")
     };
 
     this.themes = ["candy", "ocean", "forest", "sunset", "neon"];
@@ -110,6 +113,7 @@ class Remix2048Web {
     this.comboStreak = 0;
     this.maxComboStreak = 0;
     this.maxTile = 0;
+    this.totalMerges = 0;
     this.stepsTaken = 0;
     this.bestMoveScore = 0;
     this.bestMoveTurn = 0;
@@ -327,6 +331,7 @@ class Remix2048Web {
     this.comboStreak = 0;
     this.maxComboStreak = 0;
     this.maxTile = 0;
+    this.totalMerges = 0;
     this.stepsTaken = 0;
     this.bestMoveScore = 0;
     this.bestMoveTurn = 0;
@@ -629,6 +634,7 @@ class Remix2048Web {
       gameOver: this.gameOver,
       maxTile: this.maxTile,
       maxComboStreak: this.maxComboStreak,
+      totalMerges: this.totalMerges,
       stepsTaken: this.stepsTaken,
       bestMoveScore: this.bestMoveScore,
       bestMoveTurn: this.bestMoveTurn,
@@ -653,6 +659,7 @@ class Remix2048Web {
     this.gameOver = s.gameOver;
     this.maxTile = s.maxTile;
     this.maxComboStreak = s.maxComboStreak;
+    this.totalMerges = s.totalMerges || 0;
     this.stepsTaken = s.stepsTaken;
     this.bestMoveScore = s.bestMoveScore;
     this.bestMoveTurn = s.bestMoveTurn;
@@ -678,6 +685,7 @@ class Remix2048Web {
 
     this.grid = move.newGrid.map((r) => r.slice());
     this.stepsTaken += 1;
+    this.totalMerges += move.mergedInMove;
 
     let comboBonus = 0;
     if (move.mergeHappened) {
@@ -863,6 +871,7 @@ class Remix2048Web {
 
     this.bestScore = Math.max(this.bestScore, this.score);
     localStorage.setItem("remix2048_best", String(this.bestScore));
+    this.recordLocalProgress();
     this.recordLeaderboardResult();
     this.refreshOnlineLeaderboards(true);
     this.renderAll();
@@ -877,6 +886,82 @@ class Remix2048Web {
     this.refs.playAgainBtn.focus();
   }
 
+  getLocalStats() {
+    try {
+      const value = JSON.parse(localStorage.getItem("remix2048_stats_v1") || "{}");
+      return { games: Number(value.games || 0), totalMoves: Number(value.totalMoves || 0), bestScore: Number(value.bestScore || 0), bestTile: Number(value.bestTile || 0), totalScore: Number(value.totalScore || 0), bestCombo: Number(value.bestCombo || 0), totalMerges: Number(value.totalMerges || 0) };
+    } catch {
+      return { games: 0, totalMoves: 0, bestScore: 0, bestTile: 0, totalScore: 0, bestCombo: 0, totalMerges: 0 };
+    }
+  }
+
+  getLocalHistory() {
+    try { const value = JSON.parse(localStorage.getItem("remix2048_history_v1") || "[]"); return Array.isArray(value) ? value.slice(0, 20) : []; }
+    catch { return []; }
+  }
+
+  getUnlockedAchievements() {
+    try { const value = JSON.parse(localStorage.getItem("remix2048_achievements_v1") || "[]"); return Array.isArray(value) ? value : []; }
+    catch { return []; }
+  }
+
+  getAchievementDefinitions() {
+    return [
+      { id: "first-round", icon: "🌱", title: "First Steps", detail: "Finish your first round.", unlocked: (s, h) => s.games >= 1 },
+      { id: "tile-512", icon: "🧩", title: "Getting Bigger", detail: "Create a 512 tile.", unlocked: (s, h) => s.bestTile >= 512 },
+      { id: "tile-1024", icon: "✨", title: "Four Digits", detail: "Create a 1024 tile.", unlocked: (s, h) => s.bestTile >= 1024 },
+      { id: "tile-2048", icon: "🏆", title: "The Classic", detail: "Reach the 2048 tile.", unlocked: (s, h) => s.bestTile >= 2048 },
+      { id: "combo-3", icon: "🔥", title: "On a Roll", detail: "Reach a 3-merge streak in one round.", unlocked: (s, h) => s.bestCombo >= 3 },
+      { id: "merges-50", icon: "🔗", title: "Merge Enthusiast", detail: "Complete 50 merges across all rounds.", unlocked: (s, h) => s.totalMerges >= 50 },
+      { id: "daily-finish", icon: "📅", title: "Daily Visitor", detail: "Finish a Daily challenge.", unlocked: (s, h) => h.some((row) => row.mode === "Daily") }
+    ];
+  }
+
+  recordLocalProgress() {
+    const stats = this.getLocalStats();
+    stats.games += 1;
+    stats.totalMoves += this.stepsTaken;
+    stats.totalScore += this.score;
+    stats.bestScore = Math.max(stats.bestScore, this.score);
+    stats.bestTile = Math.max(stats.bestTile, this.maxTile, ...this.grid.flat());
+    stats.bestCombo = Math.max(stats.bestCombo, this.maxComboStreak);
+    stats.totalMerges += this.totalMerges;
+    localStorage.setItem("remix2048_stats_v1", JSON.stringify(stats));
+    const history = this.getLocalHistory();
+    history.unshift({ at: new Date().toISOString(), score: this.score, mode: this.modeName, size: this.size, moves: this.stepsTaken, highestTile: Math.max(this.maxTile, ...this.grid.flat()), bestCombo: this.maxComboStreak, merges: this.totalMerges, tasksCompleted: this.tasksCompleted });
+    localStorage.setItem("remix2048_history_v1", JSON.stringify(history.slice(0, 20)));
+    const updatedHistory = this.getLocalHistory();
+    const unlocked = new Set(this.getUnlockedAchievements());
+    const newlyUnlocked = [];
+    this.getAchievementDefinitions().forEach((item) => { if (!unlocked.has(item.id) && item.unlocked(stats, updatedHistory)) { unlocked.add(item.id); newlyUnlocked.push(item); } });
+    localStorage.setItem("remix2048_achievements_v1", JSON.stringify(Array.from(unlocked)));
+    newlyUnlocked.forEach((item) => this.toast("Achievement unlocked: " + item.title));
+  }
+
+  renderLocalProgress() {
+    if (!this.refs.localStats || !this.refs.achievementList || !this.refs.gameHistory) return;
+    const stats = this.getLocalStats();
+    const average = stats.games ? Math.round(stats.totalScore / stats.games) : 0;
+    const values = [["Rounds", stats.games], ["Moves", stats.totalMoves], ["Best score", stats.bestScore], ["Best tile", stats.bestTile], ["Average score", average], ["Total merges", stats.totalMerges]];
+    this.refs.localStats.innerHTML = "";
+    values.forEach(([label, value]) => { const item = document.createElement("div"); item.className = "progress-stat"; const name = document.createElement("span"); name.textContent = label; const number = document.createElement("strong"); number.textContent = Number(value).toLocaleString(); item.append(name, number); this.refs.localStats.appendChild(item); });
+    const unlocked = new Set(this.getUnlockedAchievements());
+    this.refs.achievementList.innerHTML = "";
+    this.getAchievementDefinitions().forEach((achievement) => {
+      const active = unlocked.has(achievement.id); const item = document.createElement("li"); item.className = active ? "achievement unlocked" : "achievement locked";
+      const icon = document.createElement("span"); icon.className = "achievement-icon"; icon.textContent = achievement.icon;
+      const copy = document.createElement("span"); copy.className = "achievement-copy"; const title = document.createElement("strong"); title.textContent = achievement.title; const detail = document.createElement("small"); detail.textContent = achievement.detail; copy.append(title, detail);
+      const state = document.createElement("span"); state.className = "achievement-state"; state.textContent = active ? "Unlocked" : "Locked"; item.append(icon, copy, state); this.refs.achievementList.appendChild(item);
+    });
+    this.refs.gameHistory.innerHTML = "";
+    const history = this.getLocalHistory();
+    if (!history.length) { const empty = document.createElement("li"); empty.className = "history-empty"; empty.textContent = "Your completed rounds will appear here."; this.refs.gameHistory.appendChild(empty); return; }
+    history.slice(0, 8).forEach((round) => {
+      const item = document.createElement("li"); item.className = "history-row"; const date = document.createElement("time"); const parsed = new Date(round.at); date.textContent = Number.isNaN(parsed.getTime()) ? "Previous round" : parsed.toLocaleDateString();
+      const summary = document.createElement("span"); summary.textContent = round.mode + " · " + round.size + "×" + round.size + " · " + round.moves + " moves";
+      const score = document.createElement("strong"); score.textContent = Number(round.score || 0).toLocaleString(); item.append(date, summary, score); this.refs.gameHistory.appendChild(item);
+    });
+  }
   getDailyBoardKey() {
     const seed = this.dailySeed || this.makeDailySeed();
     return `remix2048_daily_${seed}`;
@@ -1107,6 +1192,7 @@ class Remix2048Web {
     this.renderTools();
     this.renderModeStatus();
     this.renderLeaderboard();
+    this.renderLocalProgress();
     this.checkMilestones();
 
     if (!this.gameOver && this.checkGameOver()) this.endGame("No more valid moves");
