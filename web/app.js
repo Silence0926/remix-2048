@@ -1532,6 +1532,8 @@ class Remix2048Web {
       if (!this.removePendingCompletionJournal()) {
         this.blockSessionRecovery("The round is finished and its board copies are cleared, but the completion journal could not be verified as removed. Recovery is temporarily blocked.");
       }
+    } else if (pendingSaved && !progressSaved) {
+      this.blockSessionRecovery("The finished round is safely cleared, but its progress journal still needs recovery. Reload this page when storage is available.");
     } else if (!pendingSaved) {
       this.sessionRecoveryBlocked = false;
     }
@@ -1811,7 +1813,8 @@ class Remix2048Web {
     }
     const current = selected ? selected.envelope.data : this.buildLegacyProgressPayload();
     if (current.completedRoundIds.includes(completion.id)) {
-      this.storageRemove(this.getPendingCompletionKey());
+      // The caller owns journal cleanup and must wait until active-session
+      // primary and backup snapshots have both been invalidated.
       return true;
     }
     const stats = { ...current.stats };
@@ -1857,7 +1860,7 @@ class Remix2048Web {
       this.toast("Progress could not be saved. Check browser storage space.");
       return false;
     }
-    this.storageRemove(this.getPendingCompletionKey());
+    // Keep the pending journal until the caller has verified active-session cleanup.
     this.pendingRoundCompletion = null;
     newlyUnlocked.forEach((item) => this.toast("Achievement unlocked: " + item.title));
     if (newlyUnlocked.length) this.playSound("achievement");
