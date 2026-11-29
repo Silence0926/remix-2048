@@ -157,3 +157,11 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Move-feedback animation now refreshes control availability both when the animation starts and when it completes, so controls return to the correct state without waiting for another unrelated render.
 - Added two regression tests covering the disabled/enabled control state and animation lifecycle refresh.
 - The automated suite now contains 40 tests. Browser/device QA remains outstanding.
+
+
+## Phase 6 — Twelfth quality-review pass
+
+- Found a stale visual-timeout race in Freeze: if a player freezes a tile, immediately Undoes, then freezes the same tile again, the first 420 ms callback could remove the second Freeze animation early.
+- Added per-cell DOM-node animation tokens. A timeout now removes the visual class only if it still owns the latest token for that cell.
+- Added a deterministic regression test for Freeze → Undo → Freeze on the same cell, verifying the stale callback cannot clear the newer effect.
+- Browser/device visual QA remains outstanding.
