@@ -840,3 +840,39 @@ test("move animation refreshes control availability at start and completion", ()
   assert.equal(game.isAnimating, false);
   assert.equal(game.controlRefreshes, 2);
 });
+
+
+test("an old Freeze timeout cannot clear a newer Freeze effect on the same cell after Undo", () => {
+  const callbacks = [];
+  sandbox.window.setTimeout = (callback, delay) => {
+    assert.equal(delay, 420);
+    callbacks.push(callback);
+    return callbacks.length;
+  };
+  const classes = new Set();
+  const target = {
+    classList: {
+      add(name) { classes.add(name); },
+      remove(name) { classes.delete(name); }
+    }
+  };
+  const game = makeStatefulGame([[2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  game.modeName = "Classic";
+  game.refs.mode.value = "Classic";
+  game.freezeUses = 1;
+  game.selectedTool = "freeze";
+  game.getCellNode = () => target;
+  game.renderAll = () => {};
+  game.playSound = () => {};
+
+  game.useFreeze(0, 0);
+  assert.equal(classes.has("tile-freeze"), true);
+  game.undoMove();
+  game.useFreeze(0, 0);
+  assert.equal(callbacks.length, 2);
+
+  callbacks[0]();
+  assert.equal(classes.has("tile-freeze"), true, "the stale callback must not clear the newer effect");
+  callbacks[1]();
+  assert.equal(classes.has("tile-freeze"), false, "the current callback clears its own effect");
+});
