@@ -66,3 +66,5 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Added visible keyboard focus styles and a global reduced-motion override for animations and transitions.
 - Audio is optional and fails silently if Web Audio is unavailable or blocked; core gameplay does not depend on it.
 - Static source checks are not a substitute for testing actual browser audio policies, screen readers, or physical touch devices.
+
+- Bumped the service-worker cache name to `remix2048-web-v3` so clients can install the Phase 5 assets instead of retaining the previous cached bundle.
