@@ -627,8 +627,8 @@ Status terms: **Automated** means covered by the repository's CI suite; **Real-b
 - The cross-system review traced the Web Locks ownership boundary from tab initialization through preview rendering and into direct game-engine mutation methods.
 - The UI and several high-level event paths already enforced owner-only mutation, but the engine methods `useHammer()`, `useFreeze()` and `undoMove()` did not independently call the shared ownership/recovery guard.
 - This left an inconsistent defense-in-depth boundary: a non-owner could not normally reach these operations through the rendered controls, but direct method invocation could still mutate board/tool/undo state if a stale or future caller bypassed the event layer.
-- All three methods now reject calls unless `canMutateSession()` is true. Existing pause, animation, game-over, charge and undo-availability checks remain in place.
-- Added a regression test that invokes all three methods directly from an Observer state and verifies the board, Hammer/Freeze charges, frozen-cell map and Undo snapshot remain unchanged.
+- Hammer, Freeze and Undo now reject calls unless `canMutateSession()` is true. The same defensive boundary is applied to `startTimer()` and `syncTimedClock()`, preventing Observer or recovery-blocked tabs from starting a clock or mutating their countdown through lifecycle callbacks.
+- Added regression tests that invoke these methods directly from Observer state and verify the board, Hammer/Freeze charges, frozen-cell map, Undo snapshot, remaining time and timer handle remain unchanged.
 
 ### Cross-system review findings and boundaries
 - Game engine versus progression: round completion remains idempotent through the pending-completion journal and canonical completion-ID ledger; Undo remains a within-round snapshot operation and does not write lifetime progression directly.
