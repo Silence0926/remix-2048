@@ -229,7 +229,7 @@ class Remix2048Web {
       if (this.sessionOwnership === "owner") this.saveActiveSession();
       if (this.sessionCoordinator) this.sessionCoordinator.release();
       if (this.sessionOwnership === "owner") this.sessionOwnership = "released";
-      if (this.sessionOwnershipChannel) this.sessionOwnershipChannel.postMessage({ type: "owner-releasing" });
+      if (this.sessionOwnershipChannel) this.sessionOwnershipChannel.postMessage({ type: "owner-releasing", protocol: 1 });
     });
     window.addEventListener("pageshow", (event) => {
       if (event.persisted && this.sessionOwnership === "released") {
@@ -246,22 +246,32 @@ class Remix2048Web {
     const ownsSession = await this.sessionCoordinator.acquire();
     this.sessionOwnership = this.sessionCoordinator.state;
 
+    if (typeof BroadcastChannel === "function") {
+      try {
+        this.sessionOwnershipChannel = new BroadcastChannel("remix2048-session-v1");
+        this.sessionOwnershipChannel.addEventListener("message", (event) => {
+          if (this.sessionOwnership !== "observer") return;
+          this.handleSessionPreviewMessage(event.data);
+        });
+      } catch {
+        this.sessionOwnershipChannel = null;
+      }
+    }
+
     if (!ownsSession) {
       this.showSessionOwnershipNotice(
         this.sessionOwnership === "unsupported"
           ? "This browser cannot safely coordinate multiple game tabs. Please use a browser with Web Locks support."
           : "Another tab owns the active game. This tab is read-only; close the other tab, then reload this page to take ownership."
       );
+      if (this.sessionOwnershipChannel) {
+        this.sessionOwnershipChannel.postMessage({ type: "observer-ready", protocol: 1 });
+      }
       return false;
     }
 
-    if (typeof BroadcastChannel === "function") {
-      try {
-        this.sessionOwnershipChannel = new BroadcastChannel("remix2048-session-v1");
-        this.sessionOwnershipChannel.postMessage({ type: "owner-present" });
-      } catch {
-        this.sessionOwnershipChannel = null;
-      }
+    if (this.sessionOwnershipChannel) {
+      this.sessionOwnershipChannel.postMessage({ type: "owner-present", protocol: 1 });
     }
     window.addEventListener("storage", (event) => {
       if (event.key === this.getActiveSessionKey() && this.sessionOwnership !== "owner") {
@@ -271,6 +281,7 @@ class Remix2048Web {
 
     if (this.sessionOwnershipNotice) this.sessionOwnershipNotice.classList.add("hidden");
     if (!this.restoreActiveSession()) this.restartGame();
+    this.publishSessionPreview();
     return true;
   }
 
@@ -296,6 +307,76 @@ class Remix2048Web {
     // Real app instances always initialize this field to "pending" in the constructor.
     return this.sessionOwnership === "owner" || this.sessionOwnership === undefined;
   }
+
+  publishSessionPreview() {
+    if (this.sessionOwnership !== "owner" || !this.sessionOwnershipChannel) return false;
+    const payload = {
+      type: "session-preview",
+      protocol: 1,
+      sentAt: Date.now(),
+      size: this.size,
+      modeName: this.modeName,
+      state: this.snapshotState(),
+      isPaused: this.isPaused,
+      isAnimating: this.isAnimating,
+      gameOver: this.gameOver
+    };
+    try {
+      this.sessionOwnershipChannel.postMessage(payload);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  handleSessionPreviewMessage(message) {
+    if (!message || message.protocol !== 1) return false;
+    if (message.type === "owner-releasing" || message.type === "round-ended") {
+      this.sessionPreviewAvailable = false;
+      if (message.type === "round-ended") {
+        this.sessionOwnershipNotice.textContent = "The other tab has finished its round. Reload this page after it closes to start a new game.";
+      } else {
+        this.sessionOwnershipNotice.textContent = "The other tab is closing. Reload this page to request game control.";
+      }
+      return true;
+    }
+    if (message.type !== "session-preview") return false;
+    if (!Number.isFinite(message.sentAt) || message.sentAt < (this.sessionPreviewLastAt || 0)) return false;
+    if (!Number.isInteger(message.size) || message.size < 3 || message.size > 8 ||
+      !["Classic", "Timed", "Steps", "Daily"].includes(message.modeName) ||
+      !this.validateActiveSession({
+        version: 1,
+        savedAt: message.sentAt,
+        size: message.size,
+        modeName: message.modeName,
+        state: message.state
+      })) return false;
+
+    this.sessionPreviewLastAt = message.sentAt;
+    this.sessionPreviewAvailable = true;
+    this.size = message.size;
+    this.modeName = message.modeName;
+    this.restoreState(message.state);
+    this.gameOver = Boolean(message.gameOver);
+    this.isPaused = Boolean(message.isPaused);
+    this.isAnimating = false;
+    this.lastState = null;
+    this.selectedTool = null;
+    this.refs.gridSize.value = String(this.size);
+    this.refs.mode.value = this.modeName;
+    this.refs.pauseMask.classList.toggle("hidden", !this.isPaused);
+    this.refs.gameOverModal.classList.add("hidden");
+    this.createBoard();
+    this.renderStats();
+    this.renderBoard();
+    this.renderTasks();
+    this.renderTools();
+    this.renderModeStatus();
+    this.renderLeaderboard();
+    this.renderLocalProgress();
+    return true;
+  }
+
 
   getActiveSessionKey() {
     return "remix2048_active_session_v1";
@@ -1280,6 +1361,7 @@ class Remix2048Web {
     this.refs.gameOverModal.classList.remove("hidden");
     this.refs.playAgainBtn.focus();
     this.storageRemove(this.getActiveSessionKey());
+    if (this.sessionOwnershipChannel) this.sessionOwnershipChannel.postMessage({ type: "round-ended", protocol: 1 });
   }
 
   getLocalStats() {
@@ -1679,6 +1761,7 @@ class Remix2048Web {
     this.renderLeaderboard();
     this.renderLocalProgress();
     this.checkMilestones();
+    this.publishSessionPreview();
 
     if (!this.gameOver && this.checkGameOver()) this.endGame("No more valid moves");
     if (this.gameOver) this.storageRemove(this.getActiveSessionKey());
