@@ -108,3 +108,11 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - `restartGame()` now explicitly hides the pause mask while resetting the round.
 - Added a regression test that simulates restart from a paused state and verifies the overlay is cleared, the new round is unpaused, and the initial two tiles are spawned.
 - The automated suite now contains 26 tests. Browser/device QA remains outstanding.
+
+
+## Phase 6 — Sixth quality-review pass
+
+- Added integration-level engine tests for using Hammer and then undoing: the removed tile, Hammer charge, and one-step undo slot must restore consistently.
+- Added the corresponding Freeze/undo test: the temporary frozen-cell marker and Freeze charge must restore, including preservation of any previously frozen cells.
+- These tests exercise the actual tool methods and snapshot restoration together, rather than testing snapshot serialization in isolation.
+- The suite now contains 28 tests. Browser UI and physical-device testing remain outstanding.
