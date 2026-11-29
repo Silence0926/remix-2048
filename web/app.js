@@ -1514,6 +1514,13 @@ class Remix2048Web {
     const statKeys = ["games", "totalMoves", "bestScore", "bestTile", "totalScore", "bestCombo", "totalMerges"];
     if (!statKeys.every((key) => Number.isSafeInteger(stats[key]) && stats[key] >= 0)) return false;
     if (!Array.isArray(payload.history) || payload.history.length > 20) return false;
+    const validHistory = payload.history.every((round) => round && typeof round === "object" &&
+      !Array.isArray(round) && typeof round.at === "string" && !Number.isNaN(Date.parse(round.at)) &&
+      ["Classic", "Timed", "Steps", "Daily"].includes(round.mode) &&
+      Number.isInteger(round.size) && round.size >= 3 && round.size <= 6 &&
+      ["score", "moves", "highestTile", "bestCombo", "merges", "tasksCompleted"]
+        .every((key) => Number.isSafeInteger(round[key]) && round[key] >= 0));
+    if (!validHistory) return false;
     if (!Array.isArray(payload.achievements)) return false;
     const validIds = new Set(this.getAchievementDefinitions().map((item) => item.id));
     if (new Set(payload.achievements).size !== payload.achievements.length ||
