@@ -350,3 +350,70 @@ test("Hammer does not prevent game over when every occupied tile is frozen", () 
   );
   assert.equal(game.checkGameOver(), true);
 });
+
+
+test("Daily mode restart reproduces the same board, tasks and RNG state for the same date", () => {
+  const game = Object.create(Game.prototype);
+  game.modeName = "Daily";
+  game.size = 4;
+  game.makeDailySeed = () => 20261129;
+
+  const createDailyRound = () => {
+    game.resetRng();
+    game.grid = Array.from({ length: 4 }, () => Array(4).fill(0));
+    game.frozenCells = {};
+    game.generateTasks();
+    game.spawnNewTile();
+    game.spawnNewTile();
+    return {
+      seed: game.dailySeed,
+      grid: game.grid.map((row) => row.slice()),
+      tasks: JSON.parse(JSON.stringify(game.tasks)),
+      rngState: game.rng.getState()
+    };
+  };
+
+  assert.deepEqual(createDailyRound(), createDailyRound());
+});
+
+test("ending a round more than once records progression only once", () => {
+  const calls = { progress: 0, leaderboard: 0, refresh: 0, render: 0 };
+  const classList = { add() {}, remove() {} };
+  const game = Object.create(Game.prototype);
+  Object.assign(game, {
+    gameOver: false,
+    isPaused: false,
+    timerId: null,
+    score: 120,
+    bestScore: 100,
+    maxTile: 32,
+    maxComboStreak: 2,
+    stepsTaken: 9,
+    tasksCompleted: 1,
+    tasks: [{}, {}],
+    refs: {
+      pauseMask: { classList },
+      finalReason: { textContent: "" },
+      finalScore: { textContent: "" },
+      finalTile: { textContent: "" },
+      finalCombo: { textContent: "" },
+      finalSteps: { textContent: "" },
+      finalTasks: { textContent: "" },
+      gameOverModal: { classList },
+      playAgainBtn: { focus() {} }
+    }
+  });
+  game.playSound = () => {};
+  game.stopTimer = () => {};
+  game.storageSet = () => true;
+  game.recordLocalProgress = () => { calls.progress += 1; };
+  game.recordLeaderboardResult = () => { calls.leaderboard += 1; };
+  game.refreshOnlineLeaderboards = () => { calls.refresh += 1; };
+  game.renderAll = () => { calls.render += 1; };
+
+  game.endGame("No more valid moves");
+  game.endGame("Duplicate end event");
+
+  assert.deepEqual(calls, { progress: 1, leaderboard: 1, refresh: 1, render: 1 });
+  assert.equal(game.refs.finalReason.textContent, "No more valid moves");
+});
