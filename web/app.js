@@ -310,6 +310,10 @@ class Remix2048Web {
 
   publishSessionPreview() {
     if (this.sessionOwnership !== "owner" || !this.sessionOwnershipChannel) return false;
+    if (this.gameOver) {
+      this.sessionOwnershipChannel.postMessage({ type: "round-ended", protocol: 1, sentAt: Date.now() });
+      return true;
+    }
     const payload = {
       type: "session-preview",
       protocol: 1,
