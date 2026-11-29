@@ -122,6 +122,7 @@ class Remix2048Web {
     this.isPaused = false;
     this.isMuted = this.storageGet("remix2048_muted_v1") === "true";
     this.isAnimating = false;
+    this.animationGeneration = 0;
     this.audioContext = null;
 
     this.modeName = "Classic";
@@ -342,6 +343,7 @@ class Remix2048Web {
 
   restartGame() {
     this.stopTimer();
+    this.animationGeneration += 1;
 
     const selectedSize = Number(this.refs.gridSize.value);
     this.size = this.modeName === "Daily" ? 4 : selectedSize;
@@ -805,8 +807,10 @@ class Remix2048Web {
     this.hammerUses -= 1;
     this.selectedTool = null;
     this.renderAll();
+    const generation = this.animationGeneration;
     window.setTimeout(() => {
       target.classList.remove("tile-break");
+      if (generation !== this.animationGeneration) return;
       this.isAnimating = false;
       this.renderTools();
     }, 260);
@@ -1305,7 +1309,9 @@ class Remix2048Web {
       this.refs.combo.parentElement.classList.add("combo-active");
     }
     const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 40 : 230;
+    const generation = this.animationGeneration;
     window.setTimeout(() => {
+      if (generation !== this.animationGeneration) return;
       changed.forEach(([r, c]) => {
         this.getCellNode(r, c).classList.remove("tile-spawn", "tile-merge", "tile-pop");
       });
