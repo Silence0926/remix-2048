@@ -116,3 +116,11 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Added the corresponding Freeze/undo test: the temporary frozen-cell marker and Freeze charge must restore, including preservation of any previously frozen cells.
 - These tests exercise the actual tool methods and snapshot restoration together, rather than testing snapshot serialization in isolation.
 - The suite now contains 28 tests. Browser UI and physical-device testing remain outstanding.
+
+
+## Phase 6 — Seventh quality-review pass
+
+- Found a Timed-mode fairness issue: Undo restored `remainingTime` from the pre-move snapshot, effectively refunding elapsed time whenever a player undid a move.
+- Updated `undoMove()` to preserve the live remaining-time value while restoring the board, score, tasks, tools and RNG state. The timer is stopped before restoration and restarted afterward.
+- Added a guard against attempting Undo after the round has ended.
+- Added two regression tests covering no time refund and the game-over undo guard. The suite now contains 30 tests; browser/device QA remains outstanding.
