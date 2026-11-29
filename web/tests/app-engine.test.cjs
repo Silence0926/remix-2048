@@ -2048,6 +2048,7 @@ test("pending completion recovery keeps journal and blocks restore when primary 
   const game = Object.create(Game.prototype);
   game.getAchievementDefinitions = () => [];
   game.sessionOwnership = "owner";
+  game.showSessionOwnershipNotice = () => {};
   game.storageGet = (key) => values.has(key) ? values.get(key) : null;
   game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
   game.storageRemove = (key) => key === "remix2048_active_session_v1" ? false : values.delete(key);
@@ -2069,6 +2070,7 @@ test("pending completion recovery keeps journal and blocks restore when backup a
   const game = Object.create(Game.prototype);
   game.getAchievementDefinitions = () => [];
   game.sessionOwnership = "owner";
+  game.showSessionOwnershipNotice = () => {};
   game.storageGet = (key) => values.has(key) ? values.get(key) : null;
   game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
   game.storageRemove = (key) => key === "remix2048_active_session_backup_v1" ? false : values.delete(key);
@@ -2091,6 +2093,7 @@ test("pending completion recovery retry clears both saves before deleting journa
   const game = Object.create(Game.prototype);
   game.getAchievementDefinitions = () => [];
   game.sessionOwnership = "owner";
+  game.showSessionOwnershipNotice = () => {};
   game.storageGet = (key) => values.has(key) ? values.get(key) : null;
   game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
   game.storageRemove = (key) => {
