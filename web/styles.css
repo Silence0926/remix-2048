@@ -302,3 +302,17 @@ kbd { display:inline-grid;place-items:center;min-width:20px;height:20px;padding:
   .progress-stat { padding:11px 12px; }
   .progress-stat strong { font-size:1.2rem; }
 }
+
+/* Phase 5: input accessibility and reduced-motion support */
+.cell:focus-visible,.action-button:focus-visible,.theme-button:focus-visible,.icon-button:focus-visible,.compact-select select:focus-visible,.play-again-button:focus-visible { outline:3px solid var(--accent-strong);outline-offset:3px; }
+.cell { -webkit-tap-highlight-color:transparent; }
+.action-button,.theme-button,.icon-button,.play-again-button { touch-action:manipulation; }
+@media (prefers-reduced-motion: reduce) {
+  *,*::before,*::after { scroll-behavior:auto !important;animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important; }
+}
+@media (max-width:620px) {
+  .board { gap:clamp(5px,1.6vw,8px); }
+  .cell { border-radius:9px; }
+  .action-button { min-height:46px; }
+  .progress-section { margin-top:22px; }
+}
