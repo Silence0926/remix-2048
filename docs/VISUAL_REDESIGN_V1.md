@@ -561,3 +561,9 @@ Status terms: **Automated** means covered by the repository's CI suite; **Real-b
 ### Remaining audit boundary
 - This phase does not introduce a separate durable database or browser storage transaction. It prevents a read exception from being mistaken for an empty database.
 - Actual browser storage revocation, profile corruption, browser crash timing, and quota exhaustion still require real-browser/device QA.
+
+
+### Cross-store issue carried into Phase 32
+- The terminal path attempts to remove both active-session snapshots after recording a completed round, but removal can fail under storage restrictions. The current startup sequence invokes pending-completion recovery and then proceeds to active-session restoration without making successful removal of both session slots a prerequisite.
+- Therefore, if a pending completion is committed but stale active-session removal is denied, a prior in-progress snapshot may still be eligible for restoration. The pending completion ID prevents duplicate progression only for that completion record; it does not itself invalidate the old active-session snapshot.
+- This is a distinct cross-store lifecycle gap, not covered by the 113 deterministic tests. Phase 32 must make terminal completion recovery and active-session invalidation a coordinated startup gate, preserve the pending journal until both active-session slots are safely invalidated, and add regression coverage for denied primary/backup removal plus restart recovery. If safe invalidation cannot be established, startup must fail closed rather than restore or overwrite the stale snapshot.
