@@ -447,3 +447,64 @@ test("restarting from pause clears the pause overlay and resumes the new round",
   assert.equal(spawned, 2);
   assert.equal(game.lastState, null);
 });
+
+
+test("Hammer use can be undone with its tile and charge restored", () => {
+  let finishAnimation;
+  sandbox.window.setTimeout = (callback, delay) => {
+    assert.equal(delay, 260);
+    finishAnimation = callback;
+    return 1;
+  };
+  const game = makeStatefulGame([[2, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  game.modeName = "Classic";
+  game.refs.mode.value = "Classic";
+  game.hammerUses = 1;
+  game.selectedTool = "hammer";
+  game.getCellNode = () => ({ classList: { add() {}, remove() {} } });
+  game.renderAll = () => {};
+  game.playSound = () => {};
+
+  game.useHammer(0, 0);
+  assert.equal(game.grid[0][0], 0);
+  assert.equal(game.hammerUses, 0);
+  assert.equal(game.isAnimating, true);
+
+  finishAnimation();
+  game.undoMove();
+
+  assert.equal(game.grid[0][0], 2);
+  assert.equal(game.hammerUses, 1);
+  assert.equal(game.isAnimating, false);
+  assert.equal(game.lastState, null);
+});
+
+test("Freeze use can be undone with its duration and charge restored", () => {
+  let finishAnimation;
+  sandbox.window.setTimeout = (callback, delay) => {
+    assert.equal(delay, 420);
+    finishAnimation = callback;
+    return 1;
+  };
+  const game = makeStatefulGame([[2, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  game.modeName = "Classic";
+  game.refs.mode.value = "Classic";
+  game.freezeUses = 1;
+  game.selectedTool = "freeze";
+  game.getCellNode = () => ({ classList: { add() {}, remove() {} } });
+  game.renderAll = () => {};
+  game.playSound = () => {};
+
+  game.useFreeze(0, 0);
+  assert.equal(game.isFrozen(0, 0), true);
+  assert.equal(game.frozenCells["0,0"], 3);
+  assert.equal(game.freezeUses, 0);
+
+  game.undoMove();
+  finishAnimation();
+
+  assert.equal(game.isFrozen(0, 0), false);
+  assert.equal(game.frozenCells["1,1"], 2);
+  assert.equal(game.freezeUses, 1);
+  assert.equal(game.lastState, null);
+});
