@@ -74,7 +74,7 @@ test("a frozen tile splits a row into independent movement segments", () => {
   const left = game.buildMove("left");
   const right = game.buildMove("right");
   assert.deepEqual(Array.from(left.newGrid[0]), [2, 8, 4, 0]);
-  assert.deepEqual(Array.from(right.newGrid[0]), [0, 2, 8, 4]);
+  assert.deepEqual(Array.from(right.newGrid[0]), [2, 8, 0, 4]);
 });
 
 test("a direction that cannot change the board is a no-op", () => {
