@@ -1,5 +1,5 @@
 name: Deploy isolated redesign preview
-# Preview refresh marker: Phase 39 distinct theme identity pass
+# Preview refresh marker: Phase 40 theme-specific sound profiles
 
 on:
   push:
