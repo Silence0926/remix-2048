@@ -1881,3 +1881,31 @@ test("invalid pending completion records are discarded without changing progress
   assert.equal(game.recoverPendingRoundCompletion(), false);
   assert.equal(values.has("remix2048_pending_completion_v1"), false);
 });
+
+
+test("storage wrappers contain getItem, setItem and removeItem failures", () => {
+  const game = Object.create(Game.prototype);
+  const original = sandbox.localStorage;
+  sandbox.localStorage = {
+    getItem() { throw new Error("SecurityError"); },
+    setItem() { throw new Error("QuotaExceededError"); },
+    removeItem() { throw new Error("SecurityError"); }
+  };
+  assert.equal(game.storageGet("key", "fallback"), "fallback");
+  assert.equal(game.storageSet("key", "value"), false);
+  assert.equal(game.storageRemove("key"), false);
+  sandbox.localStorage = original;
+});
+
+test("storage wrappers contain a throwing localStorage property getter", () => {
+  const game = Object.create(Game.prototype);
+  const descriptor = Object.getOwnPropertyDescriptor(sandbox, "localStorage");
+  Object.defineProperty(sandbox, "localStorage", {
+    configurable: true,
+    get() { throw new Error("Storage access blocked"); }
+  });
+  assert.equal(game.storageGet("key", "fallback"), "fallback");
+  assert.equal(game.storageSet("key", "value"), false);
+  assert.equal(game.storageRemove("key"), false);
+  Object.defineProperty(sandbox, "localStorage", descriptor);
+});
