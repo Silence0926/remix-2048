@@ -91,8 +91,9 @@ class Remix2048Web {
       cloudStatus: document.getElementById("cloudStatus")
     };
 
-    this.themes = ["classic", "ocean", "forest", "sunset"];
-    this.themeIndex = 0;
+    this.themes = ["candy", "ocean", "forest", "sunset", "neon"];
+    const savedTheme = localStorage.getItem("remix2048_theme");
+    this.themeIndex = Math.max(0, this.themes.indexOf(savedTheme));
 
     this.size = 4;
     this.grid = [];
@@ -142,6 +143,7 @@ class Remix2048Web {
 
     this.refs.playerName.value = this.playerName;
     this.bindEvents();
+    this.applyTheme();
     this.bindInstallPrompt();
     this.restartGame();
   }
@@ -271,22 +273,19 @@ class Remix2048Web {
     this.refs.installBtn.classList.add("hidden");
   }
 
+  applyTheme() {
+    const name = this.themes[this.themeIndex] || "candy";
+    document.documentElement.dataset.theme = name;
+    localStorage.setItem("remix2048_theme", name);
+    const labels = { candy: "Candy World", ocean: "Ocean Dream", forest: "Forest Garden", sunset: "Sunset Dream", neon: "Neon Arcade" };
+    this.refs.themeBtn.innerHTML = "✦ <span>" + labels[name] + "</span>";
+    this.refs.themeBtn.setAttribute("aria-label", "Current theme: " + labels[name] + ". Click to change theme.");
+  }
+
   rotateTheme() {
     this.themeIndex = (this.themeIndex + 1) % this.themes.length;
-    const name = this.themes[this.themeIndex];
-    const root = document.documentElement;
-    const map = {
-      classic: ["#f8f2e7", "#e8dac1", "#2f2216", "#6d5a46", "#d8613c"],
-      ocean: ["#e6f2f6", "#cde1ea", "#1e3a4a", "#4b6c7d", "#2a84a0"],
-      forest: ["#edf4ea", "#d6e3cf", "#253828", "#4f6452", "#4c8a4a"],
-      sunset: ["#f9eee7", "#f0d7c8", "#43231a", "#7a4f41", "#c45f40"]
-    };
-    const [bg0, bg1, ink, inkSoft, accent] = map[name];
-    root.style.setProperty("--bg0", bg0);
-    root.style.setProperty("--bg1", bg1);
-    root.style.setProperty("--ink", ink);
-    root.style.setProperty("--ink-soft", inkSoft);
-    root.style.setProperty("--accent", accent);
+    this.applyTheme();
+    this.toast("Theme: " + this.themes[this.themeIndex]);
   }
 
   makeDailySeed() {
@@ -1017,8 +1016,7 @@ class Remix2048Web {
         const val = this.grid[r][c];
         const node = this.getCellNode(r, c);
         node.textContent = val === 0 ? "" : String(val);
-        node.style.background = TILE_COLORS[val] || "#2b2520";
-        node.style.color = val < 8 ? "#5f4f3a" : "#fff7ef";
+        node.dataset.value = String(val);
         node.classList.toggle("frozen", this.isFrozen(r, c));
       }
     }
