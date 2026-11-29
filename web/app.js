@@ -1653,20 +1653,29 @@ class Remix2048Web {
   }
 
   buildLegacyProgressPayload() {
-    const legacyBest = this.readNonNegativeInteger(this.storageGet("remix2048_best"), 0);
+    const legacyBestRaw = this.storageGet("remix2048_best");
+    if (this.lastStorageReadSucceeded === false) return null;
+    const statsRaw = this.storageGet("remix2048_stats_v1");
+    if (this.lastStorageReadSucceeded === false) return null;
+    const historyRaw = this.storageGet("remix2048_history_v1");
+    if (this.lastStorageReadSucceeded === false) return null;
+    const achievementsRaw = this.storageGet("remix2048_achievements_v1");
+    if (this.lastStorageReadSucceeded === false) return null;
+
+    const legacyBest = this.readNonNegativeInteger(legacyBestRaw, 0);
     let stats = {};
     let history = [];
     let achievements = [];
     try {
-      const parsed = JSON.parse(this.storageGet("remix2048_stats_v1") || "{}");
+      const parsed = JSON.parse(statsRaw || "{}");
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) stats = parsed;
     } catch {}
     try {
-      const parsed = JSON.parse(this.storageGet("remix2048_history_v1") || "[]");
+      const parsed = JSON.parse(historyRaw || "[]");
       if (Array.isArray(parsed)) history = parsed;
     } catch {}
     try {
-      const parsed = JSON.parse(this.storageGet("remix2048_achievements_v1") || "[]");
+      const parsed = JSON.parse(achievementsRaw || "[]");
       if (Array.isArray(parsed)) achievements = parsed;
     } catch {}
 
@@ -1740,17 +1749,22 @@ class Remix2048Web {
 
   getLocalStats() {
     const unified = this.readUnifiedProgress();
-    return unified ? unified.stats : this.buildLegacyProgressPayload().stats;
+    const legacy = unified ? null : this.buildLegacyProgressPayload();
+    return unified ? unified.stats : (legacy ? legacy.stats : {
+      games: 0, totalMoves: 0, bestScore: 0, bestTile: 0, totalScore: 0, bestCombo: 0, totalMerges: 0
+    });
   }
 
   getLocalHistory() {
     const unified = this.readUnifiedProgress();
-    return unified ? unified.history : this.buildLegacyProgressPayload().history;
+    const legacy = unified ? null : this.buildLegacyProgressPayload();
+    return unified ? unified.history : (legacy ? legacy.history : []);
   }
 
   getUnlockedAchievements() {
     const unified = this.readUnifiedProgress();
-    return unified ? unified.achievements : this.buildLegacyProgressPayload().achievements;
+    const legacy = unified ? null : this.buildLegacyProgressPayload();
+    return unified ? unified.achievements : (legacy ? legacy.achievements : []);
   }
 
   getAchievementDefinitions() {
@@ -1846,7 +1860,12 @@ class Remix2048Web {
       this.toast("Progress storage could not be read. The pending round was kept for recovery.");
       return false;
     }
-    const current = selected ? selected.envelope.data : this.buildLegacyProgressPayload();
+    const legacy = selected ? null : this.buildLegacyProgressPayload();
+    if (!selected && !legacy) {
+      this.toast("Legacy progress could not be read. The pending round was kept for recovery.");
+      return false;
+    }
+    const current = selected ? selected.envelope.data : legacy;
     if (current.completedRoundIds.includes(completion.id)) {
       // The caller owns journal cleanup and must wait until active-session
       // primary and backup snapshots have both been invalidated.
