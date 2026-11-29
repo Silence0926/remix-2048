@@ -230,3 +230,15 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - GitHub Actions passed on exact code/test commit `0e0160f25d53c093c86aff26a3a26de1cdeb242f`: 69 tests passed, 0 failed.
 - Multi-tab ownership is deliberately not implemented in this pass. A correct cross-tab lock needs a defined ownership and stale-lock recovery protocol; a naïve localStorage timestamp lock can race during simultaneous startup and incorrectly block a tab after a crash. The active-round key is still shared by tabs in the same browser profile, so concurrent tabs can overwrite one another's save. This remains an explicit limitation pending a separately designed Web Locks/BroadcastChannel strategy and browser-level validation.
 - Browser storage quota, private-mode restrictions, browser crash recovery, and PWA update/reload behavior have not been exercised in a real browser/device. The new tests use a simulated environment and do not replace that QA.
+
+
+## Phase 6 — Nineteenth quality-review pass: Service Worker request isolation and cache lifecycle
+
+- Identified that the previous fetch handler applied cache-first handling to every GET request controlled by the worker. This could cache dynamic same-origin API responses (for example, leaderboard data) as if they were static app assets.
+- Restricted interception and Cache Storage writes to same-origin app-shell navigation requests and an explicit allowlist of versioned application assets. Dynamic API requests and cross-origin resources now pass through without being cached by this worker.
+- Kept the offline app-shell fallback for navigation requests. A missing allowlisted static asset that cannot be fetched offline returns 503 instead of receiving unrelated HTML.
+- Moved `clients.claim()` into the activation event's `waitUntil(Promise.all(...))` lifecycle promise so activation waits for both obsolete app-cache cleanup and client claiming.
+- Bumped the cache namespace version from `remix2048-web-v5` to `remix2048-web-v6`.
+- Added regression coverage proving same-origin API requests and cross-origin resources are not intercepted, the activation lifecycle awaits client claiming, and unavailable allowlisted assets return 503.
+- GitHub Actions passed on exact code/test commit `bb339c8acaa940319b27aa206a59000fda94ab3e`: 71 tests passed, 0 failed. JavaScript syntax checks also passed.
+- Limitations: the allowlist intentionally means newly introduced static assets must be added to the Service Worker asset list and accompanied by a cache-version bump. Real-browser PWA update, offline navigation, cache eviction and API freshness still require browser/device QA.
