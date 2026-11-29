@@ -1323,3 +1323,32 @@ test("service worker controller changes reload the page only once", () => {
   controllerChange();
   assert.equal(reloads, 1);
 });
+
+
+test("storage removal failures are contained without crashing the game", () => {
+  const game = Object.create(Game.prototype);
+  sandbox.localStorage = {
+    getItem() { return null; },
+    setItem() {},
+    removeItem() { throw new Error("storage is read-only"); }
+  };
+  assert.equal(game.storageRemove("remix2048_active_session_v1"), false);
+});
+
+test("active-session quota failures produce one warning and preserve gameplay", () => {
+  const game = Object.create(Game.prototype);
+  let warnings = 0;
+  Object.assign(game, {
+    gameOver: false, grid: [[2, 0, 0, 0]], size: 4, modeName: "Classic",
+    sessionSaveWarningShown: false,
+    snapshotState() { return makeActiveSession().state; },
+    storageSet() { return false; },
+    toast() { warnings += 1; }
+  });
+  assert.equal(game.saveActiveSession(), false);
+  assert.equal(game.sessionSaveWarningShown, true);
+  assert.equal(warnings, 1);
+  assert.equal(game.gameOver, false);
+  game.saveActiveSession();
+  assert.equal(warnings, 1);
+});
