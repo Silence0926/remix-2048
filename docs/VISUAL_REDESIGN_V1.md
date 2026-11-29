@@ -55,3 +55,14 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Existing local leaderboard keys and cloud compatibility code are left unchanged.
 - Undo snapshots include the per-round merge counter so undone merges are not counted in lifetime totals.
 - Data is browser-local and is not synchronized across devices or browsers.
+
+## Phase 5 — Feedback, sound and input accessibility
+
+- Added optional synthesized Web Audio feedback for merges, combo streaks, new tiles, Hammer, Freeze, achievement unlocks and round completion. No audio files or remote assets are required.
+- The sound preference persists locally in `remix2048_muted_v1`; the control label and accessible name reflect the current state.
+- Textual toast messages remain visible when sound is muted.
+- Keyboard shortcuts no longer intercept typing or selection inside input, textarea, select or content-editable controls, and ignore modified shortcut combinations.
+- Multi-touch gestures are ignored rather than interpreted as board swipes.
+- Added visible keyboard focus styles and a global reduced-motion override for animations and transitions.
+- Audio is optional and fails silently if Web Audio is unavailable or blocked; core gameplay does not depend on it.
+- Static source checks are not a substitute for testing actual browser audio policies, screen readers, or physical touch devices.
