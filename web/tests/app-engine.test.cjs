@@ -1475,3 +1475,56 @@ test("observer tabs cannot write or remove the active-session snapshot", () => {
   assert.equal(writes, 0);
   assert.equal(removals, 0);
 });
+
+
+test("observer preview rejects malformed and out-of-order messages", () => {
+  const game = Object.create(Game.prototype);
+  game.sessionOwnership = "observer";
+  game.sessionPreviewLastAt = 200;
+  game.validateActiveSession = () => true;
+  assert.equal(game.handleSessionPreviewMessage({ type: "session-preview", protocol: 1, sentAt: 199 }), false);
+  assert.equal(game.handleSessionPreviewMessage({ type: "session-preview", protocol: 2, sentAt: 201 }), false);
+  assert.equal(game.handleSessionPreviewMessage({ type: "session-preview", protocol: 1, sentAt: 201, size: 99, modeName: "Classic", state: {} }), false);
+  assert.equal(game.sessionPreviewLastAt, 200);
+});
+
+test("observer preview applies a valid owner snapshot without enabling mutation", () => {
+  const game = Object.create(Game.prototype);
+  const disabled = { classList: { toggle() {} } };
+  game.sessionOwnership = "observer";
+  game.sessionPreviewLastAt = 0;
+  game.sessionOwnershipNotice = { textContent: "" };
+  game.refs = {
+    gridSize: { value: "" }, mode: { value: "" },
+    pauseMask: disabled, gameOverModal: { classList: { add() {} } }
+  };
+  game.validateActiveSession = () => true;
+  game.restoreState = (state) => { game.grid = state.grid; game.score = state.score; };
+  for (const method of ["createBoard", "renderStats", "renderBoard", "renderTasks",
+    "renderTools", "renderModeStatus", "renderLeaderboard", "renderLocalProgress"]) {
+    game[method] = () => {};
+  }
+  const message = {
+    type: "session-preview", protocol: 1, sentAt: 500, size: 4, modeName: "Classic",
+    state: { grid: Array.from({ length: 4 }, () => [0, 0, 0, 0]), score: 128 },
+    isPaused: false, isAnimating: false, gameOver: false
+  };
+  assert.equal(game.handleSessionPreviewMessage(message), true);
+  assert.equal(game.score, 128);
+  assert.equal(game.sessionPreviewLastAt, 500);
+  assert.equal(game.canMutateSession(), false);
+  assert.match(game.sessionOwnershipNotice.textContent, /read-only/i);
+});
+
+test("only the owner can publish a live session preview", () => {
+  const game = Object.create(Game.prototype);
+  let sent = 0;
+  game.sessionOwnership = "observer";
+  game.sessionOwnershipChannel = { postMessage() { sent += 1; } };
+  assert.equal(game.publishSessionPreview(), false);
+  assert.equal(sent, 0);
+  game.sessionOwnership = "owner";
+  game.gameOver = true;
+  assert.equal(game.publishSessionPreview(), true);
+  assert.equal(sent, 1);
+});
