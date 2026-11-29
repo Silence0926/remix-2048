@@ -3034,3 +3034,98 @@ test("Phase 39: theme scenery is decorative and does not capture pointer input",
   assert.match(css, /\.theme-scene\s*\{[^}]*pointer-events:\s*none/s);
   assert.match(css, /\.theme-scene\s*\{[^}]*z-index:\s*0/s);
 });
+
+
+test("Phase 40: each theme selects a distinct synthesized sound profile", () => {
+  const originalAudioContext = sandbox.window.AudioContext;
+  const originalWebkitAudioContext = sandbox.window.webkitAudioContext;
+  const captured = [];
+  class FakeAudioContext {
+    constructor() {
+      this.state = "running";
+      this.currentTime = 10;
+      this.destination = {};
+      this.oscillators = [];
+      captured.push(this);
+    }
+    resume() { return Promise.resolve(); }
+    createOscillator() {
+      const oscillator = {
+        type: "",
+        frequency: { setValueAtTime(value, time) { oscillator.frequencyValue = value; oscillator.frequencyTime = time; } },
+        connect() {},
+        start(time) { oscillator.startTime = time; },
+        stop(time) { oscillator.stopTime = time; }
+      };
+      this.oscillators.push(oscillator);
+      return oscillator;
+    }
+    createGain() {
+      const gain = {
+        gain: {
+          setValueAtTime(value, time) { gain.initial = { value, time }; },
+          exponentialRampToValueAtTime(value, time) {
+            if (!gain.ramps) gain.ramps = [];
+            gain.ramps.push({ value, time });
+          }
+        },
+        connect() {}
+      };
+      return gain;
+    }
+  }
+
+  sandbox.window.AudioContext = FakeAudioContext;
+  sandbox.window.webkitAudioContext = undefined;
+  try {
+    const cases = [
+      { theme: "candy", type: "triangle", semitones: 2, spacing: 0.062, duration: 0.115, volume: 0.055 },
+      { theme: "ocean", type: "sine", semitones: -5, spacing: 0.105, duration: 0.190, volume: 0.040 },
+      { theme: "forest", type: "triangle", semitones: -2, spacing: 0.085, duration: 0.155, volume: 0.046 },
+      { theme: "sunset", type: "sine", semitones: 4, spacing: 0.092, duration: 0.170, volume: 0.044 },
+      { theme: "neon", type: "square", semitones: 7, spacing: 0.045, duration: 0.095, volume: 0.028 }
+    ];
+
+    cases.forEach((profile, index) => {
+      const game = Object.create(Game.prototype);
+      game.isMuted = false;
+      game.audioContext = null;
+      game.themes = ["candy", "ocean", "forest", "sunset", "neon"];
+      game.themeIndex = index;
+      game.playSound("merge");
+      const context = captured[index];
+      assert.equal(context.oscillators.length, 2, profile.theme + " note count");
+      const first = context.oscillators[0];
+      const second = context.oscillators[1];
+      assert.equal(first.type, profile.type, profile.theme + " oscillator timbre");
+      assert.ok(Math.abs(first.frequencyValue - 520 * Math.pow(2, profile.semitones / 12)) < 0.000001,
+        profile.theme + " pitch register");
+      assert.ok(Math.abs(second.startTime - first.startTime - profile.spacing) < 0.000001,
+        profile.theme + " rhythm spacing");
+      assert.ok(Math.abs(first.stopTime - first.startTime - profile.duration - 0.008) < 0.000001,
+        profile.theme + " note duration");
+    });
+  } finally {
+    sandbox.window.AudioContext = originalAudioContext;
+    sandbox.window.webkitAudioContext = originalWebkitAudioContext;
+  }
+});
+
+test("Phase 40: theme sound profiles respect mute and missing Web Audio", () => {
+  const originalAudioContext = sandbox.window.AudioContext;
+  const game = Object.create(Game.prototype);
+  game.isMuted = true;
+  game.audioContext = null;
+  game.themes = ["candy", "ocean", "forest", "sunset", "neon"];
+  game.themeIndex = 4;
+  try {
+    sandbox.window.AudioContext = class { constructor() { throw new Error("muted sound must not initialize audio"); } };
+    assert.doesNotThrow(() => game.playSound("merge"));
+    game.isMuted = false;
+    sandbox.window.AudioContext = undefined;
+    sandbox.window.webkitAudioContext = undefined;
+    assert.doesNotThrow(() => game.playSound("merge"));
+  } finally {
+    sandbox.window.AudioContext = originalAudioContext;
+  }
+});
