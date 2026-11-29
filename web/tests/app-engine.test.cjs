@@ -1611,3 +1611,56 @@ test("BFCache pageshow reacquires ownership only for a persisted released page",
   assert.equal(game.handlePageShow({ persisted: true }), false);
   assert.equal(attempts, 1);
 });
+
+
+test("late observer handshake announces the owner epoch before its snapshot", () => {
+  const game = Object.create(Game.prototype);
+  const messages = [];
+  Object.assign(game, {
+    sessionOwnership: "owner",
+    sessionOwnerId: "owner-live",
+    sessionOwnershipChannel: { postMessage(message) { messages.push(message); } },
+    publishSessionPreview() {
+      messages.push({ type: "session-preview", ownerId: this.sessionOwnerId });
+      return true;
+    }
+  });
+  assert.equal(game.sendOwnerHandshake(), true);
+  assert.deepEqual(messages.map((message) => message.type), ["owner-present", "session-preview"]);
+  assert.equal(messages[0].ownerId, messages[1].ownerId);
+});
+
+test("timed session resumes its deadline clock after a browser freeze", () => {
+  const game = Object.create(Game.prototype);
+  const calls = [];
+  Object.assign(game, {
+    sessionOwnership: "owner",
+    modeName: "Timed",
+    gameOver: false,
+    isPaused: false,
+    timerId: null,
+    syncTimedClock() { calls.push("sync"); },
+    startTimer() { calls.push("start"); this.timerId = 1; },
+    saveActiveSession() { calls.push("save"); },
+    publishSessionPreview() { calls.push("preview"); }
+  });
+  assert.equal(game.resumeAfterSuspension(), true);
+  assert.deepEqual(calls, ["sync", "start", "save", "preview"]);
+});
+
+test("observer and paused owner cannot restart a frozen timed clock", () => {
+  const game = Object.create(Game.prototype);
+  let starts = 0;
+  Object.assign(game, {
+    sessionOwnership: "observer",
+    modeName: "Timed",
+    gameOver: false,
+    isPaused: false,
+    startTimer() { starts += 1; }
+  });
+  assert.equal(game.resumeAfterSuspension(), false);
+  game.sessionOwnership = "owner";
+  game.isPaused = true;
+  assert.equal(game.resumeAfterSuspension(), false);
+  assert.equal(starts, 0);
+});
