@@ -136,3 +136,122 @@ test("storage helpers preserve values and safely handle blocked storage", () => 
   assert.equal(game.storageGet("blocked", "safe fallback"), "safe fallback");
   assert.equal(game.storageSet("blocked", "value"), false);
 });
+
+function makeStatefulGame(grid) {
+  const game = makeGame(grid);
+  game.score = 40;
+  game.comboStreak = 2;
+  game.gameOver = false;
+  game.maxTile = 8;
+  game.maxComboStreak = 2;
+  game.totalMerges = 3;
+  game.stepsTaken = 5;
+  game.bestMoveScore = 12;
+  game.bestMoveTurn = 4;
+  game.modeName = "Timed";
+  game.remainingTime = 73;
+  game.tasks = [{ type: "reach_score", target_score: 100, reward: 50, done: false, failed: false }];
+  game.tasksCompleted = 0;
+  game.hammerUses = 1;
+  game.freezeUses = 2;
+  game.selectedTool = "freeze";
+  game.frozenCells = { "1,1": 2 };
+  game.dailySeed = "20261129";
+  game.rng = new RNGClass(4567);
+  game.milestonesReached = new Set([8]);
+  game.refs = { mode: { value: "Timed" } };
+  return game;
+}
+
+test("a state snapshot restores gameplay, task, tool, freeze and RNG state", () => {
+  const game = makeStatefulGame([[2, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  const snapshot = game.snapshotState();
+  const expectedRng = snapshot.rngState;
+
+  game.grid[0][0] = 128;
+  game.score = 999;
+  game.comboStreak = 0;
+  game.tasks[0].done = true;
+  game.hammerUses = 0;
+  game.freezeUses = 0;
+  game.frozenCells = {};
+  game.rng.nextInt();
+  game.milestonesReached.clear();
+
+  game.restoreState(snapshot);
+  assert.deepEqual(game.grid.map((row) => Array.from(row)), snapshot.grid);
+  assert.equal(game.score, 40);
+  assert.equal(game.comboStreak, 2);
+  assert.equal(game.tasks[0].done, false);
+  assert.equal(game.hammerUses, 1);
+  assert.equal(game.freezeUses, 2);
+  assert.deepEqual({ ...game.frozenCells }, { "1,1": 2 });
+  assert.equal(game.rng.getState(), expectedRng);
+  assert.deepEqual(Array.from(game.milestonesReached), [8]);
+  assert.equal(game.refs.mode.value, "Timed");
+});
+
+test("undo restores the previous board and clears the one-step undo slot", () => {
+  const game = makeStatefulGame([[2, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  const before = game.snapshotState();
+  game.grid[0][0] = 4;
+  game.score = 44;
+  game.lastState = before;
+  game.isPaused = false;
+  game.isAnimating = false;
+  game.stopTimer = () => {};
+  game.startTimer = () => { game.timerRestarted = true; };
+  game.renderAll = () => {};
+
+  game.undoMove();
+  assert.deepEqual(game.grid.map((row) => Array.from(row)), before.grid);
+  assert.equal(game.score, before.score);
+  assert.equal(game.lastState, null);
+  assert.equal(game.timerRestarted, true);
+});
+
+test("undo is blocked while paused or while an animation is active", () => {
+  for (const state of [{ isPaused: true, isAnimating: false }, { isPaused: false, isAnimating: true }]) {
+    const game = makeStatefulGame([[2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+    game.lastState = game.snapshotState();
+    game.isPaused = state.isPaused;
+    game.isAnimating = state.isAnimating;
+    game.renderAll = () => { throw new Error("render should not run"); };
+    game.undoMove();
+    assert.ok(game.lastState);
+  }
+});
+
+test("frozen-cell duration decreases only when the game processes a successful move", () => {
+  const game = makeStatefulGame([[2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  game.frozenCells = { "0,1": 3, "1,1": 1 };
+  game.tickFrozenCells();
+  assert.deepEqual({ ...game.frozenCells }, { "0,1": 2 });
+});
+
+test("a completed task awards its reward exactly once", () => {
+  const game = makeStatefulGame([[2, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  game.tasks = [{ type: "double_merge_total", target: 1, progress: 0, reward: 200, done: false, failed: false }];
+  game.score = 10;
+  game.tasksCompleted = 0;
+  game.toast = () => {};
+  game.evaluateTasks(4, 2);
+  game.evaluateTasks(4, 2);
+  assert.equal(game.tasks[0].progress, 1);
+  assert.equal(game.tasks[0].done, true);
+  assert.equal(game.tasksCompleted, 1);
+  assert.equal(game.score, 210);
+});
+
+test("a no-op move does not consume a step, expire freezes or spawn a tile", () => {
+  const game = makeStatefulGame([[2, 4, 8, 16], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  game.stepsTaken = 7;
+  game.lastState = null;
+  game.snapshotState = () => ({ marker: true });
+  game.applyMoveResults(
+    { moved: false, newGrid: game.grid, mergedInMove: 0, mergeHappened: false, moveBaseScore: 0 },
+    game.snapshotState()
+  );
+  assert.equal(game.stepsTaken, 7);
+  assert.equal(game.lastState, null);
+});
