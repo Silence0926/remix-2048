@@ -1042,7 +1042,7 @@ test("successful progression writes sanitized stats, history and achievements co
   Object.assign(game, { score: 100, stepsTaken: 4, totalMerges: 2, maxComboStreak: 3, maxTile: 512, grid: [[512, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], tasksCompleted: 1, modeName: "Daily", size: 4, toast() {}, playSound() {} });
   game.storageGet = (key) => values.has(key) ? values.get(key) : null;
   game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
-  game.storageRemove = (key) => values.delete(key);
+  game.storageRemove = (key) => { values.delete(key); return true; };
   const completion = { id: "successful-round", at: "2026-11-29T10:00:00.000Z", score: 100, mode: "Daily", size: 4, moves: 4, highestTile: 512, bestCombo: 3, merges: 2, tasksCompleted: 1 };
   assert.equal(game.recordLocalProgress(completion), true);
   const stats = JSON.parse(values.get("remix2048_stats_v1"));
@@ -1830,7 +1830,7 @@ test("round completion commit is idempotent for the same completion ID", () => {
   game.getAchievementDefinitions = () => [];
   game.storageGet = (key) => values.has(key) ? values.get(key) : null;
   game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
-  game.storageRemove = (key) => values.delete(key);
+  game.storageRemove = (key) => { values.delete(key); return true; };
   game.toast = () => {};
   game.playSound = () => {};
   const completion = {
@@ -1878,7 +1878,7 @@ test("combined recovery: corrupt primary plus valid backup commits pending compl
   game.canMutateSession = () => true;
   game.storageGet = (key) => values.has(key) ? values.get(key) : null;
   game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
-  game.storageRemove = (key) => values.delete(key);
+  game.storageRemove = (key) => { values.delete(key); return true; };
   game.toast = () => {};
   game.playSound = () => {};
   values.set("remix2048_progress_v2", "{corrupt");
@@ -1905,7 +1905,7 @@ test("combined recovery: denied backup write leaves valid primary and pending jo
     values.set(key, String(value));
     return true;
   };
-  game.storageRemove = (key) => values.delete(key);
+  game.storageRemove = (key) => { values.delete(key); return true; };
   game.toast = () => {};
   game.playSound = () => {};
   const original = makeProgressEnvelopeForTest(game, 7, 2);
@@ -1930,7 +1930,7 @@ test("combined recovery: preserved backup survives a failed primary write", () =
     values.set(key, String(value));
     return true;
   };
-  game.storageRemove = (key) => values.delete(key);
+  game.storageRemove = (key) => { values.delete(key); return true; };
   game.toast = () => {};
   game.playSound = () => {};
   const original = makeProgressEnvelopeForTest(game, 4, 1);
@@ -1956,9 +1956,11 @@ test("combined recovery: failed journal cleanup after commit is idempotent on ne
   game.playSound = () => {};
   values.set("remix2048_pending_completion_v1", JSON.stringify(makePendingCompletionForTest("matrix-cleanup-failure")));
 
-  assert.equal(game.recoverPendingRoundCompletion(), true);
+  assert.equal(game.recoverPendingRoundCompletion(), false);
   assert.equal(values.has("remix2048_pending_completion_v1"), true);
   assert.equal(game.readUnifiedProgress().stats.games, 1);
+  game.storageRemove = (key) => { values.delete(key); return true; };
+  game.sessionRecoveryBlocked = false;
   assert.equal(game.recoverPendingRoundCompletion(), true);
   assert.equal(game.readUnifiedProgress().stats.games, 1);
   assert.equal(game.readUnifiedProgress().completedRoundIds.filter((id) => id === "matrix-cleanup-failure").length, 1);
@@ -1979,7 +1981,7 @@ test("combined recovery: a retry after backup succeeds but primary write fails c
     values.set(key, String(value));
     return true;
   };
-  game.storageRemove = (key) => values.delete(key);
+  game.storageRemove = (key) => { values.delete(key); return true; };
   game.toast = () => {};
   game.playSound = () => {};
   values.set("remix2048_progress_v2", makeProgressEnvelopeForTest(game, 9, 6));
@@ -2010,7 +2012,7 @@ test("pending completion recovery commits once and removes its journal", () => {
   game.canMutateSession = () => true;
   game.storageGet = (key) => values.has(key) ? values.get(key) : null;
   game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
-  game.storageRemove = (key) => values.delete(key);
+  game.storageRemove = (key) => { values.delete(key); return true; };
   game.toast = () => {};
   game.playSound = () => {};
   const completion = {
@@ -2033,9 +2035,9 @@ test("invalid pending completion records are discarded without changing progress
   const game = Object.create(Game.prototype);
   game.canMutateSession = () => true;
   game.storageGet = (key) => values.get(key) || null;
-  game.storageRemove = (key) => values.delete(key);
+  game.storageRemove = (key) => { values.delete(key); return true; };
   game.toast = () => {};
-  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(game.recoverPendingRoundCompletion(), true);
   assert.equal(values.has("remix2048_pending_completion_v1"), false);
 });
 
@@ -2096,7 +2098,7 @@ test("pending completion recovery retry clears both saves before deleting journa
       denyBackupOnce = false;
       return false;
     }
-    return values.delete(key);
+    values.delete(key); return true;
   };
   game.toast = () => {};
   game.playSound = () => {};
@@ -2122,7 +2124,7 @@ test("pending journal is removed only after both active-session removals are ver
   game.canMutateSession = () => true;
   game.storageGet = (key) => values.has(key) ? values.get(key) : null;
   game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
-  game.storageRemove = (key) => values.delete(key);
+  game.storageRemove = (key) => { values.delete(key); return true; };
   game.toast = () => {};
   game.playSound = () => {};
   values.set("remix2048_active_session_v1", "stale-primary");
