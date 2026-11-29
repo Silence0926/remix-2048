@@ -186,8 +186,27 @@ class Remix2048Web {
     if (!numericFields.every((key) => validNumber(state[key]))) return false;
     if (state.rngState === 0 || state.remainingTime > 86400 || state.hammerUses > 2 || state.freezeUses > 2) return false;
     if (state.gameOver !== false || state.modeName !== session.modeName) return false;
-    if (!Array.isArray(state.tasks) || state.tasks.length > 12 ||
-      !state.tasks.every((task) => task && typeof task === "object" && !Array.isArray(task))) return false;
+    if (!Array.isArray(state.tasks) || state.tasks.length < 1 || state.tasks.length > 2) return false;
+    const validTask = (task) => {
+      if (!task || typeof task !== "object" || Array.isArray(task) ||
+        typeof task.done !== "boolean" || typeof task.failed !== "boolean" ||
+        !validNumber(task.reward)) return false;
+      if (task.type === "tile_in_steps") {
+        return [64, 128, 256].includes(task.target_tile) && [8, 10, 12].includes(task.max_steps) &&
+          [180, 220, 260].includes(task.reward);
+      }
+      if (task.type === "double_merge_total") {
+        return [2, 3, 4].includes(task.target) && validNumber(task.progress) &&
+          task.progress <= task.target && [200, 240, 280].includes(task.reward);
+      }
+      if (task.type === "reach_score") {
+        return [900, 1200, 1600].includes(task.target_score) && [150, 200, 250].includes(task.reward);
+      }
+      return false;
+    };
+    if (!state.tasks.every(validTask) || state.tasks.filter((task) => task.done).length !== state.tasksCompleted ||
+      state.tasksCompleted > state.tasks.length) return false;
+    if (state.selectedTool !== null && !["hammer", "freeze"].includes(state.selectedTool)) return false;
     if (!state.frozenCells || typeof state.frozenCells !== "object" || Array.isArray(state.frozenCells)) return false;
     for (const [key, duration] of Object.entries(state.frozenCells)) {
       const match = /^(\d+),(\d+)$/.exec(key);
