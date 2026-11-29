@@ -642,3 +642,38 @@ Status terms: **Automated** means covered by the repository's CI suite; **Real-b
 - Added direct Observer-call regression coverage for Hammer, Freeze and Undo.
 - Automated CI is required on the final implementation/test commit before this phase can be marked verified.
 - No interactive browser, real multi-tab, PWA update, visual, screen-reader or physical-device QA is claimed by this phase. Those remain manual acceptance items.
+
+
+## Phase 35 — Real-World Lifecycle & Failure-Scenario Audit
+
+### Code-level finding: overlapping ownership initialization
+- Lifecycle callbacks can request ownership initialization more than once, notably around BFCache restoration and repeated lifecycle transitions.
+- The previous implementation stored a new coordinator on `this.sessionCoordinator` and then awaited its acquisition. If a second initialization replaced that property before the first acquisition resolved, the stale first continuation could call `release()` on the second coordinator instead of the coordinator that actually acquired the Web Lock.
+- That sequence could leave the original Web Lock held while the instance's current coordinator no longer represented the lock owner. The stale continuation now retains a local coordinator reference and releases that exact instance when its generation is obsolete.
+- Added a deterministic overlapping-initialization regression test. It starts two initialization attempts before the first continuation resumes and verifies the stale owner releases its own lock.
+
+### Service Worker install lifecycle
+- The install handler previously called `skipWaiting()` outside the install event's `waitUntil()` promise.
+- The install lifetime now explicitly awaits both app-shell cache population and `skipWaiting()` through one `Promise.all`. A failed asset precache therefore rejects installation rather than allowing an apparently successful update with an incomplete cache.
+- Bumped the app-shell cache namespace to `remix2048-web-v17`.
+
+### Manual browser acceptance matrix (not executed by CI)
+| ID | Scenario | Procedure | Expected result |
+|---|---|---|---|
+| B-01 | Two-tab lock contention | Open the game in two tabs; reload the second while the first owns a round | Exactly one writable owner; the other tab is read-only |
+| B-02 | Owner closes | Close the owner tab, then reload the observer tab | Observer can acquire the lock and restore the last verified save |
+| B-03 | BFCache back/forward | Navigate away and use browser Back where BFCache applies | Restored page reacquires a fresh lock before enabling mutation |
+| B-04 | Rapid lifecycle callbacks | Trigger repeated pagehide/pageshow or rapid back/forward transitions | Obsolete acquisition attempts release only their own locks; no split-brain owner |
+| B-05 | Timed background tab | Start Timed mode, background the tab for a known interval, then return | Remaining time follows wall-clock elapsed time; no interval-count bonus |
+| B-06 | Freeze/resume | Use a browser/device that supports Page Lifecycle freeze/resume | Save is attempted before suspension; owner recalculates deadline on resume |
+| B-07 | Service Worker update | Keep an old page open, publish a new worker, then activate it | New worker precaches all allowlisted assets, claims clients and refreshes the page once |
+| B-08 | Offline navigation/assets | Load once online, go offline, navigate/reload and request a missing asset | Cached app shell works; uncached allowlisted asset returns 503, not HTML |
+| B-09 | Storage denied/quota | Deny or exhaust site storage during save/completion | Game does not claim persistence succeeded; recovery stays fail-closed where required |
+| B-10 | Close during terminal completion | Close/reload around game-over journal and cleanup steps | Completion is committed at most once; unfinished journal gates restore until recovery |
+| B-11 | Reduced motion / mobile | Enable reduced motion and test touch input on a physical device | Animations shorten/disable appropriately; gestures do not create accidental tool clicks |
+| B-12 | Unsupported Web Locks | Test in a browser/context without Web Locks | Game refuses writable multi-tab operation and explains the limitation |
+
+### Verification boundary
+- The overlapping-lock race fix is covered by deterministic Node.js regression testing.
+- Service Worker install ordering is covered by code review and syntax/automated checks; actual browser update/activation remains manual.
+- This repository environment does not provide a real interactive browser session for the above acceptance matrix. None of B-01 through B-12 is claimed as physically executed by this phase.
