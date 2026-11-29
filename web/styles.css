@@ -202,3 +202,42 @@ kbd { display:inline-grid;place-items:center;min-width:20px;height:20px;padding:
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { scroll-behavior:auto !important;animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important; }
 }
+
+
+/* Phase 2: tactile tile and combo feedback */
+.cell.tile-pop { animation: tile-pop 190ms cubic-bezier(.2,.8,.25,1); }
+.cell.tile-spawn { animation: tile-spawn 230ms cubic-bezier(.18,.82,.28,1.25); }
+.cell.tile-merge { z-index:2; animation: tile-merge 230ms cubic-bezier(.18,.82,.28,1.18); }
+.cell.tile-merge::after { content:"";position:absolute;inset:-3px;border:2px solid rgba(255,255,255,.82);border-radius:inherit;opacity:0;pointer-events:none;animation:merge-ring 260ms ease-out; }
+.stat-combo.combo-ready strong { color:var(--accent-strong); }
+.stat-combo.combo-active { animation:combo-card-pulse 260ms ease-out; }
+.stat-combo.combo-active strong { animation:combo-number-pop 260ms cubic-bezier(.18,.82,.28,1.2); }
+@keyframes tile-pop {
+  0% { transform:scale(.94);filter:brightness(1); }
+  55% { transform:scale(1.045);filter:brightness(1.08); }
+  100% { transform:scale(1);filter:brightness(1); }
+}
+@keyframes tile-spawn {
+  0% { transform:scale(.45);opacity:.45; }
+  72% { transform:scale(1.09);opacity:1; }
+  100% { transform:scale(1);opacity:1; }
+}
+@keyframes tile-merge {
+  0% { transform:scale(.86);filter:brightness(1); }
+  48% { transform:scale(1.13);filter:brightness(1.22) saturate(1.12); }
+  100% { transform:scale(1);filter:brightness(1); }
+}
+@keyframes merge-ring {
+  0% { transform:scale(.72);opacity:.9; }
+  100% { transform:scale(1.35);opacity:0; }
+}
+@keyframes combo-card-pulse {
+  0% { box-shadow:0 7px 22px rgba(50,35,45,.035); }
+  45% { box-shadow:0 0 0 4px var(--accent-soft),0 8px 26px rgba(50,35,45,.08); }
+  100% { box-shadow:0 7px 22px rgba(50,35,45,.035); }
+}
+@keyframes combo-number-pop {
+  0% { transform:scale(1); }
+  45% { transform:scale(1.22); }
+  100% { transform:scale(1); }
+}
