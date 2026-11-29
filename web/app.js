@@ -1353,7 +1353,7 @@ class Remix2048Web {
   }
 
   useHammer(r, c) {
-    if (this.gameOver || this.isPaused || this.isAnimating || this.hammerUses <= 0) return;
+    if (!this.canMutateSession() || this.gameOver || this.isPaused || this.isAnimating || this.hammerUses <= 0) return;
     if (this.isFrozen(r, c)) {
       this.selectedTool = null;
       this.renderTools();
@@ -1384,7 +1384,7 @@ class Remix2048Web {
   }
 
   useFreeze(r, c) {
-    if (this.gameOver || this.isPaused || this.isAnimating || this.freezeUses <= 0) return;
+    if (!this.canMutateSession() || this.gameOver || this.isPaused || this.isAnimating || this.freezeUses <= 0) return;
     if (this.grid[r][c] === 0) {
       this.selectedTool = null;
       this.renderTools();
@@ -1415,7 +1415,7 @@ class Remix2048Web {
   }
 
   undoMove() {
-    if (!this.lastState || this.isPaused || this.isAnimating || this.gameOver) return;
+    if (!this.canMutateSession() || !this.lastState || this.isPaused || this.isAnimating || this.gameOver) return;
     const currentRemainingTime = this.remainingTime;
     if (this.modeName === "Timed") this.stopTimer();
     this.restoreState(this.lastState);
