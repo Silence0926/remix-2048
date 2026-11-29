@@ -123,6 +123,7 @@ class Remix2048Web {
     this.isMuted = this.storageGet("remix2048_muted_v1") === "true";
     this.isAnimating = false;
     this.animationGeneration = 0;
+    this.timerGeneration = 0;
     this.audioContext = null;
 
     this.modeName = "Classic";
@@ -752,7 +753,8 @@ class Remix2048Web {
     this.tickFrozenCells();
     const spawned = this.spawnNewTile();
     this.renderAll();
-    this.animateMoveFeedback(previousGrid, this.grid, spawned);
+    // A terminal board must not start a fresh move animation behind the results dialog.
+    if (!this.gameOver) this.animateMoveFeedback(previousGrid, this.grid, spawned);
 
     if (gainedTotal > 0) {
       const comboText = comboBonus > 0 ? ` (Combo +${comboBonus})` : "";
@@ -906,7 +908,10 @@ class Remix2048Web {
 
   startTimer() {
     this.stopTimer();
+    const generation = this.timerGeneration;
     this.timerId = setInterval(() => {
+      // A queued callback from a stopped/restarted round must not touch the new timer.
+      if (generation !== this.timerGeneration) return;
       if (this.gameOver || this.modeName !== "Timed" || this.isPaused) {
         this.stopTimer();
         return;
@@ -923,6 +928,7 @@ class Remix2048Web {
   }
 
   stopTimer() {
+    this.timerGeneration = (this.timerGeneration || 0) + 1;
     if (!this.timerId) return;
     clearInterval(this.timerId);
     this.timerId = null;
