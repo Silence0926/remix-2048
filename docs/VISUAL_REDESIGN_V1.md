@@ -367,3 +367,42 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Web Locks remains the only authority for writable ownership.
 - A tab that loses or releases ownership does not silently promote itself. It must reacquire the lock through the defined page lifecycle path or a user reload.
 - Observer messages are display-only and never authorize writes to the active-session key or progression records.
+
+
+## Phase 6 — Twenty-fifth quality-review pass: Active-session backup recovery
+
+### Implemented
+- Added a second active-session slot: `remix2048_active_session_backup_v1`.
+- Before replacing a valid primary snapshot, the game attempts to preserve the previous known-good snapshot in the backup slot.
+- Startup recovery validates the primary and backup independently. If the primary is corrupt or invalid but the backup is valid, the game restores the backup and attempts to repair the primary.
+- If neither slot contains a valid snapshot, both are cleared and a new round can be initialized.
+- Expired Timed-mode recovery clears both slots; it does not grant extra time.
+- Terminal rounds clear both primary and backup snapshots so a completed round cannot reappear.
+- Service Worker app-shell cache namespace bumped to `remix2048-web-v10`.
+
+### Storage guarantees and limitations
+- The backup is best-effort, not a transactional or durable database. Browser quota exhaustion, storage eviction, private-browsing restrictions or device failure can still prevent both writes.
+- The backup intentionally represents the previous known-good save, not necessarily the latest in-memory board. A crash may therefore roll the round back to the last successful save.
+- localStorage has no atomic multi-key transaction. Primary and backup updates can be interrupted between writes; recovery validates both independently.
+- Browser storage remains local to the browser profile and is not cloud-synchronized.
+
+### Verification
+- Added regression tests for corrupt-primary/valid-backup fallback, both-copies-invalid cleanup and primary-write failure preserving the backup.
+- CI result for the final implementation will be recorded after the latest workflow completes.
+
+## QA test matrix — status baseline
+
+| Area | Automated coverage | Real-browser/device status |
+|---|---|---|
+| Game engine and scoring | Covered by Node.js suite | Not manually verified |
+| Session schema validation | Covered | Not manually verified |
+| Primary/backup save recovery | Covered by Phase 25 tests | Quota exhaustion still needs browser test |
+| Multi-tab Web Locks ownership | Coordinator contract covered | Real two-tab test outstanding |
+| BroadcastChannel live preview | Protocol and validation covered | Real multi-tab preview test outstanding |
+| Timed mode wall-clock deadline | Unit tests cover deadline logic | Background throttling/device sleep test outstanding |
+| BFCache and freeze/resume | Handler contracts covered | Browser lifecycle test outstanding |
+| PWA install/update/offline | Service Worker logic has regression coverage | Install/update/offline device test outstanding |
+| Audio and reduced motion | Logic and CSS rules reviewed | Playback and OS preference test outstanding |
+| Keyboard, touch and accessibility | Selected event paths covered | Screen-reader and physical mobile QA outstanding |
+
+Status terms: **Automated** means covered by the repository's CI suite; **Real-browser/device outstanding** means not yet manually exercised in an actual browser or device. Passing CI must not be interpreted as completion of those manual checks.
