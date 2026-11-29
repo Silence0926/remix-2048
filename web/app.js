@@ -383,6 +383,7 @@ class Remix2048Web {
     this.renderModeStatus();
     this.renderLeaderboard();
     this.renderLocalProgress();
+    this.showSessionOwnershipNotice("Live preview: another tab controls this game. This tab is read-only.");
     return true;
   }
 
