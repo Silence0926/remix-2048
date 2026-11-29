@@ -2665,3 +2665,302 @@ test("stale overlapping ownership initialization releases its own acquired Web L
   }
 });
 
+
+
+// Phase 38 — persistence and recovery stress tests.
+
+function makePhase38StressGame(initialEntries = []) {
+  const values = new Map(initialEntries);
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  game.sessionOwnership = "owner";
+  game.sessionRecoveryBlocked = false;
+  game.showSessionOwnershipNotice = () => {};
+  game.toast = () => {};
+  game.playSound = () => {};
+  game.storageGet = (key) => {
+    game.lastStorageReadSucceeded = true;
+    return values.has(key) ? values.get(key) : null;
+  };
+  game.storageSet = (key, value) => {
+    values.set(key, String(value));
+    return true;
+  };
+  game.storageRemove = (key) => {
+    values.delete(key);
+    return true;
+  };
+  return { game, values };
+}
+
+function makePhase38Completion(id, score = 10) {
+  return {
+    id,
+    at: "2026-11-29T12:00:00.000Z",
+    score,
+    mode: "Classic",
+    size: 4,
+    moves: 3,
+    highestTile: 8,
+    bestCombo: 1,
+    merges: 2,
+    tasksCompleted: 0
+  };
+}
+
+test("Phase 38: repeated completion cycles remain idempotent and retain bounded history", () => {
+  const { game } = makePhase38StressGame();
+  for (let index = 1; index <= 35; index += 1) {
+    const completion = makePhase38Completion("stress-round-" + index, index * 10);
+    assert.equal(game.recordLocalProgress(completion), true);
+    if (index % 3 === 0) assert.equal(game.recordLocalProgress(completion), true);
+  }
+
+  const progress = game.readUnifiedProgress();
+  assert.equal(progress.stats.games, 35);
+  assert.equal(progress.history.length, 20);
+  assert.equal(progress.history[0].score, 350);
+  assert.equal(progress.history[19].score, 160);
+  assert.equal(progress.completedRoundIds.length, 35);
+  assert.equal(new Set(progress.completedRoundIds).size, 35);
+});
+
+test("Phase 38: completion ledger retains the newest 500 IDs and exposes its documented replay horizon", () => {
+  const { game } = makePhase38StressGame();
+  for (let index = 0; index <= 500; index += 1) {
+    assert.equal(game.recordLocalProgress(makePhase38Completion("bounded-round-" + index, index)), true);
+  }
+
+  let progress = game.readUnifiedProgress();
+  assert.equal(progress.stats.games, 501);
+  assert.equal(progress.completedRoundIds.length, 500);
+  assert.equal(progress.completedRoundIds[0], "bounded-round-1");
+  assert.equal(progress.completedRoundIds[499], "bounded-round-500");
+  assert.equal(progress.history.length, 20);
+
+  // Idempotency is intentionally bounded: an ID pruned after 500 later rounds
+  // can no longer be recognized if an extremely stale journal is replayed.
+  assert.equal(game.recordLocalProgress(makePhase38Completion("bounded-round-0", 0)), true);
+  progress = game.readUnifiedProgress();
+  assert.equal(progress.stats.games, 502);
+  assert.equal(progress.completedRoundIds.at(-1), "bounded-round-0");
+  assert.equal(progress.completedRoundIds.length, 500);
+});
+
+test("Phase 38: duplicate completion is checked against the highest conflicting envelope revision", () => {
+  const { game, values } = makePhase38StressGame();
+  const lower = makeProgressEnvelopeForTest(game, 7, 4, []);
+  const higher = makeProgressEnvelopeForTest(game, 8, 5, ["conflict-already-committed"]);
+  values.set("remix2048_progress_v2", lower);
+  values.set("remix2048_progress_v2_backup", higher);
+  const originalPrimary = values.get("remix2048_progress_v2");
+  const originalBackup = values.get("remix2048_progress_v2_backup");
+  let writes = 0;
+  game.storageSet = () => { writes += 1; return true; };
+
+  assert.equal(game.recordLocalProgress(makePhase38Completion("conflict-already-committed")), true);
+  assert.equal(game.readUnifiedProgress().stats.games, 5);
+  assert.equal(values.get("remix2048_progress_v2"), originalPrimary);
+  assert.equal(values.get("remix2048_progress_v2_backup"), originalBackup);
+  assert.equal(writes, 0);
+});
+
+test("Phase 38: checksum-corrupt primary falls back to a valid backup for duplicate detection", () => {
+  const { game, values } = makePhase38StressGame();
+  const validBackup = makeProgressEnvelopeForTest(game, 11, 9, ["backup-duplicate"]);
+  const parsed = JSON.parse(makeProgressEnvelopeForTest(game, 10, 8, []));
+  parsed.checksum = "invalid-checksum";
+  values.set("remix2048_progress_v2", JSON.stringify(parsed));
+  values.set("remix2048_progress_v2_backup", validBackup);
+
+  assert.equal(game.recordLocalProgress(makePhase38Completion("backup-duplicate")), true);
+  assert.equal(game.readUnifiedProgress().stats.games, 9);
+  assert.equal(game.parseUnifiedProgress(values.get("remix2048_progress_v2_backup")).revision, 11);
+});
+
+test("Phase 38: two corrupt canonical copies recover from legacy mirrors without dropping history bounds", () => {
+  const legacyHistory = Array.from({ length: 25 }, (_, index) => ({
+    at: "2026-11-" + String(29 - Math.floor(index / 24)).padStart(2, "0") + "T10:00:00.000Z",
+    score: index,
+    mode: "Classic",
+    size: 4,
+    moves: index,
+    highestTile: 8,
+    bestCombo: 1,
+    merges: 1,
+    tasksCompleted: 0
+  }));
+  const { game, values } = makePhase38StressGame([
+    ["remix2048_progress_v2", "{broken-primary"],
+    ["remix2048_progress_v2_backup", "{broken-backup"],
+    ["remix2048_stats_v1", JSON.stringify({
+      games: 7, totalMoves: 70, bestScore: 100, bestTile: 32,
+      totalScore: 400, bestCombo: 2, totalMerges: 20
+    })],
+    ["remix2048_history_v1", JSON.stringify(legacyHistory)],
+    ["remix2048_achievements_v1", "[]"],
+    ["remix2048_pending_completion_v1", JSON.stringify(makePhase38Completion("legacy-recovery", 50))]
+  ]);
+
+  assert.equal(game.recoverPendingRoundCompletion(), true);
+  const progress = game.readUnifiedProgress();
+  assert.equal(progress.stats.games, 8);
+  assert.equal(progress.stats.totalMoves, 73);
+  assert.equal(progress.history.length, 20);
+  assert.equal(progress.history[0].score, 50);
+  assert.equal(progress.completedRoundIds.includes("legacy-recovery"), true);
+  assert.equal(JSON.parse(values.get("remix2048_progress_v2")).revision, 1);
+  assert.equal(values.has("remix2048_pending_completion_v1"), false);
+});
+
+test("Phase 38: simultaneous canonical read failures preserve the journal and all active saves", () => {
+  const completion = makePhase38Completion("simultaneous-read-fault");
+  const { game, values } = makePhase38StressGame([
+    ["remix2048_pending_completion_v1", JSON.stringify(completion)],
+    ["remix2048_active_session_v1", "active-primary"],
+    ["remix2048_active_session_backup_v1", "active-backup"]
+  ]);
+  let writes = 0;
+  let removals = 0;
+  game.storageGet = (key) => {
+    if (key === "remix2048_progress_v2" || key === "remix2048_progress_v2_backup") {
+      game.lastStorageReadSucceeded = false;
+      return null;
+    }
+    game.lastStorageReadSucceeded = true;
+    return values.has(key) ? values.get(key) : null;
+  };
+  game.storageSet = () => { writes += 1; return false; };
+  game.storageRemove = () => { removals += 1; return false; };
+
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(game.sessionRecoveryBlocked, true);
+  assert.equal(values.has("remix2048_pending_completion_v1"), true);
+  assert.equal(values.get("remix2048_active_session_v1"), "active-primary");
+  assert.equal(values.get("remix2048_active_session_backup_v1"), "active-backup");
+  assert.equal(writes, 0);
+  assert.equal(removals, 0);
+});
+
+test("Phase 38: simultaneous backup and primary write failures preserve the canonical record and journal", () => {
+  const seedGame = gamePlaceholderForPhase38();
+  const original = makeProgressEnvelopeForTest(seedGame, 12, 6);
+  const { game, values } = makePhase38StressGame([
+    ["remix2048_progress_v2", original],
+    ["remix2048_pending_completion_v1", JSON.stringify(makePhase38Completion("simultaneous-write-fault"))],
+    ["remix2048_active_session_v1", "active-primary"],
+    ["remix2048_active_session_backup_v1", "active-backup"]
+  ]);
+  let primaryWriteAttempts = 0;
+  game.storageSet = (key, value) => {
+    if (key === "remix2048_progress_v2_backup") return false;
+    if (key === "remix2048_progress_v2") primaryWriteAttempts += 1;
+    return false;
+  };
+
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(values.get("remix2048_progress_v2"), original);
+  assert.equal(values.has("remix2048_progress_v2_backup"), false);
+  assert.equal(values.has("remix2048_pending_completion_v1"), true);
+  assert.equal(values.get("remix2048_active_session_v1"), "active-primary");
+  assert.equal(values.get("remix2048_active_session_backup_v1"), "active-backup");
+  assert.equal(primaryWriteAttempts, 0);
+});
+
+test("Phase 38: staged active-save and journal cleanup faults recover across repeated retries exactly once", () => {
+  const completion = makePhase38Completion("staged-cleanup-retry");
+  const { game, values } = makePhase38StressGame([
+    ["remix2048_pending_completion_v1", JSON.stringify(completion)],
+    ["remix2048_active_session_v1", "active-primary"],
+    ["remix2048_active_session_backup_v1", "active-backup"]
+  ]);
+  let denyBackupRemovalOnce = true;
+  let denyJournalRemovalOnce = true;
+  game.storageRemove = (key) => {
+    if (key === "remix2048_active_session_backup_v1" && denyBackupRemovalOnce) {
+      denyBackupRemovalOnce = false;
+      return false;
+    }
+    if (key === "remix2048_pending_completion_v1" && denyJournalRemovalOnce) {
+      denyJournalRemovalOnce = false;
+      return false;
+    }
+    values.delete(key);
+    return true;
+  };
+
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(game.readUnifiedProgress().stats.games, 1);
+  assert.equal(values.has("remix2048_pending_completion_v1"), true);
+  assert.equal(values.has("remix2048_active_session_backup_v1"), true);
+
+  game.sessionRecoveryBlocked = false;
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(game.readUnifiedProgress().stats.games, 1);
+  assert.equal(values.has("remix2048_active_session_v1"), false);
+  assert.equal(values.has("remix2048_active_session_backup_v1"), false);
+  assert.equal(values.has("remix2048_pending_completion_v1"), true);
+
+  game.sessionRecoveryBlocked = false;
+  assert.equal(game.recoverPendingRoundCompletion(), true);
+  const progress = game.readUnifiedProgress();
+  assert.equal(progress.stats.games, 1);
+  assert.equal(progress.completedRoundIds.filter((id) => id === completion.id).length, 1);
+  assert.equal(values.has("remix2048_pending_completion_v1"), false);
+});
+
+test("Phase 38: observer cannot call persistence mutators directly", () => {
+  const { game, values } = makePhase38StressGame([
+    ["remix2048_pending_completion_v1", "pending"],
+    ["remix2048_active_session_v1", "active-primary"],
+    ["remix2048_active_session_backup_v1", "active-backup"]
+  ]);
+  game.sessionOwnership = "observer";
+  let reads = 0, writes = 0, removals = 0;
+  game.storageGet = () => { reads += 1; return "unexpected"; };
+  game.storageSet = () => { writes += 1; return true; };
+  game.storageRemove = () => { removals += 1; return true; };
+  const payload = {
+    stats: { games: 0, totalMoves: 0, bestScore: 0, bestTile: 0, totalScore: 0, bestCombo: 0, totalMerges: 0 },
+    history: [], achievements: [], completedRoundIds: []
+  };
+
+  assert.equal(game.recordLocalProgress(makePhase38Completion("observer-call")), false);
+  assert.equal(game.commitUnifiedProgress(payload), false);
+  assert.equal(game.clearActiveSessionSaves(), false);
+  assert.equal(game.removePendingCompletionJournal(), false);
+  assert.equal(reads, 0);
+  assert.equal(writes, 0);
+  assert.equal(removals, 0);
+  assert.equal(values.get("remix2048_active_session_v1"), "active-primary");
+});
+
+test("Phase 38: recovery-blocked owner cannot call persistence mutators directly", () => {
+  const { game, values } = makePhase38StressGame([
+    ["remix2048_pending_completion_v1", "pending"],
+    ["remix2048_active_session_v1", "active-primary"],
+    ["remix2048_active_session_backup_v1", "active-backup"]
+  ]);
+  game.sessionRecoveryBlocked = true;
+  let reads = 0, writes = 0, removals = 0;
+  game.storageGet = () => { reads += 1; return "unexpected"; };
+  game.storageSet = () => { writes += 1; return true; };
+  game.storageRemove = () => { removals += 1; return true; };
+  const payload = {
+    stats: { games: 0, totalMoves: 0, bestScore: 0, bestTile: 0, totalScore: 0, bestCombo: 0, totalMerges: 0 },
+    history: [], achievements: [], completedRoundIds: []
+  };
+
+  assert.equal(game.recordLocalProgress(makePhase38Completion("blocked-call")), false);
+  assert.equal(game.commitUnifiedProgress(payload), false);
+  assert.equal(game.clearActiveSessionSaves(), false);
+  assert.equal(game.removePendingCompletionJournal(), false);
+  assert.equal(reads, 0);
+  assert.equal(writes, 0);
+  assert.equal(removals, 0);
+  assert.equal(values.get("remix2048_active_session_backup_v1"), "active-backup");
+});
+
+function gamePlaceholderForPhase38() {
+  return Object.create(Game.prototype);
+}
