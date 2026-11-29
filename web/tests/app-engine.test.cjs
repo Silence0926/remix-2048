@@ -417,3 +417,33 @@ test("ending a round more than once records progression only once", () => {
   assert.deepEqual(calls, { progress: 1, leaderboard: 1, refresh: 1, render: 1 });
   assert.equal(game.refs.finalReason.textContent, "No more valid moves");
 });
+
+
+test("restarting from pause clears the pause overlay and resumes the new round", () => {
+  let pauseOverlayHidden = false;
+  let spawned = 0;
+  const game = Object.create(Game.prototype);
+  game.modeName = "Classic";
+  game.timeLimit = 120;
+  game.refs = {
+    gridSize: { value: "4" },
+    pauseMask: { classList: { add(name) { if (name === "hidden") pauseOverlayHidden = true; } } },
+    gameOverModal: { classList: { add() {} } }
+  };
+  game.milestonesReached = new Set([8]);
+  game.isPaused = true;
+  game.stopTimer = () => {};
+  game.resetRng = () => {};
+  game.generateTasks = () => {};
+  game.spawnNewTile = () => { spawned += 1; };
+  game.createBoard = () => {};
+  game.renderAll = () => {};
+  game.refreshOnlineLeaderboards = () => {};
+
+  game.restartGame();
+
+  assert.equal(game.isPaused, false);
+  assert.equal(pauseOverlayHidden, true);
+  assert.equal(spawned, 2);
+  assert.equal(game.lastState, null);
+});
