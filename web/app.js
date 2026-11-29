@@ -156,6 +156,10 @@ class Remix2048Web {
     this.clientId = this.getOrCreateClientId();
 
     this.touchStart = null;
+    this.sessionOwnership = "pending";
+    this.sessionLockRelease = null;
+    this.sessionOwnershipChannel = null;
+    this.sessionOwnershipNotice = null;
 
     this.refs.playerName.value = this.playerName;
     this.bindEvents();
@@ -165,10 +169,92 @@ class Remix2048Web {
       if (!this.gameOver) this.saveActiveSession();
     };
     document.addEventListener("visibilitychange", this.documentVisibilityHandler);
-    window.addEventListener("pagehide", () => this.saveActiveSession());
+    window.addEventListener("pagehide", () => {
+      if (this.sessionOwnership === "owner") this.saveActiveSession();
+      if (this.sessionLockRelease) this.sessionLockRelease();
+      if (this.sessionOwnershipChannel) this.sessionOwnershipChannel.postMessage({ type: "owner-releasing" });
+    });
     this.applyTheme();
     this.bindInstallPrompt();
+    this.initializeSessionOwnership();
+  }
+
+  async initializeSessionOwnership() {
+    if (!navigator.locks || typeof navigator.locks.request !== "function") {
+      this.sessionOwnership = "unsupported";
+      this.showSessionOwnershipNotice("This browser cannot safely coordinate multiple game tabs. Please use a browser with Web Locks support.");
+      return false;
+    }
+
+    let resolveAcquired;
+    const acquired = new Promise((resolve) => { resolveAcquired = resolve; });
+    let releaseLock;
+    const holdLock = new Promise((resolve) => { releaseLock = resolve; });
+    this.sessionLockRelease = releaseLock;
+
+    const lockRequest = navigator.locks.request(
+      "remix2048-active-session-v1",
+      { mode: "exclusive", ifAvailable: true },
+      async (lock) => {
+        if (!lock) {
+          resolveAcquired(false);
+          return;
+        }
+        this.sessionOwnership = "owner";
+        resolveAcquired(true);
+        await holdLock;
+      }
+    ).catch(() => {
+      resolveAcquired(false);
+      this.sessionOwnership = "unsupported";
+    });
+
+    const ownsSession = await acquired;
+    if (!ownsSession) {
+      this.sessionOwnership = "observer";
+      this.sessionLockRelease = null;
+      this.showSessionOwnershipNotice("Another tab owns the active game. This tab is read-only; close the other tab to start playing here.");
+      return false;
+    }
+
+    if (typeof BroadcastChannel === "function") {
+      try {
+        this.sessionOwnershipChannel = new BroadcastChannel("remix2048-session-v1");
+        this.sessionOwnershipChannel.postMessage({ type: "owner-present" });
+      } catch {
+        this.sessionOwnershipChannel = null;
+      }
+    }
+    window.addEventListener("storage", (event) => {
+      if (event.key === this.getActiveSessionKey() && this.sessionOwnership !== "owner") {
+        this.showSessionOwnershipNotice("The active round changed in another tab. This tab remains read-only.");
+      }
+    });
+
     if (!this.restoreActiveSession()) this.restartGame();
+    await lockRequest;
+    return true;
+  }
+
+  showSessionOwnershipNotice(message) {
+    if (!this.sessionOwnershipNotice) {
+      const notice = document.createElement("div");
+      notice.className = "session-ownership-notice";
+      notice.setAttribute("role", "status");
+      notice.setAttribute("aria-live", "polite");
+      this.refs.board.parentNode.insertBefore(notice, this.refs.board);
+      this.sessionOwnershipNotice = notice;
+    }
+    this.sessionOwnershipNotice.textContent = message;
+    this.sessionOwnershipNotice.classList.remove("hidden");
+    [this.refs.gridSize, this.refs.mode, this.refs.restartBtn, this.refs.undoBtn,
+      this.refs.pauseBtn, this.refs.hammerBtn, this.refs.freezeBtn, this.refs.playAgainBtn]
+      .filter(Boolean).forEach((control) => { control.disabled = true; });
+    this.refs.board.setAttribute("aria-disabled", "true");
+  }
+
+  canMutateSession() {
+    return this.sessionOwnership === "owner";
   }
 
   getActiveSessionKey() {
@@ -227,6 +313,7 @@ class Remix2048Web {
   }
 
   saveActiveSession() {
+    if (!this.canMutateSession()) return false;
     if (this.gameOver || !Array.isArray(this.grid) || !this.grid.length) {
       this.storageRemove(this.getActiveSessionKey());
       return false;
@@ -247,6 +334,7 @@ class Remix2048Web {
   }
 
   restoreActiveSession() {
+    if (!this.canMutateSession()) return false;
     const raw = this.storageGet(this.getActiveSessionKey());
     if (!raw) return false;
     let session;
@@ -506,6 +594,7 @@ class Remix2048Web {
   }
 
   restartGame() {
+    if (!this.canMutateSession()) return;
     this.stopTimer();
     this.animationGeneration += 1;
 
@@ -927,26 +1016,26 @@ class Remix2048Web {
   }
 
   move(direction) {
-    if (this.gameOver || this.isAnimating || this.isPaused) return;
+    if (!this.canMutateSession() || this.gameOver || this.isAnimating || this.isPaused) return;
     const previous = this.snapshotState();
     const move = this.buildMove(direction);
     this.applyMoveResults(move, previous);
   }
 
   activateHammer() {
-    if (this.gameOver || this.isPaused || this.isAnimating || this.hammerUses <= 0) return;
+    if (!this.canMutateSession() || this.gameOver || this.isPaused || this.isAnimating || this.hammerUses <= 0) return;
     this.selectedTool = this.selectedTool === "hammer" ? null : "hammer";
     this.renderTools();
   }
 
   activateFreeze() {
-    if (this.gameOver || this.isPaused || this.isAnimating || this.freezeUses <= 0) return;
+    if (!this.canMutateSession() || this.gameOver || this.isPaused || this.isAnimating || this.freezeUses <= 0) return;
     this.selectedTool = this.selectedTool === "freeze" ? null : "freeze";
     this.renderTools();
   }
 
   onCellClick(r, c) {
-    if (this.gameOver || this.isPaused || this.isAnimating) return;
+    if (!this.canMutateSession() || this.gameOver || this.isPaused || this.isAnimating) return;
     if (this.selectedTool === "hammer") this.useHammer(r, c);
     if (this.selectedTool === "freeze") this.useFreeze(r, c);
   }
@@ -1028,7 +1117,7 @@ class Remix2048Web {
   }
 
   togglePause() {
-    if (this.gameOver || this.isAnimating) return;
+    if (!this.canMutateSession() || this.gameOver || this.isAnimating) return;
     if (!this.isPaused && this.modeName === "Timed") this.syncTimedClock();
     if (this.gameOver) return;
     this.isPaused = !this.isPaused;
@@ -1128,7 +1217,7 @@ class Remix2048Web {
   }
 
   endGame(reason = "") {
-    if (this.gameOver) return;
+    if (!this.canMutateSession() || this.gameOver) return;
     this.gameOver = true;
     this.playSound("gameOver");
     this.isPaused = false;
