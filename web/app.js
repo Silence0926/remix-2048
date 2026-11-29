@@ -216,25 +216,44 @@ class Remix2048Web {
       if (key === "m") this.toggleMute();
     });
 
+    // Suppress the synthetic click some browsers dispatch after a swipe.
+    this.refs.board.addEventListener("click", (event) => {
+      if (event.detail === 0 || Date.now() >= (this.suppressBoardClickUntil || 0)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+
     this.refs.board.addEventListener("touchstart", (event) => {
-      if (event.touches.length !== 1) { this.touchStart = null; return; }
+      if (event.touches.length !== 1 || event.changedTouches.length !== 1) {
+        this.touchStart = null;
+        return;
+      }
       const touch = event.changedTouches[0];
       this.touchStart = { x: touch.clientX, y: touch.clientY };
     }, { passive: true });
 
     this.refs.board.addEventListener("touchend", (event) => {
-      if (!this.touchStart || event.changedTouches.length !== 1) return;
-      const touch = event.changedTouches[0];
-      const dx = touch.clientX - this.touchStart.x;
-      const dy = touch.clientY - this.touchStart.y;
+      const start = this.touchStart;
       this.touchStart = null;
+      if (!start || event.changedTouches.length !== 1) return;
 
+      const touch = event.changedTouches[0];
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
       if (Math.abs(dx) < 28 && Math.abs(dy) < 28) return;
+
+      // touchend must be non-passive so a recognized swipe can cancel its native click.
+      if (event.cancelable) event.preventDefault();
+      this.suppressBoardClickUntil = Date.now() + 700;
       if (Math.abs(dx) > Math.abs(dy)) {
         this.move(dx > 0 ? "right" : "left");
       } else {
         this.move(dy > 0 ? "down" : "up");
       }
+    }, { passive: false });
+
+    this.refs.board.addEventListener("touchcancel", () => {
+      this.touchStart = null;
     }, { passive: true });
   }
 
