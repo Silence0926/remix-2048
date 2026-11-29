@@ -889,7 +889,7 @@ class Remix2048Web {
   getLocalStats() {
     try {
       const value = JSON.parse(localStorage.getItem("remix2048_stats_v1") || "{}");
-      return { games: Number(value.games || 0), totalMoves: Number(value.totalMoves || 0), bestScore: Number(value.bestScore || 0), bestTile: Number(value.bestTile || 0), totalScore: Number(value.totalScore || 0), bestCombo: Number(value.bestCombo || 0), totalMerges: Number(value.totalMerges || 0) };
+      return { games: Number(value.games || 0), totalMoves: Number(value.totalMoves || 0), bestScore: Math.max(Number(value.bestScore || 0), Number(localStorage.getItem("remix2048_best") || 0)), bestTile: Number(value.bestTile || 0), totalScore: Number(value.totalScore || 0), bestCombo: Number(value.bestCombo || 0), totalMerges: Number(value.totalMerges || 0) };
     } catch {
       return { games: 0, totalMoves: 0, bestScore: 0, bestTile: 0, totalScore: 0, bestCombo: 0, totalMerges: 0 };
     }
