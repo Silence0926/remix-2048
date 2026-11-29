@@ -1484,6 +1484,7 @@ class Remix2048Web {
   }
 
   startTimer() {
+    if (!this.canMutateSession()) return;
     this.stopTimer();
     if (!Number.isFinite(this.timerDeadline)) {
       this.timerDeadline = Date.now() + Math.max(0, this.remainingTime) * 1000;
@@ -1502,7 +1503,7 @@ class Remix2048Web {
   }
 
   syncTimedClock() {
-    if (this.modeName !== "Timed" || this.isPaused || this.gameOver ||
+    if (!this.canMutateSession() || this.modeName !== "Timed" || this.isPaused || this.gameOver ||
         !Number.isFinite(this.timerDeadline)) return;
     this.remainingTime = Math.max(0, Math.ceil((this.timerDeadline - Date.now()) / 1000));
     this.renderModeStatus();
