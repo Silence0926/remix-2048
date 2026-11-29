@@ -1607,8 +1607,18 @@ class Remix2048Web {
   }
 }
 
+function bindServiceWorkerRefresh(serviceWorker, reloadPage) {
+  let refreshing = false;
+  serviceWorker.addEventListener("controllerchange", () => {
+    if (refreshing) return;
+    refreshing = true;
+    reloadPage();
+  });
+}
+
 window.addEventListener("DOMContentLoaded", () => {
   if ("serviceWorker" in navigator) {
+    bindServiceWorkerRefresh(navigator.serviceWorker, () => window.location.reload());
     navigator.serviceWorker.register("./service-worker.js").catch(() => {
       // Silent fail for unsupported/private contexts.
     });
