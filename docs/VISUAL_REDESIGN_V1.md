@@ -321,3 +321,26 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - A read-only tab does not automatically retry ownership after the current owner closes; user must reload.
 - Web Locks unsupported browsers remain fail-closed; no unsafe localStorage lease fallback is provided.
 - Deterministic test doubles validate the coordinator contract but cannot reproduce every browser scheduling, process suspension or BFCache behavior.
+
+
+## Phase 6 — Twenty-third quality-review pass: Read-only live observer preview
+
+### Implemented
+- The owner tab publishes versioned `session-preview` messages over the existing `remix2048-session-v1` BroadcastChannel. The payload contains a timestamp, board size, mode, game snapshot, pause state, animation state and terminal state.
+- Observer tabs subscribe to the same channel and render the incoming board, score, tasks, tools and mode status as a live read-only preview. Observer controls are re-disabled after every preview render.
+- Added an `observer-ready` handshake. When a read-only tab joins after the owner has already started, the owner immediately sends the current snapshot instead of waiting for the next move.
+- Timed mode publishes countdown updates; normal game changes publish through the render cycle.
+- Preview messages require protocol version 1, a supported mode, valid board size, valid timestamp and a snapshot that passes the existing active-session validator. Older/out-of-order messages are rejected.
+- Owner release and round completion are communicated to observers. These notifications never grant ownership; Web Locks remains the only authority.
+- Bumped the Service Worker app-shell cache to `remix2048-web-v8`.
+
+### Verification
+- CI on code/test commit `2247376ef3578cfd567ff35edb0746d29fa9f068`: 79 tests passed, 0 failed; JavaScript syntax checks passed.
+- Added tests for malformed protocol messages, stale snapshots, valid observer preview application, read-only enforcement and owner-only publication.
+- Automated tests do not replace actual two-tab browser verification. No interactive browser test has been performed.
+
+### Remaining limitations
+- Live preview requires BroadcastChannel; browsers without it remain safely read-only but cannot display a synchronized board preview.
+- Preview messages are transient and not durable; a newly opened observer receives the latest snapshot through the handshake.
+- Network/device synchronization is not provided; this feature is same-origin, same-browser-profile tab coordination only.
+- Browser process crashes, suspended tabs, actual BFCache behavior, and message scheduling still require real-browser testing.
