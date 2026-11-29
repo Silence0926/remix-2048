@@ -1848,6 +1848,161 @@ test("round completion commit is idempotent for the same completion ID", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(second.completedRoundIds)), ["round-test-001"]);
 });
 
+function makeProgressEnvelopeForTest(game, revision, games = 0, completedRoundIds = []) {
+  const payload = {
+    stats: { games, totalMoves: 0, bestScore: 0, bestTile: 0, totalScore: 0, bestCombo: 0, totalMerges: 0 },
+    history: [],
+    achievements: [],
+    completedRoundIds
+  };
+  return JSON.stringify({
+    version: 2,
+    revision,
+    checksum: game.checksumProgressPayload(payload),
+    data: payload
+  });
+}
+
+function makePendingCompletionForTest(id) {
+  return {
+    id, at: "2026-11-29T10:05:00.000Z", score: 90,
+    mode: "Timed", size: 4, moves: 6, highestTile: 8,
+    bestCombo: 1, merges: 2, tasksCompleted: 0
+  };
+}
+
+test("combined recovery: corrupt primary plus valid backup commits pending completion from backup", () => {
+  const values = new Map();
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  game.canMutateSession = () => true;
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  game.storageRemove = (key) => values.delete(key);
+  game.toast = () => {};
+  game.playSound = () => {};
+  values.set("remix2048_progress_v2", "{corrupt");
+  values.set("remix2048_progress_v2_backup", makeProgressEnvelopeForTest(game, 5, 3));
+  values.set("remix2048_pending_completion_v1", JSON.stringify(makePendingCompletionForTest("matrix-backup-01")));
+
+  assert.equal(game.recoverPendingRoundCompletion(), true);
+  const primary = game.parseUnifiedProgress(values.get("remix2048_progress_v2"));
+  const backup = game.parseUnifiedProgress(values.get("remix2048_progress_v2_backup"));
+  assert.equal(primary.revision, 6);
+  assert.equal(primary.data.stats.games, 4);
+  assert.equal(backup.revision, 5);
+  assert.equal(values.has("remix2048_pending_completion_v1"), false);
+});
+
+test("combined recovery: denied backup write leaves valid primary and pending journal untouched", () => {
+  const values = new Map();
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  game.canMutateSession = () => true;
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => {
+    if (key === "remix2048_progress_v2_backup") return false;
+    values.set(key, String(value));
+    return true;
+  };
+  game.storageRemove = (key) => values.delete(key);
+  game.toast = () => {};
+  game.playSound = () => {};
+  const original = makeProgressEnvelopeForTest(game, 7, 2);
+  values.set("remix2048_progress_v2", original);
+  values.set("remix2048_pending_completion_v1", JSON.stringify(makePendingCompletionForTest("matrix-denied-backup")));
+
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(values.get("remix2048_progress_v2"), original);
+  assert.equal(values.has("remix2048_progress_v2_backup"), false);
+  assert.equal(values.has("remix2048_pending_completion_v1"), true);
+  assert.equal(game.readUnifiedProgress().stats.games, 2);
+});
+
+test("combined recovery: preserved backup survives a failed primary write", () => {
+  const values = new Map();
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  game.canMutateSession = () => true;
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => {
+    if (key === "remix2048_progress_v2") return false;
+    values.set(key, String(value));
+    return true;
+  };
+  game.storageRemove = (key) => values.delete(key);
+  game.toast = () => {};
+  game.playSound = () => {};
+  const original = makeProgressEnvelopeForTest(game, 4, 1);
+  values.set("remix2048_progress_v2", original);
+  values.set("remix2048_pending_completion_v1", JSON.stringify(makePendingCompletionForTest("matrix-primary-failure")));
+
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(values.get("remix2048_progress_v2"), original);
+  assert.equal(values.get("remix2048_progress_v2_backup"), original);
+  assert.equal(values.has("remix2048_pending_completion_v1"), true);
+  assert.equal(game.readUnifiedProgress().stats.games, 1);
+});
+
+test("combined recovery: failed journal cleanup after commit is idempotent on next startup", () => {
+  const values = new Map();
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  game.canMutateSession = () => true;
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  game.storageRemove = (key) => key === "remix2048_pending_completion_v1" ? false : values.delete(key);
+  game.toast = () => {};
+  game.playSound = () => {};
+  values.set("remix2048_pending_completion_v1", JSON.stringify(makePendingCompletionForTest("matrix-cleanup-failure")));
+
+  assert.equal(game.recoverPendingRoundCompletion(), true);
+  assert.equal(values.has("remix2048_pending_completion_v1"), true);
+  assert.equal(game.readUnifiedProgress().stats.games, 1);
+  assert.equal(game.recoverPendingRoundCompletion(), true);
+  assert.equal(game.readUnifiedProgress().stats.games, 1);
+  assert.equal(game.readUnifiedProgress().completedRoundIds.filter((id) => id === "matrix-cleanup-failure").length, 1);
+});
+
+test("combined recovery: a retry after backup succeeds but primary write fails commits exactly once", () => {
+  const values = new Map();
+  let denyPrimaryOnce = true;
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  game.canMutateSession = () => true;
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => {
+    if (key === "remix2048_progress_v2" && denyPrimaryOnce) {
+      denyPrimaryOnce = false;
+      return false;
+    }
+    values.set(key, String(value));
+    return true;
+  };
+  game.storageRemove = (key) => values.delete(key);
+  game.toast = () => {};
+  game.playSound = () => {};
+  values.set("remix2048_progress_v2", makeProgressEnvelopeForTest(game, 9, 6));
+  values.set("remix2048_pending_completion_v1", JSON.stringify(makePendingCompletionForTest("matrix-retry-once")));
+
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(game.readUnifiedProgress().stats.games, 6);
+  assert.equal(values.has("remix2048_pending_completion_v1"), true);
+  assert.equal(game.recoverPendingRoundCompletion(), true);
+  assert.equal(game.readUnifiedProgress().stats.games, 7);
+  assert.equal(game.readUnifiedProgress().completedRoundIds.filter((id) => id === "matrix-retry-once").length, 1);
+  assert.equal(values.has("remix2048_pending_completion_v1"), false);
+});
+
+test("pending recovery does not even read the journal from an observer tab", () => {
+  let reads = 0;
+  const game = Object.create(Game.prototype);
+  game.canMutateSession = () => false;
+  game.storageGet = () => { reads += 1; return JSON.stringify(makePendingCompletionForTest("observer-must-not-read")); };
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(reads, 0);
+});
+
 test("pending completion recovery commits once and removes its journal", () => {
   const values = new Map();
   const game = Object.create(Game.prototype);
