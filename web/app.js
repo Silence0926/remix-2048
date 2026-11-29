@@ -1257,11 +1257,11 @@ class Remix2048Web {
     this.refs.hammerBtn.classList.toggle("active-tool", this.selectedTool === "hammer");
     this.refs.freezeBtn.classList.toggle("active-tool", this.selectedTool === "freeze");
 
-    const canPlay = !this.gameOver && !this.isPaused;
+    const canPlay = !this.gameOver && !this.isPaused && !this.isAnimating;
     this.refs.hammerBtn.disabled = !(canPlay && this.hammerUses > 0);
     this.refs.freezeBtn.disabled = !(canPlay && this.freezeUses > 0);
     this.refs.undoBtn.disabled = !(canPlay && this.lastState);
-    this.refs.pauseBtn.disabled = this.gameOver;
+    this.refs.pauseBtn.disabled = this.gameOver || this.isAnimating;
 
     this.refs.toolStatus.textContent =
       `Active: ${this.selectedTool || "None"} | Frozen: ${Object.keys(this.frozenCells).length} | Pause: ${this.isPaused ? "Yes" : "No"} | Mute: ${this.isMuted ? "On" : "Off"}`;
@@ -1320,6 +1320,7 @@ class Remix2048Web {
     if (spawnedPos) changed.push(spawnedPos);
     if (!changed.length) return;
     this.isAnimating = true;
+    this.renderTools();
     changed.forEach(([r, c]) => {
       const node = this.getCellNode(r, c);
       const isSpawned = spawnedPos && spawnedPos[0] === r && spawnedPos[1] === c;
@@ -1341,6 +1342,7 @@ class Remix2048Web {
         this.getCellNode(r, c).classList.remove("tile-spawn", "tile-merge", "tile-pop");
       });
       this.isAnimating = false;
+      this.renderTools();
       this.renderBoard();
     }, duration);
   }
