@@ -255,3 +255,67 @@ test("a no-op move does not consume a step, expire freezes or spawn a tile", () 
   assert.equal(game.stepsTaken, 7);
   assert.equal(game.lastState, null);
 });
+
+test("timed mode decrements once per tick and ends at zero", () => {
+  let tick;
+  let cleared = null;
+  sandbox.setInterval = (callback, delay) => {
+    assert.equal(delay, 1000);
+    tick = callback;
+    return 77;
+  };
+  sandbox.clearInterval = (id) => { cleared = id; };
+
+  const game = Object.create(Game.prototype);
+  game.timerId = null;
+  game.gameOver = false;
+  game.modeName = "Timed";
+  game.isPaused = false;
+  game.remainingTime = 1;
+  game.renderModeStatus = () => {};
+  game.endGame = (reason) => {
+    game.endReason = reason;
+    game.gameOver = true;
+    game.stopTimer();
+  };
+
+  game.startTimer();
+  assert.equal(game.timerId, 77);
+  tick();
+  assert.equal(game.remainingTime, 0);
+  assert.equal(game.endReason, "Time is up");
+  assert.equal(game.timerId, null);
+  assert.equal(cleared, 77);
+});
+
+test("a timer tick while paused stops the timer without changing remaining time", () => {
+  let tick;
+  let cleared = null;
+  sandbox.setInterval = (callback) => { tick = callback; return 88; };
+  sandbox.clearInterval = (id) => { cleared = id; };
+
+  const game = Object.create(Game.prototype);
+  game.timerId = null;
+  game.gameOver = false;
+  game.modeName = "Timed";
+  game.isPaused = true;
+  game.remainingTime = 42;
+  game.renderModeStatus = () => { throw new Error("paused timer should not render"); };
+
+  game.startTimer();
+  tick();
+  assert.equal(game.remainingTime, 42);
+  assert.equal(game.timerId, null);
+  assert.equal(cleared, 88);
+});
+
+test("stopping a running timer clears its interval exactly once", () => {
+  let cleared = [];
+  sandbox.clearInterval = (id) => { cleared.push(id); };
+  const game = Object.create(Game.prototype);
+  game.timerId = 99;
+  game.stopTimer();
+  game.stopTimer();
+  assert.deepEqual(cleared, [99]);
+  assert.equal(game.timerId, null);
+});
