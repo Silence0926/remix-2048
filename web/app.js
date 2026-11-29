@@ -88,7 +88,15 @@ class Remix2048Web {
       dailyBoard: document.getElementById("dailyBoard"),
       allTimeBoard: document.getElementById("allTimeBoard"),
       playerName: document.getElementById("playerName"),
-      cloudStatus: document.getElementById("cloudStatus")
+      cloudStatus: document.getElementById("cloudStatus"),
+      gameOverModal: document.getElementById("gameOverModal"),
+      finalReason: document.getElementById("finalReason"),
+      finalScore: document.getElementById("finalScore"),
+      finalTile: document.getElementById("finalTile"),
+      finalCombo: document.getElementById("finalCombo"),
+      finalSteps: document.getElementById("finalSteps"),
+      finalTasks: document.getElementById("finalTasks"),
+      playAgainBtn: document.getElementById("playAgainBtn")
     };
 
     this.themes = ["candy", "ocean", "forest", "sunset", "neon"];
@@ -153,6 +161,7 @@ class Remix2048Web {
     this.refs.mode.addEventListener("change", () => this.changeMode());
 
     this.refs.restartBtn.addEventListener("click", () => this.restartGame());
+    this.refs.playAgainBtn.addEventListener("click", () => this.restartGame());
     this.refs.undoBtn.addEventListener("click", () => this.undoMove());
     this.refs.pauseBtn.addEventListener("click", () => this.togglePause());
     this.refs.muteBtn.addEventListener("click", () => this.toggleMute());
@@ -325,6 +334,7 @@ class Remix2048Web {
     this.gameOver = false;
     this.isPaused = false;
     this.isAnimating = false;
+    this.refs.gameOverModal.classList.add("hidden");
     this.tasksCompleted = 0;
     this.hammerUses = 2;
     this.freezeUses = 2;
@@ -844,21 +854,16 @@ class Remix2048Web {
     localStorage.setItem("remix2048_best", String(this.bestScore));
     this.recordLeaderboardResult();
     this.refreshOnlineLeaderboards(true);
-
     this.renderAll();
 
-    const summary = [
-      reason,
-      `Final Score: ${this.score}`,
-      `Highest Tile: ${this.maxTile}`,
-      `Max Combo: x${(1 + Math.min(this.maxComboStreak, 7) * 0.2).toFixed(1)}`,
-      `Steps: ${this.stepsTaken}`,
-      `Best Move: +${this.bestMoveScore} (Turn ${this.bestMoveTurn})`,
-      `Tasks Completed: ${this.tasksCompleted}/${this.tasks.length}`,
-      `Best All-Time Score: ${this.bestScore}`
-    ].filter(Boolean).join("\n");
-
-    alert(summary);
+    this.refs.finalReason.textContent = reason || "Every move counts. Ready for another round?";
+    this.refs.finalScore.textContent = this.score.toLocaleString();
+    this.refs.finalTile.textContent = String(this.maxTile);
+    this.refs.finalCombo.textContent = "x" + (1 + Math.min(this.maxComboStreak, 7) * 0.2).toFixed(1);
+    this.refs.finalSteps.textContent = String(this.stepsTaken);
+    this.refs.finalTasks.textContent = this.tasksCompleted + " / " + this.tasks.length;
+    this.refs.gameOverModal.classList.remove("hidden");
+    this.refs.playAgainBtn.focus();
   }
 
   getDailyBoardKey() {
