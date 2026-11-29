@@ -1557,11 +1557,18 @@ class Remix2048Web {
     }
   }
 
-  readUnifiedProgress() {
+  readUnifiedProgressEnvelope() {
     const primary = this.parseUnifiedProgress(this.storageGet(this.getLocalProgressKey()));
-    if (primary) return primary.data;
     const backup = this.parseUnifiedProgress(this.storageGet(this.getLocalProgressBackupKey()));
-    return backup ? backup.data : null;
+    if (!primary) return backup ? { envelope: backup, source: "backup" } : null;
+    if (!backup) return { envelope: primary, source: "primary" };
+    if (backup.revision > primary.revision) return { envelope: backup, source: "backup" };
+    return { envelope: primary, source: "primary" };
+  }
+
+  readUnifiedProgress() {
+    const selected = this.readUnifiedProgressEnvelope();
+    return selected ? selected.envelope.data : null;
   }
 
   buildLegacyProgressPayload() {
@@ -1617,13 +1624,19 @@ class Remix2048Web {
 
   commitUnifiedProgress(payload) {
     if (!this.validateProgressPayload(payload)) return false;
-    const previousRaw = this.storageGet(this.getLocalProgressKey());
-    const previous = this.parseUnifiedProgress(previousRaw);
-    let revision = previous && previous.revision < Number.MAX_SAFE_INTEGER
-      ? previous.revision + 1 : 1;
-    if (previous) {
-      // Preserve the last verified canonical record before replacing it.
-      this.storageSet(this.getLocalProgressBackupKey(), previousRaw);
+    const selected = this.readUnifiedProgressEnvelope();
+    const previous = selected ? selected.envelope : null;
+    if (previous && previous.revision >= Number.MAX_SAFE_INTEGER) {
+      // Do not wrap a monotonic revision counter and make new data appear older.
+      return false;
+    }
+    const revision = previous ? previous.revision + 1 : 1;
+    if (previous && selected.source === "primary") {
+      // Preserve the newest verified canonical record before replacing primary.
+      const previousRaw = this.storageGet(this.getLocalProgressKey());
+      if (this.parseUnifiedProgress(previousRaw)?.revision === previous.revision) {
+        this.storageSet(this.getLocalProgressBackupKey(), previousRaw);
+      }
     }
     const envelope = {
       version: 2,
