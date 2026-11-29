@@ -811,3 +811,29 @@ The five theme choices are now treated as separate visual identities rather than
 - Theme-specific synthesized sound profiles are not included in this pass; the existing shared sound toggle and sound effects remain unchanged.
 - Visual polish still requires human review at desktop and mobile breakpoints. The automated suite verifies authored theme rules, not rendered screenshots, color contrast in every browser, or actual animation appearance.
 - This phase does not claim real-browser or physical-device QA.
+
+
+## Phase 40 — Theme-Specific Synthesized Sound Profiles
+
+### Scope delivered
+
+- Kept the existing sound toggle, persisted mute preference, and event vocabulary. No audio files, external services, or additional runtime dependencies were introduced.
+- Each theme now selects its own synthesized sound profile whenever a game event is played:
+  - **Candy World:** bright triangle-wave tones, slightly raised register, quick rhythmic spacing and short playful envelopes.
+  - **Ocean Dream:** soft sine-wave tones, lower register, slower spacing and longer rounded envelopes.
+  - **Forest Garden:** warm triangle-wave tones, slightly lower register and measured note spacing.
+  - **Sunset Dream:** smooth sine-wave tones, brighter register and longer, softer note envelopes.
+  - **Neon Arcade:** square-wave electronic tones, higher register, rapid spacing and deliberately lower output gain.
+- The same event vocabulary (spawn, merge, combo, hammer, freeze, achievement, game over and toggle) is retained; the selected theme changes its timbre and musical envelope.
+- Sound remains optional. Muting avoids AudioContext creation; missing/blocked Web Audio continues to fail silently without affecting game state.
+
+### Automated coverage
+
+- Added a fake Web Audio implementation to verify waveform, transposed frequency, rhythm spacing and note duration for all five themes.
+- Added checks that muted playback does not initialize audio and missing Web Audio does not throw.
+- Existing gameplay, persistence, and theme visual tests remain unchanged.
+
+### Verification boundaries
+
+- Automated tests validate oscillator instructions and fail-safe behavior, not subjective sound quality on physical speakers/headphones.
+- Actual volume balance, browser autoplay/resume policy, and listening tests remain part of manual desktop/mobile QA.
