@@ -409,9 +409,11 @@ test("ending a round more than once records progression only once", () => {
     }
   });
   game.playSound = () => {};
+  game.toast = () => {};
+  game.createRoundCompletionRecord = () => ({ id: "endgame-idempotency", at: "2026-11-29T10:00:00.000Z", score: 120, mode: "Classic", size: 4, moves: 9, highestTile: 32, bestCombo: 2, merges: 1, tasksCompleted: 1 });
   game.stopTimer = () => {};
   game.storageSet = () => true;
-  game.recordLocalProgress = () => { calls.progress += 1; };
+  game.recordLocalProgress = () => { calls.progress += 1; return true; };
   game.recordLeaderboardResult = () => { calls.leaderboard += 1; };
   game.refreshOnlineLeaderboards = () => { calls.refresh += 1; };
   game.renderAll = () => { calls.render += 1; };
