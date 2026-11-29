@@ -12,6 +12,11 @@ const sandbox = {
   window: { addEventListener() {} },
   document: {},
   navigator: {},
+  localStorage: {
+    values: new Map(),
+    getItem(key) { return this.values.has(key) ? this.values.get(key) : null; },
+    setItem(key, value) { this.values.set(key, String(value)); }
+  },
   console
 };
 vm.runInNewContext(source + "\nglobalThis.__Remix2048Web = Remix2048Web;\nglobalThis.__RNG = RNG;", sandbox);
@@ -115,4 +120,19 @@ test("the random generator can restore its exact state", () => {
   const expected = rng.nextInt();
   rng.setState(saved);
   assert.equal(rng.nextInt(), expected);
+});
+
+
+test("storage helpers preserve values and safely handle blocked storage", () => {
+  const game = Object.create(Game.prototype);
+  assert.equal(game.storageGet("missing", "fallback"), "fallback");
+  assert.equal(game.storageSet("theme", "ocean"), true);
+  assert.equal(game.storageGet("theme"), "ocean");
+
+  sandbox.localStorage = {
+    getItem() { throw new Error("storage blocked"); },
+    setItem() { throw new Error("storage blocked"); }
+  };
+  assert.equal(game.storageGet("blocked", "safe fallback"), "safe fallback");
+  assert.equal(game.storageSet("blocked", "value"), false);
 });
