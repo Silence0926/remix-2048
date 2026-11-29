@@ -1493,37 +1493,77 @@ class Remix2048Web {
     });
   }
 
-  getLocalStats() {
-    let value = {};
-    try {
-      const parsed = JSON.parse(this.storageGet("remix2048_stats_v1") || "{}");
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) value = parsed;
-    } catch {
-      // A damaged statistics record is treated as an empty record.
-    }
-
-    const legacyBest = this.readNonNegativeInteger(this.storageGet("remix2048_best"), 0);
-    return {
-      games: this.readNonNegativeInteger(value.games),
-      totalMoves: this.readNonNegativeInteger(value.totalMoves),
-      bestScore: Math.max(this.readNonNegativeInteger(value.bestScore), legacyBest),
-      bestTile: this.readNonNegativeInteger(value.bestTile),
-      totalScore: this.readNonNegativeInteger(value.totalScore),
-      bestCombo: this.readNonNegativeInteger(value.bestCombo),
-      totalMerges: this.readNonNegativeInteger(value.totalMerges)
-    };
+  getLocalProgressKey() {
+    return "remix2048_progress_v2";
   }
 
-  getLocalHistory() {
-    let value;
-    try {
-      value = JSON.parse(this.storageGet("remix2048_history_v1") || "[]");
-    } catch {
-      return [];
+  checksumProgressPayload(payload) {
+    const input = JSON.stringify(payload);
+    let hash = 2166136261;
+    for (let i = 0; i < input.length; i += 1) {
+      hash ^= input.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
     }
-    if (!Array.isArray(value)) return [];
+    return (hash >>> 0).toString(16).padStart(8, "0");
+  }
 
-    return value.filter((round) => {
+  validateProgressPayload(payload) {
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+    const stats = payload.stats;
+    if (!stats || typeof stats !== "object" || Array.isArray(stats)) return false;
+    const statKeys = ["games", "totalMoves", "bestScore", "bestTile", "totalScore", "bestCombo", "totalMerges"];
+    if (!statKeys.every((key) => Number.isSafeInteger(stats[key]) && stats[key] >= 0)) return false;
+    if (!Array.isArray(payload.history) || payload.history.length > 20) return false;
+    if (!Array.isArray(payload.achievements)) return false;
+    const validIds = new Set(this.getAchievementDefinitions().map((item) => item.id));
+    if (new Set(payload.achievements).size !== payload.achievements.length ||
+      !payload.achievements.every((id) => typeof id === "string" && validIds.has(id))) return false;
+    return true;
+  }
+
+  readUnifiedProgress() {
+    const raw = this.storageGet(this.getLocalProgressKey());
+    if (!raw) return null;
+    try {
+      const envelope = JSON.parse(raw);
+      if (!envelope || envelope.version !== 2 || !Number.isSafeInteger(envelope.revision) ||
+        envelope.revision < 1 || typeof envelope.checksum !== "string" ||
+        !this.validateProgressPayload(envelope.data) ||
+        this.checksumProgressPayload(envelope.data) !== envelope.checksum) return null;
+      return envelope.data;
+    } catch {
+      return null;
+    }
+  }
+
+  buildLegacyProgressPayload() {
+    const legacyBest = this.readNonNegativeInteger(this.storageGet("remix2048_best"), 0);
+    let stats = {};
+    let history = [];
+    let achievements = [];
+    try {
+      const parsed = JSON.parse(this.storageGet("remix2048_stats_v1") || "{}");
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) stats = parsed;
+    } catch {}
+    try {
+      const parsed = JSON.parse(this.storageGet("remix2048_history_v1") || "[]");
+      if (Array.isArray(parsed)) history = parsed;
+    } catch {}
+    try {
+      const parsed = JSON.parse(this.storageGet("remix2048_achievements_v1") || "[]");
+      if (Array.isArray(parsed)) achievements = parsed;
+    } catch {}
+
+    const normalizedStats = {
+      games: this.readNonNegativeInteger(stats.games),
+      totalMoves: this.readNonNegativeInteger(stats.totalMoves),
+      bestScore: Math.max(this.readNonNegativeInteger(stats.bestScore), legacyBest),
+      bestTile: this.readNonNegativeInteger(stats.bestTile),
+      totalScore: this.readNonNegativeInteger(stats.totalScore),
+      bestCombo: this.readNonNegativeInteger(stats.bestCombo),
+      totalMerges: this.readNonNegativeInteger(stats.totalMerges)
+    };
+    const normalizedHistory = history.filter((round) => {
       if (!round || typeof round !== "object" || Array.isArray(round)) return false;
       if (typeof round.at !== "string" || Number.isNaN(Date.parse(round.at))) return false;
       if (!["Classic", "Timed", "Steps", "Daily"].includes(round.mode)) return false;
@@ -1540,18 +1580,54 @@ class Remix2048Web {
       merges: this.readNonNegativeInteger(round.merges),
       tasksCompleted: this.readNonNegativeInteger(round.tasksCompleted)
     }));
+    const validIds = new Set(this.getAchievementDefinitions().map((item) => item.id));
+    const normalizedAchievements = Array.from(new Set(achievements.filter(
+      (id) => typeof id === "string" && validIds.has(id)
+    )));
+    return { stats: normalizedStats, history: normalizedHistory, achievements: normalizedAchievements };
+  }
+
+  commitUnifiedProgress(payload) {
+    if (!this.validateProgressPayload(payload)) return false;
+    const previousRaw = this.storageGet(this.getLocalProgressKey());
+    let revision = 1;
+    if (previousRaw) {
+      try {
+        const previous = JSON.parse(previousRaw);
+        if (previous && Number.isSafeInteger(previous.revision) && previous.revision > 0) {
+          revision = previous.revision + 1;
+        }
+      } catch {}
+    }
+    const envelope = {
+      version: 2,
+      revision,
+      checksum: this.checksumProgressPayload(payload),
+      data: payload
+    };
+    // One localStorage key is the commit point. Legacy mirrors are compatibility
+    // copies only; readers prefer this canonical envelope whenever it validates.
+    if (!this.storageSet(this.getLocalProgressKey(), JSON.stringify(envelope))) return false;
+    this.storageSet("remix2048_stats_v1", JSON.stringify(payload.stats));
+    this.storageSet("remix2048_history_v1", JSON.stringify(payload.history));
+    this.storageSet("remix2048_achievements_v1", JSON.stringify(payload.achievements));
+    this.storageSet("remix2048_best", String(payload.stats.bestScore));
+    return true;
+  }
+
+  getLocalStats() {
+    const unified = this.readUnifiedProgress();
+    return unified ? unified.stats : this.buildLegacyProgressPayload().stats;
+  }
+
+  getLocalHistory() {
+    const unified = this.readUnifiedProgress();
+    return unified ? unified.history : this.buildLegacyProgressPayload().history;
   }
 
   getUnlockedAchievements() {
-    let value;
-    try {
-      value = JSON.parse(this.storageGet("remix2048_achievements_v1") || "[]");
-    } catch {
-      return [];
-    }
-    if (!Array.isArray(value)) return [];
-    const validIds = new Set(this.getAchievementDefinitions().map((item) => item.id));
-    return Array.from(new Set(value.filter((id) => typeof id === "string" && validIds.has(id))));
+    const unified = this.readUnifiedProgress();
+    return unified ? unified.achievements : this.buildLegacyProgressPayload().achievements;
   }
 
   getAchievementDefinitions() {
@@ -1567,7 +1643,8 @@ class Remix2048Web {
   }
 
   recordLocalProgress() {
-    const stats = this.getLocalStats();
+    const current = this.readUnifiedProgress() || this.buildLegacyProgressPayload();
+    const stats = { ...current.stats };
     const roundScore = this.readNonNegativeInteger(this.score);
     const roundMoves = this.readNonNegativeInteger(this.stepsTaken);
     const roundMerges = this.readNonNegativeInteger(this.totalMerges);
@@ -1583,8 +1660,7 @@ class Remix2048Web {
     stats.bestCombo = Math.max(stats.bestCombo, roundCombo);
     stats.totalMerges += roundMerges;
 
-    const history = this.getLocalHistory();
-    history.unshift({
+    const history = [{
       at: new Date().toISOString(),
       score: roundScore,
       mode: ["Classic", "Timed", "Steps", "Daily"].includes(this.modeName) ? this.modeName : "Classic",
@@ -1594,40 +1670,22 @@ class Remix2048Web {
       bestCombo: roundCombo,
       merges: roundMerges,
       tasksCompleted: roundTasks
-    });
-    const updatedHistory = history.slice(0, 20);
+    }, ...current.history].slice(0, 20);
 
-    const unlocked = new Set(this.getUnlockedAchievements());
+    const unlocked = new Set(current.achievements);
     const newlyUnlocked = [];
     this.getAchievementDefinitions().forEach((item) => {
-      if (!unlocked.has(item.id) && item.unlocked(stats, updatedHistory)) {
+      if (!unlocked.has(item.id) && item.unlocked(stats, history)) {
         unlocked.add(item.id);
         newlyUnlocked.push(item);
       }
     });
 
-    // localStorage has no multi-key transaction. Keep the three legacy keys
-    // compatible, but roll back earlier writes if a later write fails.
-    const writes = [
-      ["remix2048_stats_v1", JSON.stringify(stats)],
-      ["remix2048_history_v1", JSON.stringify(updatedHistory)],
-      ["remix2048_achievements_v1", JSON.stringify(Array.from(unlocked))]
-    ];
-    const previous = writes.map(([key]) => [key, this.storageGet(key)]);
-    let committed = 0;
-    for (const [key, value] of writes) {
-      if (!this.storageSet(key, value)) {
-        for (let i = committed - 1; i >= 0; i -= 1) {
-          const [oldKey, oldValue] = previous[i];
-          if (oldValue === null) this.storageRemove(oldKey);
-          else this.storageSet(oldKey, oldValue);
-        }
-        this.toast("Progress could not be saved. Check browser storage space.");
-        return false;
-      }
-      committed += 1;
+    const payload = { stats, history, achievements: Array.from(unlocked) };
+    if (!this.commitUnifiedProgress(payload)) {
+      this.toast("Progress could not be saved. Check browser storage space.");
+      return false;
     }
-
     newlyUnlocked.forEach((item) => this.toast("Achievement unlocked: " + item.title));
     if (newlyUnlocked.length) this.playSound("achievement");
     return true;
