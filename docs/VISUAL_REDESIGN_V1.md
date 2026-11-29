@@ -462,3 +462,25 @@ Status terms: **Automated** means covered by the repository's CI suite; **Real-b
 - Added tests for duplicate completion IDs, pending journal recovery, invalid pending records, storage method exceptions and inaccessible storage getter.
 - CI on final implementation/cache commit `f2546ec90f01d6ffd63a7712e779905a3e2d69fd`: 100 tests passed, 0 failed, 0 skipped; JavaScript syntax checks passed.
 - Real-browser quota exhaustion, private-mode storage behavior, browser crash during the journal/commit boundary and actual restart recovery remain manual QA items.
+
+
+## Phase 28 — Progression revision continuity and recovery selection
+
+### Highest verified envelope selection
+- Added `readUnifiedProgressEnvelope()`, which validates Primary and Backup independently and selects the valid envelope with the highest revision.
+- Equal revisions prefer Primary. If Primary is invalid or absent, a valid Backup is selected. If Backup has a higher valid revision than Primary, Backup is authoritative for reads and the next commit.
+- `readUnifiedProgress()` now returns the payload from the selected envelope, rather than always preferring any valid Primary regardless of revision.
+- This handles interrupted writes and recovery states where Backup can legitimately contain a newer verified snapshot than Primary.
+
+### Monotonic revision continuity
+- New commits increment from the highest verified Primary/Backup revision.
+- If the selected source is Backup, it is retained while the new snapshot is written to Primary; it is not overwritten with a corrupt or older Primary record.
+- If the selected source is Primary, that exact verified Primary envelope is copied to Backup before replacing Primary (best-effort).
+- If neither canonical slot is valid, legacy migration still starts a new canonical revision at 1.
+- At `Number.MAX_SAFE_INTEGER`, commits fail closed rather than wrapping the revision to 1 and making newer data appear older. This boundary is practically unreachable but preserves the monotonic invariant.
+
+### Verification
+- Added tests for corrupt Primary + valid Backup revision continuation, Backup newer than Primary, and revision exhaustion.
+- CI on implementation/test commit `43df83c5ef8e35962fb78a53360c2450ae60f6c7`: 103 tests passed, 0 failed, 0 skipped; JavaScript syntax checks passed.
+- Service Worker cache namespace bumped to `remix2048-web-v14`.
+- Browser-level crash timing and real storage quota behavior remain unverified; deterministic tests validate selection and revision rules, not browser process scheduling or physical storage durability.
