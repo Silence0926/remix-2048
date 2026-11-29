@@ -242,3 +242,31 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Added regression coverage proving same-origin API requests and cross-origin resources are not intercepted, the activation lifecycle awaits client claiming, and unavailable allowlisted assets return 503.
 - GitHub Actions passed on exact code/test commit `bb339c8acaa940319b27aa206a59000fda94ab3e`: 71 tests passed, 0 failed. JavaScript syntax checks also passed.
 - Limitations: the allowlist intentionally means newly introduced static assets must be added to the Service Worker asset list and accompanied by a cache-version bump. Real-browser PWA update, offline navigation, cache eviction and API freshness still require browser/device QA.
+
+
+## Phase 6 — Twentieth quality-review pass: Multi-tab session ownership design
+
+### Finding
+- The active-round snapshot is stored under one origin-wide localStorage key. Two tabs can restore and mutate independent in-memory boards, then overwrite the same key. The current schema validates data integrity but does not establish writer ownership or resolve concurrent edits.
+- A timestamp-only localStorage lease is not a sufficient lock: two tabs can read an expired/missing lease simultaneously and both claim it; suspended tabs can also miss heartbeat deadlines and later resume as stale writers.
+
+### Architecture decision
+- Use the Web Locks API as the primary exclusive ownership primitive for the active game session, with a stable origin-scoped lock name such as `remix2048-active-session-v1`. Request the lock with `ifAvailable: true` so a second tab does not queue and unexpectedly take over later.
+- A tab that receives no lock must enter an explicit read-only/observer state: it must not restore the active board as a writable game, start a Timed-mode clock, write the active-session key, or record round progression. It should explain that another tab owns the active round.
+- Hold the lock for the lifetime of the owning page using a promise that resolves on `pagehide`; release it naturally when the page closes or crashes. Do not persist a lock token in localStorage.
+- Use BroadcastChannel only for user-facing coordination messages (owner presence, observer notification, optional request-to-close/refresh). It is not the lock authority and must not override Web Locks ownership.
+- Listen for the active-session localStorage `storage` event as a defensive signal. If a non-owner tab observes a new snapshot, it may refresh its read-only preview; it must never write back. The owner ignores its own writes (the browser does not dispatch storage events to the writing document).
+- If Web Locks is unavailable, fail safely rather than pretending a localStorage timestamp is an equivalent lock. The fallback should clearly communicate that safe multi-tab editing cannot be guaranteed and should offer a single-tab-only mode; this behavior must be designed and tested before release.
+
+### Implementation sequence / acceptance criteria
+1. Introduce a small session-ownership coordinator isolated from the game engine; make lock acquisition asynchronous and gate restore/game startup until ownership outcome is known.
+2. Define explicit owner, observer, unsupported-lock and released states. Ensure only the owner can start/resume a game, run Timed mode, use tools/Undo, restart into a writable round, save/remove active-session data, or record round-end progression.
+3. Add BroadcastChannel presence messages without treating them as mutual exclusion.
+4. Handle `pagehide`, `pageshow`, visibility changes and BFCache restoration without duplicating lock acquisition or timers.
+5. Add deterministic unit tests for simultaneous acquisition, unavailable lock, release after pagehide, owner-only writes, observer read-only controls, and owner crash/reacquisition. Add a real-browser two-tab test before declaring this feature complete.
+6. Preserve existing active-session schema and legacy leaderboard/backend compatibility.
+
+### Status
+- Research and architecture decision documented; production multi-tab locking is not yet implemented.
+- The nineteenth-round implementation remains covered by GitHub Actions on exact code/test commit `bb339c8acaa940319b27aa206a59000fda94ab3e`: 71 passed, 0 failed. The subsequent documentation-only update is not a code/test change.
+- Draft PR remains open and unmerged. No production deployment or interactive two-tab browser test has been performed.
