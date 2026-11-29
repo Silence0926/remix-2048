@@ -592,7 +592,6 @@ class Remix2048Web {
     if (recoveredFromBackup) {
       // Best-effort repair. The backup remains intact if this write fails.
       this.storageSet(this.getActiveSessionKey(), JSON.stringify(session));
-      this.toast("Recovered your previous round from a backup save.");
     }
 
     const state = JSON.parse(JSON.stringify(session.state));
@@ -622,7 +621,9 @@ class Remix2048Web {
     this.createBoard();
     this.renderAll();
     this.refreshOnlineLeaderboards(true);
-    this.toast("Your previous round has been restored. Resume when ready.");
+    this.toast(recoveredFromBackup
+      ? "Recovered your previous round from a backup save. Resume when ready."
+      : "Your previous round has been restored. Resume when ready.");
     return true;
   }
 
