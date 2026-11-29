@@ -172,7 +172,7 @@ class Remix2048Web {
     if (!Number.isInteger(session.size) || session.size < 3 || session.size > 6) return false;
     if (!["Classic", "Timed", "Steps", "Daily"].includes(session.modeName)) return false;
     if (session.modeName === "Daily" && session.size !== 4) return false;
-    if (!Number.isFinite(session.savedAt) || session.savedAt <= 0) return false;
+    if (!Number.isFinite(session.savedAt) || session.savedAt <= 0 || session.savedAt > Date.now() + 60000) return false;
 
     const state = session.state;
     if (!state || typeof state !== "object" || Array.isArray(state)) return false;
@@ -279,6 +279,7 @@ class Remix2048Web {
     this.refs.gameOverModal.classList.add("hidden");
     this.createBoard();
     this.renderAll();
+    this.refreshOnlineLeaderboards(true);
     this.toast("Your previous round has been restored. Resume when ready.");
     return true;
   }
