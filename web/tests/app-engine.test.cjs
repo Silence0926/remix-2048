@@ -695,3 +695,103 @@ test("a queued timer callback after game over cannot mutate the finished round",
   assert.equal(game.remainingTime, finishedTime);
 });
 
+function makeEventBindingGame() {
+  const handlers = {};
+  const makeElement = (name) => ({
+    addEventListener(type, callback, options) {
+      (handlers[name + ":" + type] ||= []).push({ callback, options });
+    }
+  });
+  const names = ["gridSize", "mode", "restartBtn", "playAgainBtn", "undoBtn", "pauseBtn", "muteBtn", "hammerBtn", "freezeBtn", "themeBtn", "installBtn", "playerName", "board"];
+  const game = Object.create(Game.prototype);
+  game.refs = Object.fromEntries(names.map((name) => [name, makeElement(name)]));
+  game.gameOver = false;
+  game.touchStart = null;
+  game.move = (direction) => { game.moves = (game.moves || []).concat(direction); };
+  game.activateHammer = () => {};
+  game.activateFreeze = () => {};
+  game.undoMove = () => {};
+  game.restartGame = () => {};
+  game.togglePause = () => {};
+  game.toggleMute = () => {};
+  game.rotateTheme = () => {};
+  game.installApp = () => {};
+  game.updatePlayerName = () => {};
+  sandbox.window.addEventListener = (type, callback) => {
+    (handlers["window:" + type] ||= []).push({ callback });
+  };
+  game.bindEvents();
+  return { game, handlers };
+}
+
+test("touchcancel clears the pending swipe origin", () => {
+  const { game, handlers } = makeEventBindingGame();
+  handlers["board:touchstart"][0].callback({
+    touches: [{}],
+    changedTouches: [{ clientX: 10, clientY: 20 }]
+  });
+  assert.deepEqual(game.touchStart, { x: 10, y: 20 });
+
+  handlers["board:touchcancel"][0].callback({});
+  assert.equal(game.touchStart, null);
+});
+
+test("a multi-touch end clears the pending origin and cannot create a later phantom swipe", () => {
+  const { game, handlers } = makeEventBindingGame();
+  handlers["board:touchstart"][0].callback({
+    touches: [{}],
+    changedTouches: [{ clientX: 10, clientY: 20 }]
+  });
+  handlers["board:touchend"][0].callback({
+    changedTouches: [{ clientX: 40, clientY: 20 }, { clientX: 40, clientY: 30 }],
+    cancelable: true,
+    preventDefault() {}
+  });
+  assert.equal(game.touchStart, null);
+
+  handlers["board:touchend"][0].callback({
+    changedTouches: [{ clientX: 80, clientY: 20 }],
+    cancelable: true,
+    preventDefault() {}
+  });
+  assert.deepEqual(game.moves || [], []);
+});
+
+test("a recognized swipe cancels native click while a normal tap remains eligible", () => {
+  const { game, handlers } = makeEventBindingGame();
+  let prevented = false;
+  handlers["board:touchstart"][0].callback({
+    touches: [{}],
+    changedTouches: [{ clientX: 10, clientY: 10 }]
+  });
+  handlers["board:touchend"][0].callback({
+    changedTouches: [{ clientX: 70, clientY: 12 }],
+    cancelable: true,
+    preventDefault() { prevented = true; }
+  });
+  assert.equal(prevented, true);
+  assert.deepEqual(game.moves, ["right"]);
+
+  const clickHandler = handlers["board:click"][0];
+  let clickPrevented = false;
+  let propagationStopped = false;
+  clickHandler.callback({
+    detail: 1,
+    preventDefault() { clickPrevented = true; },
+    stopPropagation() { propagationStopped = true; }
+  });
+  assert.equal(clickPrevented, true);
+  assert.equal(propagationStopped, true);
+
+  game.suppressBoardClickUntil = 0;
+  clickPrevented = false;
+  propagationStopped = false;
+  clickHandler.callback({
+    detail: 1,
+    preventDefault() { clickPrevented = true; },
+    stopPropagation() { propagationStopped = true; }
+  });
+  assert.equal(clickPrevented, false);
+  assert.equal(propagationStopped, false);
+});
+
