@@ -103,13 +103,13 @@ class Remix2048Web {
     };
 
     this.themes = ["candy", "ocean", "forest", "sunset", "neon"];
-    const savedTheme = localStorage.getItem("remix2048_theme");
+    const savedTheme = this.storageGet("remix2048_theme");
     this.themeIndex = Math.max(0, this.themes.indexOf(savedTheme));
 
     this.size = 4;
     this.grid = [];
     this.score = 0;
-    this.bestScore = Number(localStorage.getItem("remix2048_best") || 0);
+    this.bestScore = Number(this.storageGet("remix2048_best") || 0);
     this.comboStreak = 0;
     this.maxComboStreak = 0;
     this.maxTile = 0;
@@ -120,7 +120,7 @@ class Remix2048Web {
     this.lastComboMultiplier = 1;
     this.gameOver = false;
     this.isPaused = false;
-    this.isMuted = localStorage.getItem("remix2048_muted_v1") === "true";
+    this.isMuted = this.storageGet("remix2048_muted_v1") === "true";
     this.isAnimating = false;
     this.audioContext = null;
 
@@ -149,7 +149,7 @@ class Remix2048Web {
     this.lastCloudFetchAt = 0;
     this.onlineDailyBoard = [];
     this.onlineAllTimeBoard = [];
-    this.playerName = localStorage.getItem("remix2048_player_name") || "Player";
+    this.playerName = this.storageGet("remix2048_player_name") || "Player";
     this.clientId = this.getOrCreateClientId();
 
     this.touchStart = null;
@@ -159,6 +159,24 @@ class Remix2048Web {
     this.applyTheme();
     this.bindInstallPrompt();
     this.restartGame();
+  }
+
+  storageGet(key, fallback = null) {
+    try {
+      const value = localStorage.getItem(key);
+      return value === null ? fallback : value;
+    } catch {
+      return fallback;
+    }
+  }
+
+  storageSet(key, value) {
+    try {
+      localStorage.setItem(key, value);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   bindEvents() {
@@ -222,12 +240,12 @@ class Remix2048Web {
     const cleaned = (this.refs.playerName.value || "").trim().slice(0, 18);
     this.playerName = cleaned || "Player";
     this.refs.playerName.value = this.playerName;
-    localStorage.setItem("remix2048_player_name", this.playerName);
+    this.storageSet("remix2048_player_name", this.playerName);
   }
 
   getOrCreateClientId() {
     const key = "remix2048_client_id";
-    const existing = localStorage.getItem(key);
+    const existing = this.storageGet(key);
     if (existing) return existing;
 
     let randomPart = "";
@@ -238,19 +256,19 @@ class Remix2048Web {
     }
 
     const id = `web-${hashString(randomPart).toString(16)}`;
-    localStorage.setItem(key, id);
+    this.storageSet(key, id);
     return id;
   }
 
   resolveApiBase() {
     const fromQuery = new URLSearchParams(window.location.search).get("api");
-    const fromStorage = localStorage.getItem("remix2048_api_base");
+    const fromStorage = this.storageGet("remix2048_api_base");
     const fromGlobal = window.REMIX2048_API_BASE;
     const picked = (fromQuery || fromStorage || fromGlobal || "http://localhost:8787/api").trim();
     const normalized = picked.replace(/\/$/, "");
 
     if (fromQuery) {
-      localStorage.setItem("remix2048_api_base", normalized);
+      this.storageSet("remix2048_api_base", normalized);
     }
 
     return normalized;
@@ -292,7 +310,7 @@ class Remix2048Web {
   applyTheme() {
     const name = this.themes[this.themeIndex] || "candy";
     document.documentElement.dataset.theme = name;
-    localStorage.setItem("remix2048_theme", name);
+    this.storageSet("remix2048_theme", name);
     const labels = { candy: "Candy World", ocean: "Ocean Dream", forest: "Forest Garden", sunset: "Sunset Dream", neon: "Neon Arcade" };
     this.refs.themeBtn.innerHTML = "✦ <span>" + labels[name] + "</span>";
     this.refs.themeBtn.setAttribute("aria-label", "Current theme: " + labels[name] + ". Click to change theme.");
@@ -830,7 +848,7 @@ class Remix2048Web {
 
   toggleMute() {
     this.isMuted = !this.isMuted;
-    localStorage.setItem("remix2048_muted_v1", String(this.isMuted));
+    this.storageSet("remix2048_muted_v1", String(this.isMuted));
     this.renderTools();
     if (!this.isMuted) this.playSound("toggle");
   }
@@ -913,7 +931,7 @@ class Remix2048Web {
     this.stopTimer();
 
     this.bestScore = Math.max(this.bestScore, this.score);
-    localStorage.setItem("remix2048_best", String(this.bestScore));
+    this.storageSet("remix2048_best", String(this.bestScore));
     this.recordLocalProgress();
     this.recordLeaderboardResult();
     this.refreshOnlineLeaderboards(true);
@@ -931,20 +949,20 @@ class Remix2048Web {
 
   getLocalStats() {
     try {
-      const value = JSON.parse(localStorage.getItem("remix2048_stats_v1") || "{}");
-      return { games: Number(value.games || 0), totalMoves: Number(value.totalMoves || 0), bestScore: Math.max(Number(value.bestScore || 0), Number(localStorage.getItem("remix2048_best") || 0)), bestTile: Number(value.bestTile || 0), totalScore: Number(value.totalScore || 0), bestCombo: Number(value.bestCombo || 0), totalMerges: Number(value.totalMerges || 0) };
+      const value = JSON.parse(this.storageGet("remix2048_stats_v1") || "{}");
+      return { games: Number(value.games || 0), totalMoves: Number(value.totalMoves || 0), bestScore: Math.max(Number(value.bestScore || 0), Number(this.storageGet("remix2048_best") || 0)), bestTile: Number(value.bestTile || 0), totalScore: Number(value.totalScore || 0), bestCombo: Number(value.bestCombo || 0), totalMerges: Number(value.totalMerges || 0) };
     } catch {
       return { games: 0, totalMoves: 0, bestScore: 0, bestTile: 0, totalScore: 0, bestCombo: 0, totalMerges: 0 };
     }
   }
 
   getLocalHistory() {
-    try { const value = JSON.parse(localStorage.getItem("remix2048_history_v1") || "[]"); return Array.isArray(value) ? value.slice(0, 20) : []; }
+    try { const value = JSON.parse(this.storageGet("remix2048_history_v1") || "[]"); return Array.isArray(value) ? value.slice(0, 20) : []; }
     catch { return []; }
   }
 
   getUnlockedAchievements() {
-    try { const value = JSON.parse(localStorage.getItem("remix2048_achievements_v1") || "[]"); return Array.isArray(value) ? value : []; }
+    try { const value = JSON.parse(this.storageGet("remix2048_achievements_v1") || "[]"); return Array.isArray(value) ? value : []; }
     catch { return []; }
   }
 
@@ -969,15 +987,15 @@ class Remix2048Web {
     stats.bestTile = Math.max(stats.bestTile, this.maxTile, ...this.grid.flat());
     stats.bestCombo = Math.max(stats.bestCombo, this.maxComboStreak);
     stats.totalMerges += this.totalMerges;
-    localStorage.setItem("remix2048_stats_v1", JSON.stringify(stats));
+    this.storageSet("remix2048_stats_v1", JSON.stringify(stats));
     const history = this.getLocalHistory();
     history.unshift({ at: new Date().toISOString(), score: this.score, mode: this.modeName, size: this.size, moves: this.stepsTaken, highestTile: Math.max(this.maxTile, ...this.grid.flat()), bestCombo: this.maxComboStreak, merges: this.totalMerges, tasksCompleted: this.tasksCompleted });
-    localStorage.setItem("remix2048_history_v1", JSON.stringify(history.slice(0, 20)));
+    this.storageSet("remix2048_history_v1", JSON.stringify(history.slice(0, 20)));
     const updatedHistory = this.getLocalHistory();
     const unlocked = new Set(this.getUnlockedAchievements());
     const newlyUnlocked = [];
     this.getAchievementDefinitions().forEach((item) => { if (!unlocked.has(item.id) && item.unlocked(stats, updatedHistory)) { unlocked.add(item.id); newlyUnlocked.push(item); } });
-    localStorage.setItem("remix2048_achievements_v1", JSON.stringify(Array.from(unlocked)));
+    this.storageSet("remix2048_achievements_v1", JSON.stringify(Array.from(unlocked)));
     newlyUnlocked.forEach((item) => this.toast("Achievement unlocked: " + item.title));
     if (newlyUnlocked.length) this.playSound("achievement");
   }
@@ -1017,7 +1035,7 @@ class Remix2048Web {
 
   readBoard(key) {
     try {
-      const raw = localStorage.getItem(key);
+      const raw = this.storageGet(key);
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed : [];
@@ -1027,7 +1045,7 @@ class Remix2048Web {
   }
 
   writeBoard(key, list) {
-    localStorage.setItem(key, JSON.stringify(list.slice(0, 5)));
+    this.storageSet(key, JSON.stringify(list.slice(0, 5)));
   }
 
   recordLeaderboardResult() {
