@@ -406,3 +406,29 @@ These are first-pass feedback animations. Full directional movement interpolatio
 | Keyboard, touch and accessibility | Selected event paths covered | Screen-reader and physical mobile QA outstanding |
 
 Status terms: **Automated** means covered by the repository's CI suite; **Real-browser/device outstanding** means not yet manually exercised in an actual browser or device. Passing CI must not be interpreted as completion of those manual checks.
+
+
+## Phase 26 — Unified local progression integrity and migration
+
+### Architecture
+- Introduced canonical version-2 progression envelope at `remix2048_progress_v2`.
+- The envelope contains `version`, monotonically increasing `revision`, a deterministic FNV-1a checksum, and one payload containing statistics, round history and achievement IDs.
+- A single successful `localStorage.setItem` to the canonical key is the progression commit point. This avoids relying on three independent writes as if they were one transaction.
+- Before replacing a valid canonical record, the previous verified envelope is copied best-effort to `remix2048_progress_v2_backup`.
+- Reads validate the primary envelope and payload checksum first, then fall back to the verified backup. If neither validates, the reader falls back to the legacy records.
+- Existing keys `remix2048_stats_v1`, `remix2048_history_v1`, `remix2048_achievements_v1`, and `remix2048_best` remain as compatibility mirrors. They are written only after the canonical commit succeeds. Runtime readers prefer canonical data, so a partial mirror update does not split the displayed progression state.
+- Legacy data is normalized into the new payload when reading and becomes canonical on the next successful completed-round commit. No existing legacy data is deleted as part of migration.
+- Payload validation checks all required non-negative safe-integer statistics, history row shape/date/mode/board size/numeric fields, known achievement IDs and duplicate achievement IDs.
+- The checksum is intended to detect accidental corruption, not malicious tampering or cryptographic authenticity.
+
+### Failure policy and limitations
+- If the canonical primary write fails, progression commit fails and existing canonical/legacy records remain authoritative.
+- Backup preservation and legacy mirror writes are best-effort. A browser can fail or evict storage; no browser localStorage design can guarantee durability.
+- The single-key canonical commit is the consistency boundary; the separate backup and compatibility mirrors are not a multi-key transaction.
+- If the canonical record and backup are both unusable, legacy records are used as a recovery source. Legacy records may reflect a partially completed historical write from an older application version.
+- Revision counter wraps to 1 only at the theoretical safe-integer ceiling.
+- The service-worker app-shell cache namespace is now `remix2048-web-v11`.
+
+### Verification
+- Added tests for canonical envelope version/revision/checksum, checksum mismatch fallback, legacy compatibility, failed canonical commit, best-effort mirror failure, malformed payload rejection and backup restoration.
+- The CI run on the latest code/test commit will be recorded after completion.
