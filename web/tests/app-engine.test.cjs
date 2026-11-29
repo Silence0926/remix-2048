@@ -1008,10 +1008,12 @@ test("legacy best score parsing rejects invalid and negative values", () => {
   assert.equal(game.readNonNegativeInteger("1024", 0), 1024);
 });
 
-test("progression persistence rolls back earlier keys when a later write fails", () => {
+test("unified progression commit failure leaves legacy records unchanged", () => {
+  const originalStats = JSON.stringify({ games: 2, totalMoves: 10, bestScore: 50, bestTile: 8, totalScore: 80, bestCombo: 1, totalMerges: 3 });
+  const originalHistory = JSON.stringify([{ at: "2026-11-28T00:00:00.000Z", score: 40, mode: "Classic", size: 4, moves: 5 }]);
   const values = new Map([
-    ["remix2048_stats_v1", JSON.stringify({ games: 2, totalMoves: 10, bestScore: 50, bestTile: 8, totalScore: 80, bestCombo: 1, totalMerges: 3 })],
-    ["remix2048_history_v1", JSON.stringify([{ at: "2026-11-28T00:00:00.000Z", score: 40, mode: "Classic", size: 4, moves: 5 }])],
+    ["remix2048_stats_v1", originalStats],
+    ["remix2048_history_v1", originalHistory],
     ["remix2048_achievements_v1", JSON.stringify(["first-round"])]
   ]);
   let writes = 0;
@@ -1020,15 +1022,15 @@ test("progression persistence rolls back earlier keys when a later write fails",
   game.storageGet = (key) => values.has(key) ? values.get(key) : null;
   game.storageSet = (key, value) => {
     writes += 1;
-    if (key === "remix2048_history_v1") return false;
+    if (key === "remix2048_progress_v2") return false;
     values.set(key, String(value));
     return true;
   };
-  game.storageRemove = (key) => values.delete(key);
   assert.equal(game.recordLocalProgress(), false);
-  assert.equal(writes, 3);
-  assert.equal(values.get("remix2048_stats_v1"), JSON.stringify({ games: 2, totalMoves: 10, bestScore: 50, bestTile: 8, totalScore: 80, bestCombo: 1, totalMerges: 3 }));
-  assert.equal(values.get("remix2048_history_v1"), JSON.stringify([{ at: "2026-11-28T00:00:00.000Z", score: 40, mode: "Classic", size: 4, moves: 5 }]));
+  assert.equal(writes, 1);
+  assert.equal(values.has("remix2048_progress_v2"), false);
+  assert.equal(values.get("remix2048_stats_v1"), originalStats);
+  assert.equal(values.get("remix2048_history_v1"), originalHistory);
 });
 
 test("successful progression writes sanitized stats, history and achievements consistently", () => {
@@ -1707,4 +1709,67 @@ test("failed primary save preserves the previous known-good backup", () => {
   assert.equal(game.saveActiveSession(), false);
   assert.equal(values.get("remix2048_active_session_backup_v1"), JSON.stringify(previous));
   assert.equal(JSON.parse(values.get("remix2048_active_session_v1")).state.score, previous.state.score);
+});
+
+
+test("unified progression stores a checksummed single-key snapshot and increments revision", () => {
+  const values = new Map();
+  const game = Object.create(Game.prototype);
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  game.getAchievementDefinitions = () => [{ id: "first-round" }];
+  const payload = {
+    stats: { games: 1, totalMoves: 2, bestScore: 10, bestTile: 4, totalScore: 10, bestCombo: 1, totalMerges: 1 },
+    history: [{ at: "2026-11-29T00:00:00.000Z", score: 10, mode: "Classic", size: 4, moves: 2, highestTile: 4, bestCombo: 1, merges: 1, tasksCompleted: 0 }],
+    achievements: ["first-round"]
+  };
+  assert.equal(game.commitUnifiedProgress(payload), true);
+  let envelope = JSON.parse(values.get("remix2048_progress_v2"));
+  assert.equal(envelope.version, 2);
+  assert.equal(envelope.revision, 1);
+  assert.equal(envelope.checksum, game.checksumProgressPayload(payload));
+  assert.deepEqual(JSON.parse(JSON.stringify(game.readUnifiedProgress())), payload);
+  assert.equal(game.commitUnifiedProgress(payload), true);
+  envelope = JSON.parse(values.get("remix2048_progress_v2"));
+  assert.equal(envelope.revision, 2);
+});
+
+test("unified progression rejects a checksum mismatch and falls back to legacy data", () => {
+  const legacy = { games: 3, totalMoves: 8, bestScore: 64, bestTile: 16, totalScore: 120, bestCombo: 2, totalMerges: 4 };
+  const values = new Map([
+    ["remix2048_progress_v2", JSON.stringify({ version: 2, revision: 2, checksum: "00000000", data: { stats: {}, history: [], achievements: [] } })],
+    ["remix2048_stats_v1", JSON.stringify(legacy)]
+  ]);
+  const game = Object.create(Game.prototype);
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  assert.equal(game.readUnifiedProgress(), null);
+  assert.equal(game.getLocalStats().games, 3);
+  assert.equal(game.getLocalStats().bestScore, 64);
+});
+
+test("unified progression primary commit remains authoritative when legacy mirrors fail", () => {
+  const values = new Map();
+  const game = Object.create(Game.prototype);
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => {
+    if (key !== "remix2048_progress_v2") return false;
+    values.set(key, String(value));
+    return true;
+  };
+  game.getAchievementDefinitions = () => [{ id: "first-round" }];
+  const payload = {
+    stats: { games: 1, totalMoves: 0, bestScore: 1, bestTile: 2, totalScore: 1, bestCombo: 0, totalMerges: 0 },
+    history: [],
+    achievements: ["first-round"]
+  };
+  assert.equal(game.commitUnifiedProgress(payload), true);
+  assert.equal(game.readUnifiedProgress().stats.games, 1);
+});
+
+test("unified progression rejects malformed history and invalid achievement payloads", () => {
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [{ id: "first-round" }];
+  const stats = { games: 0, totalMoves: 0, bestScore: 0, bestTile: 0, totalScore: 0, bestCombo: 0, totalMerges: 0 };
+  assert.equal(game.validateProgressPayload({ stats, history: [null], achievements: [] }), false);
+  assert.equal(game.validateProgressPayload({ stats, history: [], achievements: ["unknown"] }), false);
 });
