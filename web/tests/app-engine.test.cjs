@@ -2428,6 +2428,54 @@ test("progression revision exhaustion fails closed instead of wrapping to one", 
 });
 
 
+
+test("canonical progression commit does not overwrite primary when preservation reread fails", () => {
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [{ id: "first-round" }];
+  const data = {
+    stats: { games: 1, totalMoves: 2, bestScore: 10, bestTile: 4, totalScore: 10, bestCombo: 1, totalMerges: 1 },
+    history: [], achievements: ["first-round"], completedRoundIds: ["old-round"]
+  };
+  const envelope = { version: 2, revision: 4, checksum: game.checksumProgressPayload(data), data };
+  const raw = JSON.stringify(envelope);
+  let primaryReads = 0, writes = 0;
+  game.storageGet = (key) => {
+    if (key === "remix2048_progress_v2") {
+      primaryReads += 1;
+      if (primaryReads === 2) { game.lastStorageReadSucceeded = false; return null; }
+      game.lastStorageReadSucceeded = true;
+      return raw;
+    }
+    game.lastStorageReadSucceeded = true;
+    return null;
+  };
+  game.storageSet = () => { writes += 1; return true; };
+  const next = { ...data, stats: { ...data.stats, games: 2 } };
+  assert.equal(game.commitUnifiedProgress(next), false);
+  assert.equal(writes, 0);
+});
+
+test("canonical progression commit verifies backup bytes before replacing primary", () => {
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [{ id: "first-round" }];
+  const data = {
+    stats: { games: 1, totalMoves: 2, bestScore: 10, bestTile: 4, totalScore: 10, bestCombo: 1, totalMerges: 1 },
+    history: [], achievements: ["first-round"], completedRoundIds: ["old-round"]
+  };
+  const envelope = { version: 2, revision: 4, checksum: game.checksumProgressPayload(data), data };
+  const raw = JSON.stringify(envelope);
+  const values = new Map([["remix2048_progress_v2", raw]]);
+  game.storageGet = (key) => { game.lastStorageReadSucceeded = true; return values.get(key) ?? null; };
+  game.storageSet = (key, value) => {
+    if (key === "remix2048_progress_v2_backup") return true;
+    values.set(key, String(value));
+    return true;
+  };
+  const next = { ...data, stats: { ...data.stats, games: 2 } };
+  assert.equal(game.commitUnifiedProgress(next), false);
+  assert.equal(values.get("remix2048_progress_v2"), raw);
+});
+
 test("progression commit preserves the only verified primary when backup write fails", () => {
   const game = Object.create(Game.prototype);
   game.getAchievementDefinitions = () => [{ id: "first-round" }];
