@@ -1773,3 +1773,43 @@ test("unified progression rejects malformed history and invalid achievement payl
   assert.equal(game.validateProgressPayload({ stats, history: [null], achievements: [] }), false);
   assert.equal(game.validateProgressPayload({ stats, history: [], achievements: ["unknown"] }), false);
 });
+
+
+test("unified progression falls back to the last verified backup when primary checksum is damaged", () => {
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [{ id: "first-round" }];
+  const payload = {
+    stats: { games: 4, totalMoves: 12, bestScore: 128, bestTile: 32, totalScore: 300, bestCombo: 2, totalMerges: 8 },
+    history: [],
+    achievements: ["first-round"]
+  };
+  const envelope = { version: 2, revision: 4, checksum: game.checksumProgressPayload(payload), data: payload };
+  const values = new Map([
+    ["remix2048_progress_v2", JSON.stringify({ ...envelope, checksum: "bad-checksum" })],
+    ["remix2048_progress_v2_backup", JSON.stringify(envelope)]
+  ]);
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  assert.deepEqual(JSON.parse(JSON.stringify(game.readUnifiedProgress())), payload);
+  assert.equal(game.getLocalStats().games, 4);
+});
+
+test("unified progression commit preserves a verified previous envelope before replacement", () => {
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [{ id: "first-round" }];
+  const oldPayload = {
+    stats: { games: 1, totalMoves: 1, bestScore: 2, bestTile: 2, totalScore: 2, bestCombo: 0, totalMerges: 0 },
+    history: [],
+    achievements: ["first-round"]
+  };
+  const oldEnvelope = { version: 2, revision: 1, checksum: game.checksumProgressPayload(oldPayload), data: oldPayload };
+  const values = new Map([["remix2048_progress_v2", JSON.stringify(oldEnvelope)]]);
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  assert.equal(game.commitUnifiedProgress({
+    stats: { ...oldPayload.stats, games: 2 },
+    history: [],
+    achievements: ["first-round"]
+  }), true);
+  assert.equal(values.get("remix2048_progress_v2_backup"), JSON.stringify(oldEnvelope));
+  assert.equal(JSON.parse(values.get("remix2048_progress_v2")).revision, 2);
+});
