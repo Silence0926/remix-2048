@@ -319,3 +319,34 @@ test("stopping a running timer clears its interval exactly once", () => {
   assert.deepEqual(cleared, [99]);
   assert.equal(game.timerId, null);
 });
+
+
+test("a remaining Hammer charge prevents game over when a breakable tile can recover the board", () => {
+  const game = makeGame([
+    [2, 4, 2, 4],
+    [4, 2, 4, 2],
+    [2, 4, 2, 4],
+    [4, 2, 4, 2]
+  ]);
+  game.hammerUses = 1;
+  assert.equal(game.checkGameOver(), false);
+
+  game.hammerUses = 0;
+  assert.equal(game.checkGameOver(), true);
+});
+
+test("Hammer does not prevent game over when every occupied tile is frozen", () => {
+  const game = makeGame([
+    [2, 4, 2, 4],
+    [4, 2, 4, 2],
+    [2, 4, 2, 4],
+    [4, 2, 4, 2]
+  ]);
+  game.hammerUses = 2;
+  game.frozenCells = Object.fromEntries(
+    Array.from({ length: 4 }, (_, r) =>
+      Array.from({ length: 4 }, (_, c) => [`${r},${c}`, 2])
+    ).flat()
+  );
+  assert.equal(game.checkGameOver(), true);
+});
