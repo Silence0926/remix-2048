@@ -92,3 +92,11 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - `checkGameOver()` now treats an available Hammer recovery action as a valid continuation. It still ends the round when Hammer is exhausted or every occupied tile is frozen and therefore unbreakable.
 - Added two deterministic regression tests: one verifies that a usable Hammer prevents premature game over; the other verifies that Hammer does not keep an entirely frozen, immovable board alive.
 - The automated suite now contains 23 tests. Browser/device QA remains outstanding; these tests validate engine logic only.
+
+
+## Phase 6 — Fourth quality-review pass
+
+- Reviewed Daily mode initialization and round-completion side effects.
+- Added a deterministic regression test proving that restarting Daily mode with the same date seed reproduces the same initial board, generated tasks and RNG state.
+- Added an idempotency regression test proving that duplicate round-end calls do not duplicate local progression records, leaderboard writes, online refreshes or final rendering.
+- The automated suite now contains 25 tests. These are engine-level tests; browser interaction and device QA remain outstanding.
