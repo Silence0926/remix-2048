@@ -2139,6 +2139,25 @@ test("pending journal is removed only after both active-session removals are ver
   assert.equal(values.has("remix2048_pending_completion_v1"), false);
 });
 
+
+test("invalid completion journal clears stale active-session saves before startup can restore", () => {
+  const values = new Map();
+  const game = Object.create(Game.prototype);
+  game.sessionOwnership = "owner";
+  game.showSessionOwnershipNotice = () => {};
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageRemove = (key) => { values.delete(key); return true; };
+  game.stopTimer = () => {};
+  game.toast = () => {};
+  values.set("remix2048_active_session_v1", "stale-primary");
+  values.set("remix2048_active_session_backup_v1", "stale-backup");
+  values.set("remix2048_pending_completion_v1", JSON.stringify({ id: "invalid" }));
+  assert.equal(game.recoverPendingRoundCompletion(), true);
+  assert.equal(values.has("remix2048_active_session_v1"), false);
+  assert.equal(values.has("remix2048_active_session_backup_v1"), false);
+  assert.equal(values.has("remix2048_pending_completion_v1"), false);
+});
+
 test("observer cannot inspect pending journal or clear active-session saves", () => {
   let reads = 0, removals = 0;
   const game = Object.create(Game.prototype);
