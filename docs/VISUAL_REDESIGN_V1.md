@@ -360,7 +360,7 @@ These are first-pass feedback animations. Full directional movement interpolatio
 
 ### Verification
 - Added deterministic tests for observer-only pagehide behavior, owner release, timed-state persistence on suspension, BFCache reacquisition gating, stale owner-epoch rejection, late-observer handshake order and Timed-mode resume after freeze.
-- CI on the lifecycle implementation/test commit will be recorded after the final code and cache update completes.
+- CI on final lifecycle/cache code commit `8e7cc98f39e2049b884d72bc679e90dfb89b2d6b`: 86 tests passed, 0 failed; JavaScript syntax checks passed.
 - Real-browser BFCache, freeze/resume, process-crash and multi-tab scheduling tests remain outstanding; automated tests validate the implemented contracts but do not reproduce browser lifecycle scheduling.
 
 ### Lifecycle policy
