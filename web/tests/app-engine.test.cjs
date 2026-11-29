@@ -2526,3 +2526,22 @@ test("observer ownership blocks direct Hammer, Freeze and Undo engine calls", ()
   assert.equal(game.lastState, originalUndo);
 });
 
+
+test("observer ownership blocks Timed-mode clock mutation and timer creation", () => {
+  const game = makeStatefulGame([[2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  game.sessionOwnership = "observer";
+  game.sessionRecoveryBlocked = false;
+  game.modeName = "Timed";
+  game.isPaused = false;
+  game.gameOver = false;
+  game.remainingTime = 37;
+  game.timerDeadline = Date.now() + 5000;
+  game.timerId = null;
+  game.renderModeStatus = () => { throw new Error("observer must not render timer mutation"); };
+
+  game.syncTimedClock();
+  game.startTimer();
+
+  assert.equal(game.remainingTime, 37);
+  assert.equal(game.timerId, null);
+});
