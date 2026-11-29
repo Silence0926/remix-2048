@@ -978,7 +978,8 @@ class Remix2048Web {
     const newlyUnlocked = [];
     this.getAchievementDefinitions().forEach((item) => { if (!unlocked.has(item.id) && item.unlocked(stats, updatedHistory)) { unlocked.add(item.id); newlyUnlocked.push(item); } });
     localStorage.setItem("remix2048_achievements_v1", JSON.stringify(Array.from(unlocked)));
-    newlyUnlocked.forEach((item) => { this.toast("Achievement unlocked: " + item.title); this.playSound("achievement"); });
+    newlyUnlocked.forEach((item) => this.toast("Achievement unlocked: " + item.title));
+    if (newlyUnlocked.length) this.playSound("achievement");
   }
 
   renderLocalProgress() {
@@ -1189,7 +1190,8 @@ class Remix2048Web {
     this.refs.hammerBtn.textContent = `Hammer (${this.hammerUses})`;
     this.refs.freezeBtn.textContent = `Freeze (${this.freezeUses})`;
     this.refs.pauseBtn.textContent = this.isPaused ? "Resume" : "Pause";
-    this.refs.muteBtn.textContent = this.isMuted ? "Mute On" : "Mute Off";
+    this.refs.muteBtn.textContent = this.isMuted ? "Sound Off" : "Sound On";
+    this.refs.muteBtn.setAttribute("aria-label", this.isMuted ? "Enable sound" : "Mute sound");
 
     this.refs.hammerBtn.classList.toggle("active-tool", this.selectedTool === "hammer");
     this.refs.freezeBtn.classList.toggle("active-tool", this.selectedTool === "freeze");
