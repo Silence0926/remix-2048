@@ -250,8 +250,13 @@ class Remix2048Web {
       try {
         this.sessionOwnershipChannel = new BroadcastChannel("remix2048-session-v1");
         this.sessionOwnershipChannel.addEventListener("message", (event) => {
+          const message = event.data;
+          if (this.sessionOwnership === "owner" && message && message.type === "observer-ready" && message.protocol === 1) {
+            this.publishSessionPreview();
+            return;
+          }
           if (this.sessionOwnership !== "observer") return;
-          this.handleSessionPreviewMessage(event.data);
+          this.handleSessionPreviewMessage(message);
         });
       } catch {
         this.sessionOwnershipChannel = null;
