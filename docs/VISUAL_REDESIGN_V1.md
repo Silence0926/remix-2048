@@ -205,3 +205,16 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Added ten regression tests for valid/invalid saves, paused recovery, timed elapsed-time deduction, expired sessions, save cleanup, malformed tasks, frozen-cell validation, invalid tile/task counters, and implausible future timestamps.
 - Latest automated run: https://github.com/Silence0926/remix-2048/actions/runs/46246424566 — 61 passed, 0 failed. The run tested exact PR head commit 333e646295f2e3fb76f355866628eecc02b26b97.
 - Limitations: no real-browser reload, browser-tab crash, PWA lifecycle, multi-device, or storage-quota testing has been performed. Saves are local to the browser profile and are not synchronized across devices. The single-step Undo snapshot is intentionally session-scoped.
+
+
+## Phase 6 — Seventeenth quality-review pass: runtime reliability and browser lifecycle
+
+- Replaced Timed-mode's callback-countdown assumption with a wall-clock deadline. Timer callbacks now calculate remaining seconds from the deadline, so background-tab throttling cannot silently grant extra game time.
+- Timed-mode clock reconciliation runs when the document visibility state changes. The latest state is saved on visibility changes and on the page-hide lifecycle event; returning after the deadline ends the round instead of allowing a delayed interval to preserve stale time.
+- Pausing captures the current remaining time before stopping the timer. Resuming creates a new deadline from the preserved remaining time, so paused wall-clock time is not charged.
+- Scoped Service Worker cache cleanup to cache names beginning with `remix2048-web-`. Activating this app no longer deletes unrelated Cache Storage entries belonging to other applications on the same origin.
+- Changed offline fallback behavior: only navigation requests may fall back to the cached app shell. A missing offline image/script/style now receives an explicit 503 text response rather than incorrectly receiving `index.html`.
+- The app cache version is now `remix2048-web-v5`.
+- Added four regression tests covering delayed Timed-mode callbacks, expiration while backgrounded, app-only cache cleanup, and correct handling of missing offline assets. Updated existing timer race tests to model elapsed wall-clock time.
+- GitHub Actions passed on commit `c923c5b4faa6b15b75844ee2314bf5cee843aaf5`: 65 tests passed, 0 failed. Both push and pull-request workflow runs passed.
+- Remaining limitations: browser-tab crash and PWA install/update flows still require real-browser/device testing. Multi-tab active-session coordination is not implemented; two tabs using the same browser profile may overwrite the same active-session save. Browser storage quota and private-mode behavior remain covered only by guarded code and simulated tests, not physical browser QA.
