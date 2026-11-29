@@ -432,3 +432,33 @@ Status terms: **Automated** means covered by the repository's CI suite; **Real-b
 ### Verification
 - Added tests for canonical envelope version/revision/checksum, checksum mismatch fallback, legacy compatibility, failed canonical commit, best-effort mirror failure, malformed payload rejection and backup restoration.
 - CI on final code/test commit `6cad31d5e05be46d00dcba731bbd58b27d4bfebe`: 95 tests passed, 0 failed; JavaScript syntax checks passed.
+
+
+## Phase 27 — Storage failure handling and idempotent round completion
+
+### Storage API failure containment
+- Confirmed the shared `storageGet`, `storageSet` and `storageRemove` wrappers catch failures from both the `localStorage` property access and the individual storage methods.
+- Added deterministic tests for `SecurityError`, `QuotaExceededError`, and a throwing `localStorage` getter.
+- Storage wrapper failures return safe fallback values and do not throw into game logic.
+
+### Durable pending-completion journal
+- Added a single pending completion journal key: `remix2048_pending_completion_v1`.
+- When a round ends, the game captures an immutable completion record (ID, timestamp, mode, board size, score, moves, highest tile, combo, merges and completed tasks).
+- The pending journal is written before the canonical progression commit. If the canonical commit fails but the journal succeeds, the completion remains recoverable on the next owner-tab startup.
+- Pending recovery runs only after the tab has acquired the Web Lock. Observer tabs cannot process or write pending completions.
+- Added `completedRoundIds` to the canonical progression payload. A completion ID already committed is treated as success without incrementing statistics or adding a duplicate history row.
+- A successful canonical commit removes the pending journal. If journal removal itself fails, the next startup sees the already-committed ID and safely removes the stale journal without double-counting.
+- Invalid pending records are discarded without changing progression.
+- If journal storage fails but the canonical commit succeeds, the round is still recorded. If both journal and canonical commit fail, the UI distinguishes unavailable storage from a recoverable pending record; browser storage cannot guarantee persistence when the browser refuses all writes.
+- The game-over guard remains idempotent, so duplicate terminal events do not record the same in-memory round twice.
+- Service Worker app-shell cache namespace bumped to `remix2048-web-v13`.
+
+### Migration and compatibility
+- Legacy progression is normalized with an empty completion-ID ledger when no canonical record exists.
+- Existing statistics/history/achievement compatibility keys remain intact.
+- Completion IDs are retained in the canonical payload up to the most recent 500 records. This bounds storage growth; the pending journal is a single in-flight record.
+
+### Verification
+- Added tests for duplicate completion IDs, pending journal recovery, invalid pending records, storage method exceptions and inaccessible storage getter.
+- Latest final code/test/cache CI result will be recorded after completion.
+- Real-browser quota exhaustion, private-mode storage behavior, browser crash during the journal/commit boundary and actual restart recovery remain manual QA items.
