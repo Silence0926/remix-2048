@@ -12,6 +12,7 @@ const sandbox = {
   window: { addEventListener() {} },
   document: {},
   navigator: {},
+  Date,
   localStorage: {
     values: new Map(),
     getItem(key) { return this.values.has(key) ? this.values.get(key) : null; },
@@ -281,7 +282,10 @@ test("timed mode decrements once per tick and ends at zero", () => {
 
   game.startTimer();
   assert.equal(game.timerId, 77);
-  tick();
+  const originalNow = Date.now;
+  const startedAt = originalNow();
+  Date.now = () => startedAt + 1000;
+  try { tick(); } finally { Date.now = originalNow; }
   assert.equal(game.remainingTime, 0);
   assert.equal(game.endReason, "Time is up");
   assert.equal(game.timerId, null);
@@ -1233,7 +1237,8 @@ function makeServiceWorkerHarness(existingCaches = []) {
   const sandboxWorker = {
     self: {
       addEventListener(name, callback) { handlers[name] = callback; },
-      skipWaiting() {}
+      skipWaiting() {},
+      clients: { claim() {} }
     },
     caches: {
       async keys() { return existingCaches.slice(); },
@@ -1245,7 +1250,6 @@ function makeServiceWorkerHarness(existingCaches = []) {
         };
       }
     },
-    clients: { claim() {} },
     fetch: async () => { throw new Error("offline"); },
     Response
   };
