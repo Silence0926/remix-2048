@@ -1054,7 +1054,7 @@ function makeActiveSession(modeName = "Classic", savedAt = Date.now()) {
       grid: [[4, 0, 0, 0], [0, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
       score: 4, comboStreak: 1, gameOver: false, maxTile: 4, maxComboStreak: 1,
       totalMerges: 1, stepsTaken: 2, bestMoveScore: 4, bestMoveTurn: 2,
-      modeName, remainingTime: 90, tasks: [], tasksCompleted: 0,
+      modeName, remainingTime: 90, tasks: [{ type: "reach_score", target_score: 900, reward: 150, done: false, failed: false }], tasksCompleted: 0,
       hammerUses: 2, freezeUses: 1, selectedTool: null, frozenCells: { "1,1": 2 },
       dailySeed: null, rngState: 12345, milestonesReached: [4]
     }
@@ -1144,4 +1144,31 @@ test("active-session save writes a versioned snapshot and terminal rounds remove
   game.gameOver = true;
   assert.equal(game.saveActiveSession(), false);
   assert.equal(values.has("remix2048_active_session_v1"), false);
+});
+
+
+test("active-session schema rejects unknown or malformed task payloads", () => {
+  const game = Object.create(Game.prototype);
+  const session = makeActiveSession();
+  session.state.tasks = [{ type: "script", reward: 999, done: false, failed: false }];
+  assert.equal(game.validateActiveSession(session), false);
+});
+
+test("active-session schema rejects invalid frozen-cell coordinates and durations", () => {
+  const game = Object.create(Game.prototype);
+  const session = makeActiveSession();
+  session.state.frozenCells = { "9,9": 2 };
+  assert.equal(game.validateActiveSession(session), false);
+  session.state.frozenCells = { "1,1": 9 };
+  assert.equal(game.validateActiveSession(session), false);
+});
+
+test("active-session schema rejects invalid tile values and task counters", () => {
+  const game = Object.create(Game.prototype);
+  const session = makeActiveSession();
+  session.state.grid[0][0] = 3;
+  assert.equal(game.validateActiveSession(session), false);
+  session.state.grid[0][0] = 4;
+  session.state.tasksCompleted = 1;
+  assert.equal(game.validateActiveSession(session), false);
 });
