@@ -606,3 +606,10 @@ Status terms: **Automated** means covered by the repository's CI suite; **Real-b
 - Added tests for primary and backup read denial, primary preservation when the read fails, backup preservation failure, and invalid-save cleanup denial.
 - This audit is limited to browser localStorage active-session persistence and recovery. Real-browser storage permission changes, quota exhaustion, crash timing, multi-tab scheduling and PWA lifecycle remain manual QA requirements.
 - CI verification pending for the final Phase 33 code/test SHA.
+
+
+### Legacy migration read-failure protection
+- Legacy migration previously treated a denied read of one of the pre-v2 compatibility keys as an empty/default value. That could have caused a new canonical progression record to be committed without the unreadable legacy history.
+- Legacy reads for best score, statistics, history and achievements now each check storage-read success. Any unavailable key aborts migration and leaves the pending completion journal intact for retry.
+- Display-only accessors use safe empty presentation values when legacy storage cannot be read; they do not authorize a progression write.
+- Added a regression test proving a denied legacy statistics read cannot create a canonical progression record or remove the pending completion journal.
