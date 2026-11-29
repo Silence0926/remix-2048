@@ -463,6 +463,7 @@ test("Hammer use can be undone with its tile and charge restored", () => {
   game.selectedTool = "hammer";
   game.getCellNode = () => ({ classList: { add() {}, remove() {} } });
   game.renderAll = () => {};
+  game.renderTools = () => {};
   game.playSound = () => {};
 
   game.useHammer(0, 0);
