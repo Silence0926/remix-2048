@@ -1113,6 +1113,34 @@ test("active-session recovery rejects corrupt schemas and clears the invalid sav
   assert.equal(values.has("remix2048_active_session_v1"), false);
 });
 
+test("active-session restore fails closed when primary storage read is denied", () => {
+  const values = new Map([["remix2048_active_session_v1", JSON.stringify(makeActiveSession())]]);
+  const game = makeRecoveryGame(values);
+  game.storageGet = (key) => {
+    if (key === "remix2048_active_session_v1") { game.lastStorageReadSucceeded = false; return null; }
+    game.lastStorageReadSucceeded = true;
+    return values.get(key) ?? null;
+  };
+  game.showSessionOwnershipNotice = () => {};
+  assert.equal(game.restoreActiveSession(), false);
+  assert.equal(game.sessionRecoveryBlocked, true);
+  assert.equal(game.boardCreated, undefined);
+});
+
+test("active-session restore fails closed when backup storage read is denied", () => {
+  const values = new Map([["remix2048_active_session_v1", JSON.stringify(makeActiveSession())]]);
+  const game = makeRecoveryGame(values);
+  game.storageGet = (key) => {
+    if (key === "remix2048_active_session_backup_v1") { game.lastStorageReadSucceeded = false; return null; }
+    game.lastStorageReadSucceeded = true;
+    return values.get(key) ?? null;
+  };
+  game.showSessionOwnershipNotice = () => {};
+  assert.equal(game.restoreActiveSession(), false);
+  assert.equal(game.sessionRecoveryBlocked, true);
+  assert.equal(game.boardCreated, undefined);
+});
+
 test("active-session recovery restores a round paused and clears transient undo state", () => {
   const values = new Map([["remix2048_active_session_v1", JSON.stringify(makeActiveSession())]]);
   const game = makeRecoveryGame(values);
@@ -1685,6 +1713,19 @@ test("active-session recovery falls back to a valid backup when the primary is c
   assert.doesNotThrow(() => JSON.parse(values.get("remix2048_active_session_v1")));
 });
 
+test("invalid active-session data blocks recovery when either cleanup fails", () => {
+  const values = new Map([
+    ["remix2048_active_session_v1", "{broken"],
+    ["remix2048_active_session_backup_v1", JSON.stringify({ version: 99 })]
+  ]);
+  const game = makeRecoveryGame(values);
+  game.storageRemove = (key) => key === "remix2048_active_session_backup_v1" ? false : (values.delete(key), true);
+  game.showSessionOwnershipNotice = () => {};
+  assert.equal(game.restoreActiveSession(), false);
+  assert.equal(game.sessionRecoveryBlocked, true);
+  assert.equal(values.has("remix2048_active_session_backup_v1"), true);
+});
+
 test("active-session recovery clears both slots only when neither copy is valid", () => {
   const values = new Map([
     ["remix2048_active_session_v1", "{broken"],
@@ -1693,6 +1734,36 @@ test("active-session recovery clears both slots only when neither copy is valid"
   const game = makeRecoveryGame(values);
   assert.equal(game.restoreActiveSession(), false);
   assert.equal(values.has("remix2048_active_session_v1"), false);
+  assert.equal(values.has("remix2048_active_session_backup_v1"), false);
+});
+
+test("active-session save does not overwrite primary when its read is unavailable", () => {
+  const previous = JSON.stringify(makeActiveSession());
+  const values = new Map([["remix2048_active_session_v1", previous]]);
+  const game = makeRecoveryGame(values);
+  game.storageGet = () => { game.lastStorageReadSucceeded = false; return null; };
+  Object.assign(game, {
+    gameOver: false, grid: [[2, 0, 0, 0]], size: 4, modeName: "Classic",
+    sessionOwnership: "owner", toast() {},
+    snapshotState() { return makeActiveSession().state; }
+  });
+  assert.equal(game.saveActiveSession(), false);
+  assert.equal(values.get("remix2048_active_session_v1"), previous);
+  assert.equal(values.has("remix2048_active_session_backup_v1"), false);
+});
+
+test("active-session save does not overwrite primary when backup preservation fails", () => {
+  const previous = JSON.stringify(makeActiveSession());
+  const values = new Map([["remix2048_active_session_v1", previous]]);
+  const game = makeRecoveryGame(values);
+  game.storageSet = (key, value) => key === "remix2048_active_session_backup_v1" ? false : (values.set(key, String(value)), true);
+  Object.assign(game, {
+    gameOver: false, grid: [[2, 0, 0, 0]], size: 4, modeName: "Classic",
+    sessionOwnership: "owner", toast() {},
+    snapshotState() { return makeActiveSession().state; }
+  });
+  assert.equal(game.saveActiveSession(), false);
+  assert.equal(values.get("remix2048_active_session_v1"), previous);
   assert.equal(values.has("remix2048_active_session_backup_v1"), false);
 });
 
