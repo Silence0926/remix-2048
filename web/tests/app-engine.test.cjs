@@ -557,6 +557,7 @@ test("a stale move-animation callback cannot unlock a restarted round", () => {
   const classes = new Set();
   const node = { classList: { add: (...names) => names.forEach((name) => classes.add(name)), remove: (...names) => names.forEach((name) => classes.delete(name)) }, get offsetWidth() { return 1; } };
   game.getCellNode = () => node;
+  game.renderTools = () => {};
   game.renderBoard = () => { game.renderedStaleBoard = true; };
   game.refs.combo = { parentElement: { classList: { remove() {}, add() {} }, get offsetWidth() { return 1; } } };
 
