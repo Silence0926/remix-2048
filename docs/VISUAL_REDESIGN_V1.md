@@ -220,3 +220,13 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Remaining limitations: browser-tab crash and PWA install/update flows still require real-browser/device testing. Multi-tab active-session coordination is not implemented; two tabs using the same browser profile may overwrite the same active-session save. Browser storage quota and private-mode behavior remain covered only by guarded code and simulated tests, not physical browser QA.
 
 - Additional edge-case fix: if the Timed deadline expires during the Pause button handler, the handler now returns immediately after game-over processing so it cannot reapply a paused state over the finished-round UI.
+
+
+## Phase 6 — Eighteenth quality-review pass: PWA update consistency and storage failure boundaries
+
+- Added a one-time page reload when the Service Worker `controllerchange` event fires. This makes a page controlled by a newly activated worker reload once, reducing the chance that an already-running document continues using old JavaScript while the new worker serves the updated asset cache.
+- The reload handler is guarded so repeated controller-change notifications cannot trigger repeated reload calls within the same document.
+- Extended automated coverage for the controller-change handler, blocked storage removal, and active-session save failure caused by unavailable/quota-limited storage. A failed active-session write produces one warning, does not crash gameplay, and does not repeatedly spam the player.
+- GitHub Actions passed on exact code/test commit `0e0160f25d53c093c86aff26a3a26de1cdeb242f`: 69 tests passed, 0 failed.
+- Multi-tab ownership is deliberately not implemented in this pass. A correct cross-tab lock needs a defined ownership and stale-lock recovery protocol; a naïve localStorage timestamp lock can race during simultaneous startup and incorrectly block a tab after a crash. The active-round key is still shared by tabs in the same browser profile, so concurrent tabs can overwrite one another's save. This remains an explicit limitation pending a separately designed Web Locks/BroadcastChannel strategy and browser-level validation.
+- Browser storage quota, private-mode restrictions, browser crash recovery, and PWA update/reload behavior have not been exercised in a real browser/device. The new tests use a simulated environment and do not replace that QA.
