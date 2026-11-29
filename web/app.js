@@ -307,9 +307,10 @@ class Remix2048Web {
       this.showSessionOwnershipNotice("A previous round is still being finalized because browser storage could not be verified. Keep this tab open and reload after storage becomes available; no saved board will be restored yet.");
       return false;
     }
-    if (!this.restoreActiveSession()) this.restartGame();
-    this.publishSessionPreview();
-    return true;
+    const restored = this.restoreActiveSession();
+    if (!restored && !this.sessionRecoveryBlocked) this.restartGame();
+    if (!this.sessionRecoveryBlocked) this.publishSessionPreview();
+    return !this.sessionRecoveryBlocked;
   }
 
   createSessionOwnerId() {
@@ -589,23 +590,53 @@ class Remix2048Web {
     };
     const serialized = JSON.stringify(session);
     const previousRaw = this.storageGet(this.getActiveSessionKey());
-    const previousSession = this.parseActiveSession(previousRaw);
-    // Preserve the last known-good snapshot before replacing the primary slot.
-    // If the primary write fails (for example, quota exhaustion), recovery can
-    // still use the previous round snapshot.
-    if (previousSession) this.storageSet(this.getActiveSessionBackupKey(), previousRaw);
-    const saved = this.storageSet(this.getActiveSessionKey(), serialized);
-    if (!saved && !this.sessionSaveWarningShown) {
-      this.sessionSaveWarningShown = true;
-      this.toast("Current round could not be saved in this browser.");
+    if (this.lastStorageReadSucceeded === false) {
+      this.warnActiveSessionSaveFailure("Current round could not be saved because browser storage could not be read safely.");
+      return false;
     }
-    return saved;
+    const previousSession = this.parseActiveSession(previousRaw);
+    // Never replace a known-good primary unless its exact bytes have first
+    // been preserved and verified in the backup slot.
+    if (previousSession) {
+      if (!this.storageSet(this.getActiveSessionBackupKey(), previousRaw)) {
+        this.warnActiveSessionSaveFailure("Current round was not overwritten because its previous save could not be backed up.");
+        return false;
+      }
+      const backupRaw = this.storageGet(this.getActiveSessionBackupKey());
+      if (this.lastStorageReadSucceeded === false || backupRaw !== previousRaw) {
+        this.warnActiveSessionSaveFailure("Current round was not overwritten because its backup could not be verified.");
+        return false;
+      }
+    }
+    if (!this.storageSet(this.getActiveSessionKey(), serialized)) {
+      this.warnActiveSessionSaveFailure("Current round could not be saved in this browser.");
+      return false;
+    }
+    const verified = this.storageGet(this.getActiveSessionKey());
+    if (this.lastStorageReadSucceeded === false || verified !== serialized) {
+      this.warnActiveSessionSaveFailure("Current round save could not be verified. The previous backup was retained.");
+      return false;
+    }
+    return true;
+  }
+
+  warnActiveSessionSaveFailure(message) {
+    if (this.sessionSaveWarningShown) return false;
+    this.sessionSaveWarningShown = true;
+    this.toast(message);
+    return true;
   }
 
   restoreActiveSession() {
     if (!this.canMutateSession()) return false;
     const primaryRaw = this.storageGet(this.getActiveSessionKey());
+    if (this.lastStorageReadSucceeded === false) {
+      return this.blockSessionRecovery("The primary saved round could not be read. Recovery is blocked rather than starting a new round over unknown data.");
+    }
     const backupRaw = this.storageGet(this.getActiveSessionBackupKey());
+    if (this.lastStorageReadSucceeded === false) {
+      return this.blockSessionRecovery("The backup saved round could not be read. Recovery is blocked rather than starting a new round over unknown data.");
+    }
     if (!primaryRaw && !backupRaw) return false;
     let session = this.parseActiveSession(primaryRaw);
     let recoveredFromBackup = false;
@@ -614,7 +645,9 @@ class Remix2048Web {
       recoveredFromBackup = Boolean(session);
     }
     if (!session) {
-      this.clearActiveSessionSaves();
+      if (!this.clearActiveSessionSaves()) {
+        return this.blockSessionRecovery("Saved-round data is invalid, but browser storage could not safely clear both copies. Recovery is blocked.");
+      }
       return false;
     }
     if (recoveredFromBackup) {
@@ -627,7 +660,9 @@ class Remix2048Web {
       const elapsedSeconds = Math.max(0, Math.floor((Date.now() - session.savedAt) / 1000));
       state.remainingTime = Math.max(0, state.remainingTime - elapsedSeconds);
       if (state.remainingTime <= 0) {
-        this.clearActiveSessionSaves();
+        if (!this.clearActiveSessionSaves()) {
+          return this.blockSessionRecovery("The saved timed round has expired, but its saved copies could not be cleared. Recovery is blocked.");
+        }
         return false;
       }
     }
