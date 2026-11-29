@@ -796,3 +796,46 @@ test("a recognized swipe cancels native click while a normal tap remains eligibl
   assert.equal(propagationStopped, false);
 });
 
+
+test("tool, undo and pause controls are disabled while an animation is active", () => {
+  const game = Object.create(Game.prototype);
+  const makeButton = () => ({ disabled: false, textContent: "", classList: { toggle() {} }, setAttribute() {} });
+  game.refs = { hammerBtn: makeButton(), freezeBtn: makeButton(), pauseBtn: makeButton(), muteBtn: makeButton(), undoBtn: makeButton(), toolStatus: { textContent: "" } };
+  Object.assign(game, { hammerUses: 1, freezeUses: 1, isPaused: false, isMuted: false, isAnimating: true, gameOver: false, selectedTool: null, frozenCells: {}, lastState: {} });
+
+  game.renderTools();
+  for (const name of ["hammerBtn", "freezeBtn", "undoBtn", "pauseBtn"]) {
+    assert.equal(game.refs[name].disabled, true, name + " should be disabled during animation");
+  }
+
+  game.isAnimating = false;
+  game.renderTools();
+  for (const name of ["hammerBtn", "freezeBtn", "undoBtn", "pauseBtn"]) {
+    assert.equal(game.refs[name].disabled, false, name + " should be re-enabled after animation");
+  }
+});
+
+test("move animation refreshes control availability at start and completion", () => {
+  let finishAnimation;
+  sandbox.window.matchMedia = () => ({ matches: false });
+  sandbox.window.setTimeout = (callback, delay) => { assert.equal(delay, 230); finishAnimation = callback; return 1; };
+  const game = makeStatefulGame([[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  const node = { classList: { add() {}, remove() {} }, get offsetWidth() { return 1; } };
+  game.getCellNode = () => node;
+  game.refs.combo = { parentElement: { classList: { remove() {}, add() {} }, get offsetWidth() { return 1; } } };
+  game.renderBoard = () => {};
+  game.controlRefreshes = 0;
+  game.renderTools = () => { game.controlRefreshes += 1; };
+
+  game.animateMoveFeedback(
+    [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+    [[2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+    [0, 0]
+  );
+
+  assert.equal(game.isAnimating, true);
+  assert.equal(game.controlRefreshes, 1);
+  finishAnimation();
+  assert.equal(game.isAnimating, false);
+  assert.equal(game.controlRefreshes, 2);
+});
