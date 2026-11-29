@@ -2964,3 +2964,45 @@ test("Phase 38: recovery-blocked owner cannot call persistence mutators directly
 function gamePlaceholderForPhase38() {
   return Object.create(Game.prototype);
 }
+
+
+test("Phase 38 follow-up: API resolution defaults to local-only without an explicit endpoint", () => {
+  const game = Object.create(Game.prototype);
+  const originalLocation = sandbox.window.location;
+  const originalApiBase = sandbox.window.REMIX2048_API_BASE;
+  sandbox.window.location = { search: "" };
+  sandbox.window.REMIX2048_API_BASE = "";
+  game.storageGet = () => null;
+  try {
+    assert.equal(game.resolveApiBase(), "");
+  } finally {
+    sandbox.window.location = originalLocation;
+    sandbox.window.REMIX2048_API_BASE = originalApiBase;
+  }
+});
+
+test("Phase 38 follow-up: local-only mode skips all remote leaderboard requests", async () => {
+  const game = Object.create(Game.prototype);
+  game.apiBase = "";
+  let requests = 0;
+  let status = "";
+  let renders = 0;
+  const originalFetch = sandbox.fetch;
+  sandbox.fetch = () => {
+    requests += 1;
+    throw new Error("remote request must remain disabled");
+  };
+  game.setCloudStatus = (message) => { status = message; };
+  game.renderLeaderboard = () => { renders += 1; };
+  try {
+    await game.refreshOnlineLeaderboards(true);
+    await game.submitOnlineScore({ score: 100 });
+    assert.deepEqual(Array.from(await game.fetchCloudBoard("all")), []);
+    assert.equal(requests, 0);
+    assert.equal(status, "local only");
+    assert.equal(renders, 1);
+  } finally {
+    if (originalFetch === undefined) delete sandbox.fetch;
+    else sandbox.fetch = originalFetch;
+  }
+});
