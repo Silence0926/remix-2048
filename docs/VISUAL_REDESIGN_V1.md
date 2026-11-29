@@ -613,3 +613,9 @@ Status terms: **Automated** means covered by the repository's CI suite; **Real-b
 - Legacy reads for best score, statistics, history and achievements now each check storage-read success. Any unavailable key aborts migration and leaves the pending completion journal intact for retry.
 - Display-only accessors use safe empty presentation values when legacy storage cannot be read; they do not authorize a progression write.
 - Added a regression test proving a denied legacy statistics read cannot create a canonical progression record or remove the pending completion journal.
+
+
+### Canonical progression backup verification
+- The canonical progression commit path re-reads the selected primary envelope before preserving it. A denied read or changed/malformed revision now aborts the commit instead of treating the missing reread as permission to overwrite.
+- The backup write is read back and compared byte-for-byte before the canonical primary can be replaced.
+- Added regression tests for a denied preservation reread and a backup write that reports success without persisting the exact previous envelope.
