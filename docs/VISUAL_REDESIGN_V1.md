@@ -132,3 +132,11 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Added a monotonically increasing `animationGeneration` token. Restart invalidates callbacks from prior rounds; move-feedback and Hammer callbacks now verify their generation before changing current-round state.
 - Added deterministic regression tests for stale move-animation and Hammer callbacks. The Freeze callback only removes a CSS class from its captured tile node and does not mutate current-round state; it remains a cosmetic callback.
 - Automated regression suite expanded to 32 tests. Browser/device QA remains outstanding.
+
+
+## Phase 6 — Ninth quality-review pass
+
+- Found a terminal-state animation edge case: after a move, `renderAll()` can detect game over and display the results dialog, while the caller would still start that move's feedback animation. The move pipeline now skips animation startup once the round is terminal.
+- Found a timer lifecycle race: an interval callback already queued by the browser could run after Restart and decrement the new Timed round. Added a timer-generation token; stopping/restarting a timer invalidates callbacks from its previous generation.
+- Added deterministic regression tests for both cases, plus a check that a queued timer callback cannot mutate a finished round.
+- These are engine-level tests; browser/device QA remains outstanding.
