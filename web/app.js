@@ -574,6 +574,16 @@ class Remix2048Web {
         if (this.grid[r][c] === 0 && !this.isFrozen(r, c)) return false;
       }
     }
+
+    // A remaining Hammer charge is a valid recovery action when a breakable tile exists.
+    if (this.hammerUses > 0) {
+      for (let r = 0; r < this.size; r += 1) {
+        for (let c = 0; c < this.size; c += 1) {
+          if (this.grid[r][c] > 0 && !this.isFrozen(r, c)) return false;
+        }
+      }
+    }
+
     return !["left", "right", "up", "down"].some((d) => this.canMoveDirection(d));
   }
 
