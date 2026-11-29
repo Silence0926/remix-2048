@@ -84,3 +84,11 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Browser interaction, visual rendering across viewport sizes, actual Web Audio playback, screen-reader behavior, PWA installation/update behavior and physical-device touch behavior remain unverified and require browser/device QA.
 - Undo, timer expiry, tool animation timing, progression persistence under real browser quota pressure and full end-to-end round completion remain on the manual QA checklist.
 - The legacy leaderboard/backend compatibility code remains untouched.
+
+
+## Phase 6 — Third quality-review pass
+
+- Found and fixed a game-over edge case: a full board with no directional moves was ending the round even when the player still had Hammer charges and at least one occupied, non-frozen tile that could be broken.
+- `checkGameOver()` now treats an available Hammer recovery action as a valid continuation. It still ends the round when Hammer is exhausted or every occupied tile is frozen and therefore unbreakable.
+- Added two deterministic regression tests: one verifies that a usable Hammer prevents premature game over; the other verifies that Hammer does not keep an entirely frozen, immovable board alive.
+- The automated suite now contains 23 tests. Browser/device QA remains outstanding; these tests validate engine logic only.
