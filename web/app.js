@@ -1634,8 +1634,10 @@ class Remix2048Web {
     if (previous && selected.source === "primary") {
       // Preserve the newest verified canonical record before replacing primary.
       const previousRaw = this.storageGet(this.getLocalProgressKey());
-      if (this.parseUnifiedProgress(previousRaw)?.revision === previous.revision) {
-        this.storageSet(this.getLocalProgressBackupKey(), previousRaw);
+      if (this.parseUnifiedProgress(previousRaw)?.revision === previous.revision &&
+        !this.storageSet(this.getLocalProgressBackupKey(), previousRaw)) {
+        // Do not replace the only verified canonical copy if its backup cannot be preserved.
+        return false;
       }
     }
     const envelope = {
