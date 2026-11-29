@@ -1180,3 +1180,98 @@ test("active-session schema rejects timestamps implausibly far in the future", (
   const game = Object.create(Game.prototype);
   assert.equal(game.validateActiveSession(makeActiveSession("Classic", Date.now() + 3600000)), false);
 });
+
+
+test("timed clock reconciles elapsed wall time after a throttled background interval", () => {
+  const originalNow = Date.now;
+  let now = originalNow();
+  Date.now = () => now;
+  try {
+    const game = Object.create(Game.prototype);
+    Object.assign(game, {
+      modeName: "Timed", isPaused: false, gameOver: false,
+      timerDeadline: now + 10000, remainingTime: 10,
+      renderModeStatus() {}, endGame() { this.gameOver = true; }
+    });
+    now += 8000;
+    game.syncTimedClock();
+    assert.equal(game.remainingTime, 2);
+    assert.equal(game.gameOver, false);
+  } finally {
+    Date.now = originalNow;
+  }
+});
+
+test("timed clock ends the round when a background tab returns after its deadline", () => {
+  const originalNow = Date.now;
+  let now = originalNow();
+  Date.now = () => now;
+  try {
+    const game = Object.create(Game.prototype);
+    Object.assign(game, {
+      modeName: "Timed", isPaused: false, gameOver: false,
+      timerDeadline: now + 1000, remainingTime: 1,
+      renderModeStatus() {},
+      endGame(reason) { this.gameOver = true; this.endReason = reason; }
+    });
+    now += 35000;
+    game.syncTimedClock();
+    assert.equal(game.remainingTime, 0);
+    assert.equal(game.gameOver, true);
+    assert.equal(game.endReason, "Time is up");
+  } finally {
+    Date.now = originalNow;
+  }
+});
+
+const serviceWorkerPath = path.join(__dirname, "..", "service-worker.js");
+const serviceWorkerSource = fs.readFileSync(serviceWorkerPath, "utf8");
+
+function makeServiceWorkerHarness(existingCaches = []) {
+  const handlers = {};
+  const deleted = [];
+  const sandboxWorker = {
+    self: {
+      addEventListener(name, callback) { handlers[name] = callback; },
+      skipWaiting() {}
+    },
+    caches: {
+      async keys() { return existingCaches.slice(); },
+      async delete(name) { deleted.push(name); return true; },
+      async open() {
+        return {
+          async match() { return null; },
+          async put() {}
+        };
+      }
+    },
+    clients: { claim() {} },
+    fetch: async () => { throw new Error("offline"); },
+    Response
+  };
+  vm.runInNewContext(serviceWorkerSource, sandboxWorker);
+  return { handlers, deleted, sandboxWorker };
+}
+
+test("service worker activation deletes only obsolete Remix 2048 caches", async () => {
+  const harness = makeServiceWorkerHarness([
+    "remix2048-web-v4", "another-app-cache", "remix2048-web-v2"
+  ]);
+  let activation;
+  harness.handlers.activate({ waitUntil(promise) { activation = promise; } });
+  await activation;
+  assert.deepEqual(harness.deleted, ["remix2048-web-v4", "remix2048-web-v2"]);
+});
+
+test("service worker returns a 503 for a missing offline asset instead of the app shell", async () => {
+  const harness = makeServiceWorkerHarness();
+  let responsePromise;
+  harness.handlers.fetch({
+    request: { method: "GET", mode: "no-cors", url: "https://example.test/missing.png" },
+    respondWith(promise) { responsePromise = promise; },
+    waitUntil() {}
+  });
+  const response = await responsePromise;
+  assert.equal(response.status, 503);
+  assert.match(await response.text(), /not available in the app cache/);
+});
