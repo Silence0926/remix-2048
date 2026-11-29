@@ -953,3 +953,92 @@ test("Undo rolls back a completed task reward and replay awards it exactly once"
   assert.equal(game.tasks[0].done, true);
   assert.equal(game.tasksCompleted, 1);
 });
+
+
+test("local statistics sanitize corrupt, negative, missing and non-finite values", () => {
+  const game = Object.create(Game.prototype);
+  sandbox.localStorage = { values: new Map([
+    ["remix2048_stats_v1", JSON.stringify({ games: -4, totalMoves: "12", bestScore: "NaN", bestTile: "Infinity", totalScore: -1, bestCombo: "3.8", totalMerges: null })],
+    ["remix2048_best", "240"]
+  ]), getItem(key) { return this.values.has(key) ? this.values.get(key) : null; }, setItem(key, value) { this.values.set(key, String(value)); }, removeItem(key) { this.values.delete(key); } };
+  assert.deepEqual({ ...game.getLocalStats() }, { games: 0, totalMoves: 12, bestScore: 240, bestTile: 0, totalScore: 0, bestCombo: 3, totalMerges: 0 });
+});
+
+test("malformed local statistics fall back safely and legacy best score is retained", () => {
+  const game = Object.create(Game.prototype);
+  sandbox.localStorage = { values: new Map([["remix2048_stats_v1", "{broken"], ["remix2048_best", "512"]]), getItem(key) { return this.values.has(key) ? this.values.get(key) : null; } };
+  assert.deepEqual({ ...game.getLocalStats() }, { games: 0, totalMoves: 0, bestScore: 512, bestTile: 0, totalScore: 0, bestCombo: 0, totalMerges: 0 });
+  assert.equal(game.readNonNegativeInteger("Infinity", 7), 7);
+});
+
+test("local history rejects malformed rows and normalizes numeric fields", () => {
+  const game = Object.create(Game.prototype);
+  sandbox.localStorage = { values: new Map([["remix2048_history_v1", JSON.stringify([
+    null, "bad", { at: "not-a-date", mode: "Daily", size: 4 },
+    { at: "2026-11-29T00:00:00.000Z", mode: "Unknown", size: 4 },
+    { at: "2026-11-29T00:00:00.000Z", mode: "Daily", size: 4, score: -9, moves: "5", highestTile: "NaN" }
+  ])]]), getItem(key) { return this.values.has(key) ? this.values.get(key) : null; } };
+  assert.deepEqual(Array.from(game.getLocalHistory()), [{
+    at: "2026-11-29T00:00:00.000Z", score: 0, mode: "Daily", size: 4, moves: 5,
+    highestTile: 0, bestCombo: 0, merges: 0, tasksCompleted: 0
+  }]);
+});
+
+test("unlocked achievements discard unknown ids and duplicate entries", () => {
+  const game = Object.create(Game.prototype);
+  sandbox.localStorage = { values: new Map([["remix2048_achievements_v1", JSON.stringify(["first-round", "unknown", "first-round", 42, "daily-finish"])]]), getItem(key) { return this.values.has(key) ? this.values.get(key) : null; } };
+  assert.deepEqual(Array.from(game.getUnlockedAchievements()), ["first-round", "daily-finish"]);
+});
+
+test("legacy best score parsing rejects invalid and negative values", () => {
+  const game = Object.create(Game.prototype);
+  assert.equal(game.readNonNegativeInteger("not-a-number", 0), 0);
+  assert.equal(game.readNonNegativeInteger("-20", 0), 0);
+  assert.equal(game.readNonNegativeInteger("1024", 0), 1024);
+});
+
+test("progression persistence rolls back earlier keys when a later write fails", () => {
+  const values = new Map([
+    ["remix2048_stats_v1", JSON.stringify({ games: 2, totalMoves: 10, bestScore: 50, bestTile: 8, totalScore: 80, bestCombo: 1, totalMerges: 3 })],
+    ["remix2048_history_v1", JSON.stringify([{ at: "2026-11-28T00:00:00.000Z", score: 40, mode: "Classic", size: 4, moves: 5 }])],
+    ["remix2048_achievements_v1", JSON.stringify(["first-round"])]
+  ]);
+  let writes = 0;
+  const game = Object.create(Game.prototype);
+  Object.assign(game, { score: 100, stepsTaken: 7, totalMerges: 2, maxComboStreak: 2, maxTile: 16, grid: [[16, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], tasksCompleted: 1, modeName: "Classic", size: 4, toast() {}, playSound() {} });
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => {
+    writes += 1;
+    if (key === "remix2048_history_v1") return false;
+    values.set(key, String(value));
+    return true;
+  };
+  game.storageRemove = (key) => values.delete(key);
+  assert.equal(game.recordLocalProgress(), false);
+  assert.equal(writes, 3);
+  assert.equal(values.get("remix2048_stats_v1"), JSON.stringify({ games: 2, totalMoves: 10, bestScore: 50, bestTile: 8, totalScore: 80, bestCombo: 1, totalMerges: 3 }));
+  assert.equal(values.get("remix2048_history_v1"), JSON.stringify([{ at: "2026-11-28T00:00:00.000Z", score: 40, mode: "Classic", size: 4, moves: 5 }]));
+});
+
+test("successful progression writes sanitized stats, history and achievements consistently", () => {
+  const values = new Map([["remix2048_best", "80"]]);
+  const game = Object.create(Game.prototype);
+  Object.assign(game, { score: 100, stepsTaken: 4, totalMerges: 2, maxComboStreak: 3, maxTile: 512, grid: [[512, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], tasksCompleted: 1, modeName: "Daily", size: 4, toast() {}, playSound() {} });
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  game.storageRemove = (key) => values.delete(key);
+  assert.equal(game.recordLocalProgress(), true);
+  const stats = JSON.parse(values.get("remix2048_stats_v1"));
+  const history = JSON.parse(values.get("remix2048_history_v1"));
+  const achievements = JSON.parse(values.get("remix2048_achievements_v1"));
+  assert.equal(stats.games, 1);
+  assert.equal(stats.bestScore, 100);
+  assert.equal(stats.bestTile, 512);
+  assert.equal(stats.totalMerges, 2);
+  assert.equal(history.length, 1);
+  assert.equal(history[0].mode, "Daily");
+  assert.ok(achievements.includes("first-round"));
+  assert.ok(achievements.includes("tile-512"));
+  assert.ok(achievements.includes("combo-3"));
+  assert.ok(achievements.includes("daily-finish"));
+});
