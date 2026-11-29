@@ -1721,7 +1721,8 @@ test("unified progression stores a checksummed single-key snapshot and increment
   const payload = {
     stats: { games: 1, totalMoves: 2, bestScore: 10, bestTile: 4, totalScore: 10, bestCombo: 1, totalMerges: 1 },
     history: [{ at: "2026-11-29T00:00:00.000Z", score: 10, mode: "Classic", size: 4, moves: 2, highestTile: 4, bestCombo: 1, merges: 1, tasksCompleted: 0 }],
-    achievements: ["first-round"]
+    achievements: ["first-round"],
+    completedRoundIds: []
   };
   assert.equal(game.commitUnifiedProgress(payload), true);
   let envelope = JSON.parse(values.get("remix2048_progress_v2"));
@@ -1737,7 +1738,7 @@ test("unified progression stores a checksummed single-key snapshot and increment
 test("unified progression rejects a checksum mismatch and falls back to legacy data", () => {
   const legacy = { games: 3, totalMoves: 8, bestScore: 64, bestTile: 16, totalScore: 120, bestCombo: 2, totalMerges: 4 };
   const values = new Map([
-    ["remix2048_progress_v2", JSON.stringify({ version: 2, revision: 2, checksum: "00000000", data: { stats: {}, history: [], achievements: [] } })],
+    ["remix2048_progress_v2", JSON.stringify({ version: 2, revision: 2, checksum: "00000000", data: { stats: {}, history: [], achievements: [], completedRoundIds: [] } })],
     ["remix2048_stats_v1", JSON.stringify(legacy)]
   ]);
   const game = Object.create(Game.prototype);
@@ -1760,7 +1761,8 @@ test("unified progression primary commit remains authoritative when legacy mirro
   const payload = {
     stats: { games: 1, totalMoves: 0, bestScore: 1, bestTile: 2, totalScore: 1, bestCombo: 0, totalMerges: 0 },
     history: [],
-    achievements: ["first-round"]
+    achievements: ["first-round"],
+    completedRoundIds: []
   };
   assert.equal(game.commitUnifiedProgress(payload), true);
   assert.equal(game.readUnifiedProgress().stats.games, 1);
@@ -1770,8 +1772,8 @@ test("unified progression rejects malformed history and invalid achievement payl
   const game = Object.create(Game.prototype);
   game.getAchievementDefinitions = () => [{ id: "first-round" }];
   const stats = { games: 0, totalMoves: 0, bestScore: 0, bestTile: 0, totalScore: 0, bestCombo: 0, totalMerges: 0 };
-  assert.equal(game.validateProgressPayload({ stats, history: [null], achievements: [] }), false);
-  assert.equal(game.validateProgressPayload({ stats, history: [], achievements: ["unknown"] }), false);
+  assert.equal(game.validateProgressPayload({ stats, history: [null], achievements: [], completedRoundIds: [] }), false);
+  assert.equal(game.validateProgressPayload({ stats, history: [], achievements: ["unknown"], completedRoundIds: [] }), false);
 });
 
 
@@ -1781,7 +1783,8 @@ test("unified progression falls back to the last verified backup when primary ch
   const payload = {
     stats: { games: 4, totalMoves: 12, bestScore: 128, bestTile: 32, totalScore: 300, bestCombo: 2, totalMerges: 8 },
     history: [],
-    achievements: ["first-round"]
+    achievements: ["first-round"],
+    completedRoundIds: []
   };
   const envelope = { version: 2, revision: 4, checksum: game.checksumProgressPayload(payload), data: payload };
   const values = new Map([
@@ -1799,7 +1802,8 @@ test("unified progression commit preserves a verified previous envelope before r
   const oldPayload = {
     stats: { games: 1, totalMoves: 1, bestScore: 2, bestTile: 2, totalScore: 2, bestCombo: 0, totalMerges: 0 },
     history: [],
-    achievements: ["first-round"]
+    achievements: ["first-round"],
+    completedRoundIds: []
   };
   const oldEnvelope = { version: 2, revision: 1, checksum: game.checksumProgressPayload(oldPayload), data: oldPayload };
   const values = new Map([["remix2048_progress_v2", JSON.stringify(oldEnvelope)]]);
@@ -1808,8 +1812,68 @@ test("unified progression commit preserves a verified previous envelope before r
   assert.equal(game.commitUnifiedProgress({
     stats: { ...oldPayload.stats, games: 2 },
     history: [],
-    achievements: ["first-round"]
+    achievements: ["first-round"],
+    completedRoundIds: []
   }), true);
   assert.equal(values.get("remix2048_progress_v2_backup"), JSON.stringify(oldEnvelope));
   assert.equal(JSON.parse(values.get("remix2048_progress_v2")).revision, 2);
+});
+
+
+test("round completion commit is idempotent for the same completion ID", () => {
+  const values = new Map();
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  game.storageRemove = (key) => values.delete(key);
+  game.toast = () => {};
+  game.playSound = () => {};
+  const completion = {
+    id: "round-test-001", at: "2026-11-29T10:00:00.000Z", score: 120,
+    mode: "Classic", size: 4, moves: 8, highestTile: 16,
+    bestCombo: 2, merges: 3, tasksCompleted: 1
+  };
+  assert.equal(game.recordLocalProgress(completion), true);
+  const first = game.readUnifiedProgress();
+  assert.equal(first.stats.games, 1);
+  assert.equal(game.recordLocalProgress(completion), true);
+  const second = game.readUnifiedProgress();
+  assert.equal(second.stats.games, 1);
+  assert.equal(second.history.length, 1);
+  assert.deepEqual(second.completedRoundIds, ["round-test-001"]);
+});
+
+test("pending completion recovery commits once and removes its journal", () => {
+  const values = new Map();
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  game.canMutateSession = () => true;
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  game.storageRemove = (key) => values.delete(key);
+  game.toast = () => {};
+  game.playSound = () => {};
+  const completion = {
+    id: "pending-round-02", at: "2026-11-29T10:05:00.000Z", score: 90,
+    mode: "Timed", size: 4, moves: 6, highestTile: 8,
+    bestCombo: 1, merges: 2, tasksCompleted: 0
+  };
+  values.set("remix2048_pending_completion_v1", JSON.stringify(completion));
+  assert.equal(game.recoverPendingRoundCompletion(), true);
+  assert.equal(values.has("remix2048_pending_completion_v1"), false);
+  assert.equal(game.readUnifiedProgress().stats.games, 1);
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(game.readUnifiedProgress().stats.games, 1);
+});
+
+test("invalid pending completion records are discarded without changing progression", () => {
+  const values = new Map([["remix2048_pending_completion_v1", JSON.stringify({ id: "bad" })]]);
+  const game = Object.create(Game.prototype);
+  game.canMutateSession = () => true;
+  game.storageGet = (key) => values.get(key) || null;
+  game.storageRemove = (key) => values.delete(key);
+  game.toast = () => {};
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(values.has("remix2048_pending_completion_v1"), false);
 });
