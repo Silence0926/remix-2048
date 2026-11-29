@@ -360,6 +360,7 @@ class Remix2048Web {
     this.gameOver = false;
     this.isPaused = false;
     this.isAnimating = false;
+    this.refs.pauseMask.classList.add("hidden");
     this.refs.gameOverModal.classList.add("hidden");
     this.tasksCompleted = 0;
     this.hammerUses = 2;
