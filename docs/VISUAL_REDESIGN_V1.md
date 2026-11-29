@@ -38,3 +38,10 @@ The visual foundation intentionally uses CSS gradients, shadows, typography and 
 - Reduced-motion preferences shorten the animation lock and CSS motion is minimized by the stylesheet.
 
 These are first-pass feedback animations. Full directional movement interpolation and dedicated hammer/freeze effects remain in the next iteration.
+
+## Phase 3 — Round results and tool effects
+
+- Replaced the browser-native `alert()` game-over summary with a branded, accessible dialog.
+- Added a replay action that starts a fresh round without changing the existing mode or grid selection behavior.
+- Added a brief break/flash effect for Hammer and a frost pulse for Freeze.
+- Kept the existing score-record compatibility calls unchanged in this phase.
