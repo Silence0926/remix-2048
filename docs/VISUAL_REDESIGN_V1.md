@@ -344,3 +344,26 @@ These are first-pass feedback animations. Full directional movement interpolatio
 - Preview messages are transient and not durable; a newly opened observer receives the latest snapshot through the handshake.
 - Network/device synchronization is not provided; this feature is same-origin, same-browser-profile tab coordination only.
 - Browser process crashes, suspended tabs, actual BFCache behavior, and message scheduling still require real-browser testing.
+
+
+## Phase 6 — Twenty-fourth quality-review pass: Browser lifecycle and ownership epochs
+
+### Issues identified and corrected
+- Fixed a cross-tab notification defect: previously every tab sent `owner-releasing` on `pagehide`, including read-only observers. Only the lock owner now persists, announces release and releases the coordinator.
+- Timed sessions now synchronize their wall-clock deadline before suspension, persist the latest state, and stop the interval during page freeze/page hide.
+- Added a resume path for browser page lifecycle `resume` events and visible-tab restoration. A non-paused owner in Timed mode recalculates its deadline, restarts the interval if needed, persists and republishes the preview.
+- BFCache `pageshow` recovery is routed through explicit lifecycle handlers and attempts a fresh Web Lock acquisition before restoring a writable session.
+- A BroadcastChannel instance is reused across BFCache ownership reacquisition instead of creating duplicate listeners.
+- Added a per-owner session epoch ID and monotonic preview revision. Observers accept snapshots only from the currently announced owner epoch and reject stale revisions, reducing the risk of delayed messages from a previous owner overwriting the current preview.
+- Late observers now receive an explicit owner-epoch announcement before the initial snapshot. This fixes a handshake edge case where a tab that opened after the owner announcement could reject the owner's first preview because it had not yet learned the owner ID.
+- Service Worker app-shell cache namespace bumped to `remix2048-web-v9`.
+
+### Verification
+- Added deterministic tests for observer-only pagehide behavior, owner release, timed-state persistence on suspension, BFCache reacquisition gating, stale owner-epoch rejection, late-observer handshake order and Timed-mode resume after freeze.
+- CI on the lifecycle implementation/test commit will be recorded after the final code and cache update completes.
+- Real-browser BFCache, freeze/resume, process-crash and multi-tab scheduling tests remain outstanding; automated tests validate the implemented contracts but do not reproduce browser lifecycle scheduling.
+
+### Lifecycle policy
+- Web Locks remains the only authority for writable ownership.
+- A tab that loses or releases ownership does not silently promote itself. It must reacquire the lock through the defined page lifecycle path or a user reload.
+- Observer messages are display-only and never authorize writes to the active-session key or progression records.
