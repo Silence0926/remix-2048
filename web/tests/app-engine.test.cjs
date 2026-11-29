@@ -597,3 +597,101 @@ test("a stale Hammer callback cannot unlock a restarted round", () => {
   assert.equal(game.isAnimating, true);
   assert.equal(game.renderToolsCalled, undefined);
 });
+
+test("a terminal move does not start an animation after render detects game over", () => {
+  const game = Object.create(Game.prototype);
+  game.grid = [[2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+  game.size = 4;
+  game.score = 0;
+  game.stepsTaken = 0;
+  game.totalMerges = 0;
+  game.comboStreak = 0;
+  game.maxComboStreak = 0;
+  game.bestMoveScore = 0;
+  game.bestMoveTurn = 0;
+  game.modeName = "Classic";
+  game.gameOver = false;
+  game.getComboMultiplier = () => 1;
+  game.playSound = () => {};
+  game.evaluateTasks = () => {};
+  game.tickFrozenCells = () => {};
+  game.spawnNewTile = () => [0, 1];
+  game.renderAll = () => { game.gameOver = true; };
+  game.animateMoveFeedback = () => { game.animationStartedAfterGameOver = true; };
+
+  game.applyMoveResults({
+    moved: true,
+    newGrid: [[0, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+    mergedInMove: 0,
+    mergeHappened: false,
+    moveBaseScore: 0
+  }, {
+    grid: [[2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
+  });
+
+  assert.equal(game.animationStartedAfterGameOver, undefined);
+});
+
+test("a queued timer callback from the previous round cannot decrement the restarted round", () => {
+  const intervals = [];
+  const cleared = [];
+  sandbox.setInterval = (callback, delay) => {
+    intervals.push({ callback, delay, id: intervals.length + 1 });
+    return intervals.length;
+  };
+  sandbox.clearInterval = (id) => { cleared.push(id); };
+
+  const game = Object.create(Game.prototype);
+  Object.assign(game, {
+    timerGeneration: 0,
+    timerId: null,
+    gameOver: false,
+    modeName: "Timed",
+    isPaused: false,
+    remainingTime: 20,
+    renderModeStatus() {}
+  });
+
+  game.startTimer();
+  const oldCallback = intervals[0].callback;
+  game.stopTimer();
+  game.remainingTime = 20;
+  game.startTimer();
+  const newCallback = intervals[1].callback;
+
+  oldCallback();
+  assert.equal(game.remainingTime, 20);
+  assert.equal(game.timerId, 2);
+
+  newCallback();
+  assert.equal(game.remainingTime, 19);
+  assert.deepEqual(cleared, [1]);
+});
+
+test("a queued timer callback after game over cannot mutate the finished round", () => {
+  let callback;
+  sandbox.setInterval = (fn) => { callback = fn; return 77; };
+  sandbox.clearInterval = () => {};
+
+  const game = Object.create(Game.prototype);
+  Object.assign(game, {
+    timerGeneration: 0,
+    timerId: null,
+    gameOver: false,
+    modeName: "Timed",
+    isPaused: false,
+    remainingTime: 1,
+    renderModeStatus() {},
+    endGame() { this.gameOver = true; this.stopTimer(); }
+  });
+
+  game.startTimer();
+  callback();
+  assert.equal(game.remainingTime, 0);
+  assert.equal(game.gameOver, true);
+
+  const finishedTime = game.remainingTime;
+  callback();
+  assert.equal(game.remainingTime, finishedTime);
+});
+
