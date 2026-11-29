@@ -2546,6 +2546,35 @@ test("observer ownership blocks Timed-mode clock mutation and timer creation", (
   assert.equal(game.timerId, null);
 });
 
+test("runtime BroadcastChannel postMessage failure disables advisory messaging without throwing", () => {
+  const game = Object.create(Game.prototype);
+  let closed = 0;
+  game.sessionOwnership = "owner";
+  game.sessionOwnershipChannel = {
+    postMessage() { throw new Error("InvalidStateError: channel is closed"); },
+    close() { closed += 1; }
+  };
+
+  assert.equal(game.postSessionMessage({ type: "session-preview" }), false);
+  assert.equal(game.sessionOwnershipChannel, null);
+  assert.equal(game.sessionOwnership, "owner");
+  assert.equal(closed, 1);
+  assert.doesNotThrow(() => game.postSessionMessage({ type: "owner-releasing" }));
+});
+
+test("runtime BroadcastChannel failure does not disable the Web Locks owner", () => {
+  const game = Object.create(Game.prototype);
+  game.sessionOwnership = "owner";
+  game.sessionOwnershipChannel = { postMessage() { throw new Error("channel closed"); } };
+  game.sessionCoordinator = { state: "owner" };
+
+  game.postSessionMessage({ type: "owner-present" });
+
+  assert.equal(game.canMutateSession(), true);
+  assert.equal(game.sessionOwnership, "owner");
+  assert.equal(game.sessionCoordinator.state, "owner");
+});
+
 test("Web Locks synchronous request failures degrade to unsupported instead of rejecting", async () => {
   const coordinator = new SessionLockCoordinator({
     request() { throw new Error("SecurityError: Web Locks unavailable in this context"); }
