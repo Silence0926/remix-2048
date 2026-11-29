@@ -2500,3 +2500,28 @@ test("progression commit preserves the only verified primary when backup write f
   assert.equal(values.get("remix2048_progress_v2"), oldRaw);
   assert.equal(values.has("remix2048_progress_v2_backup"), false);
 });
+
+test("observer ownership blocks direct Hammer, Freeze and Undo engine calls", () => {
+  const game = makeStatefulGame([[2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  game.sessionOwnership = "observer";
+  game.sessionRecoveryBlocked = false;
+  game.hammerUses = 1;
+  game.freezeUses = 1;
+  game.lastState = game.snapshotState();
+  game.renderAll = () => {};
+  game.renderTools = () => {};
+  game.getCellNode = () => ({ classList: { add() {}, remove() {} } });
+
+  const originalGrid = game.grid.map((row) => row.slice());
+  const originalUndo = game.lastState;
+  game.useHammer(0, 0);
+  game.useFreeze(0, 0);
+  game.undoMove();
+
+  assert.deepEqual(game.grid, originalGrid);
+  assert.equal(game.hammerUses, 1);
+  assert.equal(game.freezeUses, 1);
+  assert.deepEqual(game.frozenCells, {});
+  assert.equal(game.lastState, originalUndo);
+});
+
