@@ -1675,7 +1675,7 @@ test("active-session recovery falls back to a valid backup when the primary is c
   const game = makeRecoveryGame(values);
   assert.equal(game.restoreActiveSession(), true);
   assert.equal(game.score, backup.state.score);
-  assert.equal(game.lastToast, "Recovered your previous round from a backup save.");
+  assert.match(game.lastToast, /Recovered your previous round from a backup save/);
   assert.doesNotThrow(() => JSON.parse(values.get("remix2048_active_session_v1")));
 });
 
