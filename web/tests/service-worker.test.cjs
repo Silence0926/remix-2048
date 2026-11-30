@@ -169,8 +169,9 @@ test("Service Worker matches cache-busted app assets by scoped pathname", async 
     waitUntil() {}
   });
   assert.ok(responsePromise, "a versioned app asset URL should be intercepted");
+  const response = await responsePromise;
   assert.equal(requestedUrl, "https://game.example/remix-2048/app.js?cache-bust=31");
-  assert.equal(await (await responsePromise).text(), "network asset");
+  assert.equal(await response.text(), "network asset");
 });
 
 test("Service Worker scope isolation keeps preview assets separate from production scope", async () => {
