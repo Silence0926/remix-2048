@@ -328,6 +328,46 @@ test("a timer tick while paused stops the timer without changing remaining time"
   assert.equal(cleared, 88);
 });
 
+test("Phase 56: hiding the document reconciles and saves Timed mode, then stops background polling", () => {
+  const calls = [];
+  const game = Object.create(Game.prototype);
+  Object.assign(game, {
+    modeName: "Timed",
+    gameOver: false,
+    isPaused: false,
+    sessionOwnership: "owner",
+    timerId: 123,
+    syncTimedClock() { calls.push("sync"); },
+    saveActiveSession() { calls.push("save"); },
+    stopTimer() { calls.push("stop"); this.timerId = null; },
+    startTimer() { calls.push("start"); this.timerId = 456; }
+  });
+  sandbox.document.visibilityState = "hidden";
+  assert.equal(game.handleVisibilityChange(), true);
+  assert.deepEqual(calls, ["sync", "save", "stop"]);
+  assert.equal(game.timerId, null);
+});
+
+test("Phase 56: showing the document reconciles the absolute deadline and restarts one timer", () => {
+  const calls = [];
+  const game = Object.create(Game.prototype);
+  Object.assign(game, {
+    modeName: "Timed",
+    gameOver: false,
+    isPaused: false,
+    sessionOwnership: "owner",
+    timerId: null,
+    syncTimedClock() { calls.push("sync"); },
+    saveActiveSession() { calls.push("save"); },
+    stopTimer() { calls.push("stop"); this.timerId = null; },
+    startTimer() { calls.push("start"); this.timerId = 456; }
+  });
+  sandbox.document.visibilityState = "visible";
+  assert.equal(game.handleVisibilityChange(), true);
+  assert.deepEqual(calls, ["sync", "save", "start"]);
+  assert.equal(game.timerId, 456);
+});
+
 test("stopping a running timer clears its interval exactly once", () => {
   let cleared = [];
   sandbox.clearInterval = (id) => { cleared.push(id); };
