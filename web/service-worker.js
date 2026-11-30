@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "remix2048-web-";
-const CACHE_NAME = `${CACHE_PREFIX}v26`;
+const CACHE_NAME = `${CACHE_PREFIX}v27`;
 const ASSETS = [
   "./",
   "./index.html",
