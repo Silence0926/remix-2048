@@ -254,14 +254,7 @@ class Remix2048Web {
 
     this.refs.playerName.value = this.playerName;
     this.bindEvents();
-    this.documentVisibilityHandler = () => {
-      if (this.modeName !== "Timed" || this.gameOver || this.isPaused) return;
-      this.syncTimedClock();
-      if (!this.gameOver && this.sessionOwnership === "owner") {
-        this.saveActiveSession();
-        if (document.visibilityState === "visible" && !this.timerId) this.startTimer();
-      }
-    };
+    this.documentVisibilityHandler = () => this.handleVisibilityChange();
     document.addEventListener("visibilitychange", this.documentVisibilityHandler);
     document.addEventListener("resume", () => this.resumeAfterSuspension());
     window.addEventListener("pagehide", () => this.handlePageHide());
@@ -379,6 +372,21 @@ class Remix2048Web {
       type: "owner-present", protocol: 1, ownerId: this.sessionOwnerId, sentAt: Date.now()
     });
     return this.publishSessionPreview();
+  }
+
+  handleVisibilityChange() {
+    if (this.modeName !== "Timed" || this.gameOver || this.isPaused) return false;
+    this.syncTimedClock();
+    if (this.gameOver || this.sessionOwnership !== "owner") return false;
+    this.saveActiveSession();
+    if (document.visibilityState === "visible") {
+      if (!this.timerId) this.startTimer();
+    } else {
+      // The absolute deadline continues to advance while hidden. Stop polling
+      // in the background; visibility restoration reconciles the deadline.
+      this.stopTimer();
+    }
+    return true;
   }
 
   resumeAfterSuspension() {
