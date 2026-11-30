@@ -11,7 +11,7 @@ const workerSource = fs.readFileSync(workerPath, "utf8");
 
 function createWorkerHarness(options = {}) {
   const handlers = new Map();
-  const cacheNames = options.cacheNames || ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v28", "unrelated-cache"];
+  const cacheNames = options.cacheNames || ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "unrelated-cache"];
   const cacheValues = new Map();
   const calls = { opened: [], deleted: [], added: [], claimed: 0, skipped: 0, puts: [] };
   const cache = {
