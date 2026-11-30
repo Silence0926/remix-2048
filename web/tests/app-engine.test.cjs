@@ -3328,3 +3328,60 @@ test("Phase 43: Web Audio resume failures and non-Promise return values are cont
     sandbox.window.webkitAudioContext = originalWebkitAudioContext;
   }
 });
+
+
+test("Phase 49: pending or observer sessions reject mode changes without mutating game state", () => {
+  for (const ownership of ["pending", "observer", "unsupported"]) {
+    const game = Object.create(Game.prototype);
+    game.sessionOwnership = ownership;
+    game.sessionRecoveryBlocked = false;
+    game.modeName = "Classic";
+    game.size = 4;
+    game.refs = {
+      mode: { value: "Timed" },
+      gridSize: { value: "6" }
+    };
+    let restarts = 0;
+    game.restartGame = () => { restarts += 1; };
+
+    game.changeMode();
+    assert.equal(game.modeName, "Classic", ownership + " must not change modeName");
+    assert.equal(game.refs.mode.value, "Classic", ownership + " mode selector is restored");
+    assert.equal(game.refs.gridSize.value, "4", ownership + " size selector is restored");
+    assert.equal(restarts, 0, ownership + " must not restart a game");
+  }
+});
+
+test("Phase 49: pending or observer sessions reject size changes and restore the authoritative size", () => {
+  for (const ownership of ["pending", "observer", "unsupported"]) {
+    const game = Object.create(Game.prototype);
+    game.sessionOwnership = ownership;
+    game.sessionRecoveryBlocked = false;
+    game.size = 5;
+    game.refs = { gridSize: { value: "6" } };
+    let restarts = 0;
+    game.restartGame = () => { restarts += 1; };
+
+    game.changeSize();
+    assert.equal(game.size, 5, ownership + " must preserve the active size");
+    assert.equal(game.refs.gridSize.value, "5", ownership + " size selector is restored");
+    assert.equal(restarts, 0, ownership + " must not restart a game");
+  }
+});
+
+test("Phase 49: an owning session can still change mode and size", () => {
+  const game = Object.create(Game.prototype);
+  game.sessionOwnership = "owner";
+  game.sessionRecoveryBlocked = false;
+  game.modeName = "Classic";
+  game.size = 4;
+  game.refs = { mode: { value: "Timed" }, gridSize: { value: "5" } };
+  let restarts = 0;
+  game.restartGame = () => { restarts += 1; };
+
+  game.changeMode();
+  assert.equal(game.modeName, "Timed");
+  assert.equal(restarts, 1);
+  game.changeSize();
+  assert.equal(restarts, 2);
+});
