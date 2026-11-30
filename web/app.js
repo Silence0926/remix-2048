@@ -767,7 +767,7 @@ class Remix2048Web {
 
     this.refs.restartBtn.addEventListener("click", () => this.restartGame());
     this.refs.playAgainBtn.addEventListener("click", () => this.restartGame());
-    this.refs.gameOverModal.addEventListener("keydown", (event) => {
+    if (this.refs.gameOverModal && this.refs.gameOverModal.addEventListener) this.refs.gameOverModal.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         event.preventDefault();
         return;
@@ -979,8 +979,8 @@ class Remix2048Web {
     this.isAnimating = false;
     this.refs.pauseMask.classList.add("hidden");
     this.refs.gameOverModal.classList.add("hidden");
-    this.refs.gameOverModal.setAttribute("aria-hidden", "true");
-    this.refs.main.inert = false;
+    if (this.refs.gameOverModal.setAttribute) this.refs.gameOverModal.setAttribute("aria-hidden", "true");
+    if (this.refs.main) this.refs.main.inert = false;
     this.tasksCompleted = 0;
     this.hammerUses = 2;
     this.freezeUses = 2;
@@ -1631,8 +1631,8 @@ class Remix2048Web {
     this.refs.finalCombo.textContent = "x" + (1 + Math.min(this.maxComboStreak, 7) * 0.2).toFixed(1);
     this.refs.finalSteps.textContent = String(this.stepsTaken);
     this.refs.finalTasks.textContent = this.tasksCompleted + " / " + this.tasks.length;
-    this.refs.main.inert = true;
-    this.refs.gameOverModal.setAttribute("aria-hidden", "false");
+    if (this.refs.main) this.refs.main.inert = true;
+    if (this.refs.gameOverModal.setAttribute) this.refs.gameOverModal.setAttribute("aria-hidden", "false");
     this.refs.gameOverModal.classList.remove("hidden");
     this.refs.playAgainBtn.focus();
     const activeSavesCleared = this.clearActiveSessionSaves();
