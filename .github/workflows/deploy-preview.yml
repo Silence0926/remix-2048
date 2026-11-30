@@ -1,5 +1,5 @@
 name: Deploy isolated redesign preview
-# Preview refresh marker: Phase 40 theme-specific sound profiles
+# Preview refresh marker: Phase 41 theme visual consistency and responsive polish
 
 on:
   push:
