@@ -3501,3 +3501,90 @@ test("Phase 50: Timed mode reconciles a long system-sleep gap against its absolu
   }
 });
 
+// Phase 51 — persistence fault injection at each completion commit boundary.
+
+test("Phase 51: primary progression write failure after successful backup preservation keeps journal and active saves", () => {
+  const completion = makePhase38Completion("phase51-primary-write-failure");
+  const seed = gamePlaceholderForPhase38();
+  const original = makeProgressEnvelopeForTest(seed, 6, 3);
+  const { game, values } = makePhase38StressGame([
+    ["remix2048_progress_v2", original],
+    ["remix2048_pending_completion_v1", JSON.stringify(completion)],
+    ["remix2048_active_session_v1", "active-primary"],
+    ["remix2048_active_session_backup_v1", "active-backup"]
+  ]);
+  game.storageSet = (key, value) => {
+    if (key === "remix2048_progress_v2") return false;
+    values.set(key, String(value));
+    return true;
+  };
+
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(game.sessionRecoveryBlocked, true);
+  assert.equal(values.get("remix2048_progress_v2"), original);
+  assert.equal(values.get("remix2048_progress_v2_backup"), original);
+  assert.equal(values.has("remix2048_pending_completion_v1"), true);
+  assert.equal(values.get("remix2048_active_session_v1"), "active-primary");
+  assert.equal(values.get("remix2048_active_session_backup_v1"), "active-backup");
+  assert.equal(game.readUnifiedProgress().stats.games, 3);
+});
+
+test("Phase 51: journal removal that reports success but leaves bytes blocks recovery", () => {
+  const completion = makePhase38Completion("phase51-silent-journal-remove");
+  const { game, values } = makePhase38StressGame([
+    ["remix2048_pending_completion_v1", JSON.stringify(completion)],
+    ["remix2048_active_session_v1", "active-primary"],
+    ["remix2048_active_session_backup_v1", "active-backup"]
+  ]);
+  game.storageRemove = (key) => {
+    if (key === "remix2048_pending_completion_v1") return true;
+    values.delete(key);
+    return true;
+  };
+
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(game.sessionRecoveryBlocked, true);
+  assert.equal(game.readUnifiedProgress().stats.games, 1);
+  assert.equal(values.has("remix2048_active_session_v1"), false);
+  assert.equal(values.has("remix2048_active_session_backup_v1"), false);
+  assert.equal(values.has("remix2048_pending_completion_v1"), true);
+
+  game.sessionRecoveryBlocked = false;
+  game.storageRemove = (key) => { values.delete(key); return true; };
+  assert.equal(game.recoverPendingRoundCompletion(), true);
+  assert.equal(game.readUnifiedProgress().stats.games, 1);
+  assert.equal(game.readUnifiedProgress().completedRoundIds.filter((id) => id === completion.id).length, 1);
+  assert.equal(values.has("remix2048_pending_completion_v1"), false);
+});
+
+test("Phase 51: three restart-equivalent recovery attempts commit one completion exactly once", () => {
+  const completion = makePhase38Completion("phase51-three-restarts");
+  const { game, values } = makePhase38StressGame([
+    ["remix2048_pending_completion_v1", JSON.stringify(completion)],
+    ["remix2048_active_session_v1", "active-primary"],
+    ["remix2048_active_session_backup_v1", "active-backup"]
+  ]);
+  let denyJournalRemoval = true;
+  game.storageRemove = (key) => {
+    if (key === "remix2048_pending_completion_v1" && denyJournalRemoval) return false;
+    values.delete(key);
+    return true;
+  };
+
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(game.readUnifiedProgress().stats.games, 1);
+  game.sessionRecoveryBlocked = false;
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(game.readUnifiedProgress().stats.games, 1);
+  denyJournalRemoval = false;
+  game.sessionRecoveryBlocked = false;
+  assert.equal(game.recoverPendingRoundCompletion(), true);
+
+  const progress = game.readUnifiedProgress();
+  assert.equal(progress.stats.games, 1);
+  assert.equal(progress.completedRoundIds.filter((id) => id === completion.id).length, 1);
+  assert.equal(values.has("remix2048_pending_completion_v1"), false);
+  assert.equal(values.has("remix2048_active_session_v1"), false);
+  assert.equal(values.has("remix2048_active_session_backup_v1"), false);
+});
+
