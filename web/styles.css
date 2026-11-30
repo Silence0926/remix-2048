@@ -8,7 +8,7 @@
   --surface-solid: #fffdfb;
   --surface-soft: #fff0e6;
   --ink: #382b36;
-  --ink-soft: #8b7884;
+  --ink-soft: #75616d;
   --line: rgba(117,79,97,.13);
   --accent: #f0788d;
   --accent-strong: #e85d7b;
@@ -21,17 +21,17 @@
 }
 html[data-theme="ocean"] {
   --bg:#effaff; --bg-deep:#d9f3fa; --surface:rgba(255,255,255,.84); --surface-solid:#fbfeff; --surface-soft:#e3f7fb;
-  --ink:#183b4c; --ink-soft:#638797; --line:rgba(36,112,139,.16); --accent:#54b9cf; --accent-strong:#2199b7; --accent-soft:#d4f3f8;
+  --ink:#183b4c; --ink-soft:#4c6d7b; --line:rgba(36,112,139,.16); --accent:#54b9cf; --accent-strong:#2199b7; --accent-soft:#d4f3f8;
   --board:#b8e0e7; --empty:rgba(255,255,255,.5); --shadow:0 18px 55px rgba(40,123,147,.13); --tile-text:#204e5d; --focus:#167c98;
 }
 html[data-theme="forest"] {
   --bg:#f4f8ee; --bg-deep:#e2edcf; --surface:rgba(255,255,255,.84); --surface-solid:#fdfff9; --surface-soft:#edf5e2;
-  --ink:#2c422d; --ink-soft:#758a6d; --line:rgba(71,111,65,.15); --accent:#91b86c; --accent-strong:#65994c; --accent-soft:#e2f0d5;
+  --ink:#2c422d; --ink-soft:#5c7055; --line:rgba(71,111,65,.15); --accent:#91b86c; --accent-strong:#65994c; --accent-soft:#e2f0d5;
   --board:#c9d9b8; --empty:rgba(255,255,255,.45); --shadow:0 18px 55px rgba(77,111,64,.12); --tile-text:#3d5838; --focus:#4e7f3c;
 }
 html[data-theme="sunset"] {
   --bg:#fff5ef; --bg-deep:#ffe0d0; --surface:rgba(255,255,255,.84); --surface-solid:#fffdfa; --surface-soft:#ffede3;
-  --ink:#4a2d35; --ink-soft:#99737a; --line:rgba(145,77,84,.15); --accent:#f49a75; --accent-strong:#e97865; --accent-soft:#ffe2d7;
+  --ink:#4a2d35; --ink-soft:#805c64; --line:rgba(145,77,84,.15); --accent:#f49a75; --accent-strong:#e97865; --accent-soft:#ffe2d7;
   --board:#edc4b8; --empty:rgba(255,255,255,.43); --shadow:0 18px 55px rgba(153,87,75,.13); --tile-text:#69434a; --focus:#b65d57;
 }
 html[data-theme="neon"] {
@@ -146,8 +146,8 @@ kbd { display:inline-grid;place-items:center;min-width:20px;height:20px;padding:
 .extra-title p { margin:2px 0 0;color:var(--ink-soft);font-size:.69rem; }
 .task-list { display:grid;gap:7px;margin:14px 0 0;padding:0;list-style:none;font-size:.76rem; }
 .task-list li { padding:7px 9px;border-radius:9px;background:var(--surface-soft); }
-.task-done { color:#55905e; }
-.task-failed { color:#bd6060;opacity:.75; }
+.task-done { color:#356c42; }
+.task-failed { color:#984444;opacity:1; }
 .tip-copy { margin:13px 0 0;color:var(--ink-soft);font-size:.78rem;line-height:1.65; }
 .legacy-records { margin-top:15px;padding:12px 14px;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--ink-soft);font-size:.75rem; }
 .legacy-records summary { cursor:pointer;font-weight:700; }
@@ -684,4 +684,28 @@ html[data-theme="neon"] .stat-combo.combo-ready strong { color:#5df4ff; }
 }
 @media (prefers-reduced-motion:reduce) {
   .result-card,.modal,.toast,.stat-combo,.achievement,.cell[data-value] { animation:none !important;transition:none !important; }
+}
+
+
+/* Phase 42: accessibility contrast and interaction states */
+:root { --focus: #87345f; }
+html[data-theme="ocean"] { --focus:#075c73; }
+html[data-theme="forest"] { --focus:#365f2b; }
+html[data-theme="sunset"] { --focus:#a84c42; }
+html[data-theme="neon"] { --focus:#d4c7ff; }
+.cell:focus-visible { outline:3px solid var(--focus);outline-offset:2px;z-index:3; }
+.action-button:focus-visible,.theme-button:focus-visible,.icon-button:focus-visible,
+.install-button:focus-visible,.play-again-button:focus-visible,
+.legacy-records summary:focus-visible,.footer a:focus-visible {
+  outline:3px solid var(--focus);outline-offset:3px;
+}
+.modal[aria-hidden="true"] { visibility:hidden; }
+.modal[aria-hidden="false"] { visibility:visible; }
+@media (forced-colors:active) {
+  .cell:focus-visible,.action-button:focus-visible,.theme-button:focus-visible,
+  .icon-button:focus-visible,.install-button:focus-visible,.play-again-button:focus-visible,
+  .legacy-records summary:focus-visible,.footer a:focus-visible {
+    outline:2px solid Highlight;forced-color-adjust:auto;
+  }
+  .cell.frozen { outline:3px dashed Highlight; }
 }
