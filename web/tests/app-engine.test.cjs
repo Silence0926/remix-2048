@@ -3129,3 +3129,31 @@ test("Phase 40: theme sound profiles respect mute and missing Web Audio", () => 
     sandbox.window.AudioContext = originalAudioContext;
   }
 });
+
+
+test("Phase 41: every theme has a distinct high-value tile progression and 2048 finish", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
+  for (const theme of ["candy", "ocean", "forest", "sunset", "neon"]) {
+    for (const value of ["128", "256", "512", "1024", "2048"]) {
+      assert.match(css, new RegExp('html\\[data-theme="' + theme + '"\\] \\.cell\\[data-value="' + value + '"\\]'),
+        theme + " high-value tile " + value);
+    }
+    assert.match(css, new RegExp('html\\[data-theme="' + theme + '"\\] \\.result-card'));
+    assert.match(css, new RegExp('html\\[data-theme="' + theme + '"\\] \\.result-score'));
+    assert.match(css, new RegExp('html\\[data-theme="' + theme + '"\\] \\.achievement\\.unlocked'));
+    assert.match(css, new RegExp('html\\[data-theme="' + theme + '"\\] \\.toast'));
+  }
+});
+
+test("Phase 41: small-screen result surfaces respect viewport and safe-area constraints", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
+  assert.match(css, /\.result-card\s*\{[^}]*max-height:\s*calc\(100vh\s*-\s*40px\)/s);
+  assert.match(css, /\.modal\s*\{[^}]*safe-area-inset-top/s);
+  assert.match(css, /@media\s*\(max-width:\s*620px\)[\s\S]*?\.result-card\s*\{[^}]*100dvh/s);
+  assert.match(css, /@media\s*\(max-width:\s*360px\)[\s\S]*?\.hud\s*\{[^}]*repeat\(2,minmax\(0,1fr\)\)/s);
+});
+
+test("Phase 41: reduced-motion preference suppresses result and feedback animation", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.result-card,.modal,.toast,.stat-combo,.achievement,.cell\[data-value\]\s*\{[^}]*animation:\s*none\s*!important/s);
+});
