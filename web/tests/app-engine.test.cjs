@@ -3588,3 +3588,68 @@ test("Phase 51: three restart-equivalent recovery attempts commit one completion
   assert.equal(values.has("remix2048_active_session_backup_v1"), false);
 });
 
+test("Phase 52: maximum retained progression payload remains explicitly bounded", () => {
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  const stats = {
+    games: Number.MAX_SAFE_INTEGER,
+    totalMoves: Number.MAX_SAFE_INTEGER,
+    bestScore: Number.MAX_SAFE_INTEGER,
+    bestTile: Number.MAX_SAFE_INTEGER,
+    totalScore: Number.MAX_SAFE_INTEGER,
+    bestCombo: Number.MAX_SAFE_INTEGER,
+    totalMerges: Number.MAX_SAFE_INTEGER
+  };
+  const history = Array.from({ length: 20 }, (_, index) => ({
+    at: "2026-11-30T12:34:56.789Z",
+    score: Number.MAX_SAFE_INTEGER,
+    mode: "Classic",
+    size: 6,
+    moves: Number.MAX_SAFE_INTEGER,
+    highestTile: Number.MAX_SAFE_INTEGER,
+    bestCombo: Number.MAX_SAFE_INTEGER,
+    merges: Number.MAX_SAFE_INTEGER,
+    tasksCompleted: Number.MAX_SAFE_INTEGER
+  }));
+  const completedRoundIds = Array.from({ length: 500 }, (_, index) =>
+    String(index).padStart(3, "0") + "-" + "x".repeat(124)
+  );
+  const payload = { stats, history, achievements: [], completedRoundIds };
+  assert.equal(game.validateProgressPayload(payload), true);
+
+  const envelope = {
+    version: 2,
+    revision: Number.MAX_SAFE_INTEGER,
+    checksum: game.checksumProgressPayload(payload),
+    data: payload
+  };
+  const serialized = JSON.stringify(envelope);
+  assert.ok(serialized.length < 80000, "maximum retained envelope should remain below 80,000 UTF-16 code units");
+  assert.equal(game.parseUnifiedProgress(serialized).data.completedRoundIds.length, 500);
+});
+
+test("Phase 52: progression rejects records beyond each retention boundary", () => {
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  const stats = {
+    games: 0, totalMoves: 0, bestScore: 0, bestTile: 0,
+    totalScore: 0, bestCombo: 0, totalMerges: 0
+  };
+  const base = { stats, history: [], achievements: [], completedRoundIds: [] };
+
+  assert.equal(game.validateProgressPayload({
+    ...base,
+    history: Array.from({ length: 21 }, () => ({
+      at: "2026-11-30T12:00:00.000Z", score: 0, mode: "Classic", size: 4,
+      moves: 0, highestTile: 0, bestCombo: 0, merges: 0, tasksCompleted: 0
+    }))
+  }), false);
+  assert.equal(game.validateProgressPayload({
+    ...base,
+    completedRoundIds: Array.from({ length: 501 }, (_, index) => "round-" + index)
+  }), false);
+  assert.equal(game.validateProgressPayload({
+    ...base,
+    completedRoundIds: ["x".repeat(129)]
+  }), false);
+});
