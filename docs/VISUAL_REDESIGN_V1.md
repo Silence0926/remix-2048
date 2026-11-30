@@ -907,3 +907,26 @@ The five theme choices are now treated as separate visual identities rather than
 - The Node.js suite uses controlled browser/API doubles. It does not execute Chromium, Edge, Firefox or Safari.
 - PWA installation prompts, real offline cold-start, Service Worker update activation, cache eviction, private browsing, browser storage policy, real audio output and multi-tab scheduling remain manual acceptance tasks.
 - No browser-engine compatibility certification or physical-device test is claimed.
+
+
+## Phase 44 — Service Worker Lifecycle & Offline Routing Regression Coverage
+
+### Scope delivered
+
+- Added a dedicated Node.js VM harness for the production Service Worker script. The harness supplies controlled Cache Storage, lifecycle events, client claiming, network responses and offline failures without requiring a browser runtime.
+- Added regression coverage for installation: the declared app-shell assets are precached and the worker requests activation.
+- Added activation coverage proving that only stale caches under the `remix2048-web-` namespace are removed; unrelated origin caches are preserved and the worker claims its clients.
+- Added request-isolation coverage proving that non-GET requests, API paths and cross-origin resources bypass the app-shell cache.
+- Added offline-routing coverage for cached static assets, navigation fallback to the cached app shell, and an explicit HTTP 503 response when a requested static asset is not cached and the network is unavailable.
+- No production Service Worker behavior, app-shell asset list, cache namespace or gameplay behavior was changed in this test-only phase.
+
+### Automated verification
+
+- Added `web/tests/service-worker.test.cjs` with five lifecycle and routing tests.
+- Existing GitHub Actions workflow already discovers all `web/tests/*.test.cjs` files, so the new suite runs alongside the game-engine tests without changing the workflow.
+- GitHub Actions passed on commit `70068bee5d3d4c67ed7099ef7eb61f8a0f1d2219`: 169 tests passed, 0 failed, 0 skipped; JavaScript syntax checks passed.
+
+### Verification boundaries
+
+- The VM harness validates the authored Service Worker logic against controlled API doubles. It does not install a worker in Chromium, Firefox or Safari, and it does not prove browser-specific Cache Storage quota, eviction, update activation timing, offline cold-start or PWA installation behavior.
+- Real-browser and physical-device PWA acceptance testing remains outstanding.
