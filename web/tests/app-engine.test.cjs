@@ -21,7 +21,8 @@ const sandbox = {
   },
   console
 };
-vm.runInNewContext(source + "\nglobalThis.__Remix2048Web = Remix2048Web;\nglobalThis.__RNG = RNG;\nglobalThis.__bindServiceWorkerRefresh = bindServiceWorkerRefresh;\nglobalThis.__prefersReducedMotion = prefersReducedMotion;\nglobalThis.__SessionLockCoordinator = SessionLockCoordinator;", sandbox);
+vm.runInNewContext(source + "\nglobalThis.__Remix2048Web = Remix2048Web;\nglobalThis.__RNG = RNG;\nglobalThis.__bindServiceWorkerRefresh = bindServiceWorkerRefresh;\nglobalThis.__prefersReducedMotion = prefersReducedMotion;
+globalThis.__getWebLocksManager = getWebLocksManager;\nglobalThis.__SessionLockCoordinator = SessionLockCoordinator;", sandbox);
 
 const Game = sandbox.__Remix2048Web;
 const RNGClass = sandbox.__RNG;
@@ -125,6 +126,18 @@ test("the random generator can restore its exact state", () => {
   assert.equal(rng.nextInt(), expected);
 });
 
+
+test("Web Locks capability detection handles missing, valid and throwing navigator access", () => {
+  assert.equal(sandbox.__getWebLocksManager(), null);
+  sandbox.navigator = { locks: { request() {} } };
+  assert.equal(sandbox.__getWebLocksManager(), sandbox.navigator.locks);
+  Object.defineProperty(sandbox, "navigator", {
+    configurable: true,
+    get() { throw new Error("restricted browser capability"); }
+  });
+  assert.equal(sandbox.__getWebLocksManager(), null);
+  delete sandbox.navigator;
+});
 
 test("storage helpers preserve values and safely handle blocked storage", () => {
   const game = Object.create(Game.prototype);
