@@ -11,7 +11,7 @@ const workerSource = fs.readFileSync(workerPath, "utf8");
 
 function createWorkerHarness(options = {}) {
   const handlers = new Map();
-  const cacheNames = options.cacheNames || ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29", "unrelated-cache"];
+  const cacheNames = options.cacheNames || ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29", "remix2048-web-v30", "unrelated-cache"];
   const cacheValues = new Map();
   const calls = { opened: [], deleted: [], added: [], claimed: 0, skipped: 0, puts: [] };
   const cache = {
@@ -61,9 +61,9 @@ test("Service Worker install precaches the declared app shell and requests activ
   const waiting = [];
   await harness.dispatch("install", { waitUntil(promise) { waiting.push(promise); } });
   await Promise.all(waiting);
-  assert.equal(harness.calls.opened[0], "remix2048-web-v30");
+  assert.equal(harness.calls.opened[0], "remix2048-web-v31");
   assert.deepEqual(harness.calls.added[0], [
-    "./", "./index.html", "./styles.css", "./app.js",
+    "./", "./index.html", "./styles.css", "./app.js", "./config.js",
     "./manifest.webmanifest", "./icons/icon-192.svg", "./icons/icon-512.svg"
   ]);
   assert.equal(harness.calls.skipped, 1);
@@ -74,7 +74,7 @@ test("Service Worker activation removes only stale caches in its own namespace",
   const waiting = [];
   await harness.dispatch("activate", { waitUntil(promise) { waiting.push(promise); } });
   await Promise.all(waiting);
-  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29"]);
+  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29", "remix2048-web-v30"]);
   assert.equal(harness.calls.claimed, 1);
 });
 
@@ -117,6 +117,21 @@ test("Service Worker serves cached app assets and falls back to the app shell fo
     waitUntil() {}
   });
   assert.equal(await (await navigationResponse).text(), "offline shell");
+});
+
+test("Service Worker treats the runtime configuration as a cached app-shell asset", async () => {
+  const harness = createWorkerHarness({
+    fetch: async () => { throw new Error("offline"); }
+  });
+  const configUrl = "https://game.example/remix-2048/config.js";
+  harness.cacheValues.set(configUrl, new Response('window.REMIX2048_API_BASE = "";', { status: 200 }));
+  let responsePromise;
+  await harness.dispatch("fetch", {
+    request: { method: "GET", mode: "cors", url: configUrl },
+    respondWith(promise) { responsePromise = promise; },
+    waitUntil() {}
+  });
+  assert.equal(await (await responsePromise).text(), 'window.REMIX2048_API_BASE = "";');
 });
 
 test("Service Worker returns an explicit 503 for uncached offline assets", async () => {
