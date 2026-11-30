@@ -11,7 +11,7 @@ const workerSource = fs.readFileSync(workerPath, "utf8");
 
 function createWorkerHarness(options = {}) {
   const handlers = new Map();
-  const cacheNames = options.cacheNames || ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29", "remix2048-web-v30", "remix2048-web-v31", "remix2048-web-v33", "unrelated-cache"];
+  const cacheNames = options.cacheNames || ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29", "remix2048-web-v30", "remix2048-web-v31", "remix2048-web-v32", "unrelated-cache"];
   const cacheValues = new Map();
   const calls = { opened: [], deleted: [], added: [], claimed: 0, skipped: 0, puts: [] };
   const cache = {
@@ -61,7 +61,7 @@ test("Service Worker install precaches the declared app shell and requests activ
   const waiting = [];
   await harness.dispatch("install", { waitUntil(promise) { waiting.push(promise); } });
   await Promise.all(waiting);
-  assert.equal(harness.calls.opened[0], "remix2048-web-v32");
+  assert.equal(harness.calls.opened[0], "remix2048-web-v33");
   assert.deepEqual(harness.calls.added[0], [
     "./", "./index.html", "./styles.css", "./app.js", "./config.js",
     "./manifest.webmanifest", "./icons/icon-192.svg", "./icons/icon-512.svg"
