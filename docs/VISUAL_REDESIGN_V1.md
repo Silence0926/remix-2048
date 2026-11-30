@@ -956,3 +956,34 @@ The five theme choices are now treated as separate visual identities rather than
 - SVG manifest icons are present at 192x192 and 512x512. Browser-specific icon acceptance and install UI presentation still require real-browser testing; PNG fallbacks may be considered if a target browser rejects SVG icons.
 - Service Worker update activation, offline cold-start, storage eviction, install banners and actual home-screen launch behavior remain unverified on physical browsers/devices.
 - No real-browser or physical-device PWA test is claimed in this phase.
+
+
+## Phase 46 — PWA Reliability & Data Recovery Audit
+
+### Active-round integrity
+
+- Added an FNV-1a integrity checksum to newly written active-round snapshots. The checksum covers the complete snapshot payload (including board, mode, timer, task state, RNG state and save timestamp), so structurally valid but altered/corrupted primary data is rejected.
+- Existing version-1 active-round snapshots without a checksum remain readable for backward compatibility. New writes always include the checksum.
+- Primary/backup recovery continues to validate copies independently. A checksum-invalid primary can fall back to a checksum-valid backup; the backup remains available if primary repair fails.
+- Bumped the app-shell Service Worker cache namespace to `remix2048-web-v28` for the changed application bundle.
+
+### Reliability review findings
+
+- Active-round snapshots are synchronously written and read back after board-changing render paths, including normal moves and Hammer/Freeze operations. Page lifecycle hooks add another best-effort save before suspension/pagehide. A hard process kill between a state mutation and its next synchronous save can still lose the most recent action; localStorage is not a transactional journal for every instruction.
+- Web Locks remains the sole writable-session authority. Observer tabs do not restore or write the active round or pending completion journal. BroadcastChannel is advisory and may fail without granting ownership to another tab.
+- Service Worker Cache Storage and game progression localStorage are separate stores. Updating/removing an app-shell cache does not itself erase localStorage progression. Browser “clear site data”, private-session teardown, profile deletion, storage eviction, or origin changes may remove both; if the browser removes localStorage, this app has no server-side copy from which to reconstruct it.
+- Timed-mode recovery subtracts wall-clock elapsed time from the saved deadline and does not grant free time after an offline interval. Other modes can restore an old valid snapshot paused.
+- Quota/security failures are contained and existing backup/journal fail-closed rules remain in force. The game cannot promise durable writes when the browser denies storage; a failed save must not be interpreted as a successful backup.
+- The Service Worker currently requests immediate activation and the page reloads once on controller change. This is safe against ordinary action loss because game mutations save synchronously in their render path, but a browser-level update during an in-flight script task cannot be simulated by the Node harness. No claim of browser-specific update timing validation is made.
+
+### Automated regression coverage
+
+- Added tests for active-round checksum generation, checksum mismatch rejection, fallback from a corrupted primary to a valid backup, backward compatibility with older checksum-free version-1 saves, and checksum presence on newly written snapshots.
+- Updated Service Worker lifecycle expectations to cache v28 and verify that all prior v25–v27 caches are removed while unrelated caches remain untouched.
+
+### Verification boundaries and remaining manual QA
+
+- Node.js VM tests validate deterministic corruption and storage-failure paths, not actual browser process termination, Cache Storage eviction, operating-system suspension, quota thresholds, private browsing, or cross-tab scheduling.
+- Clearing only the browser cache is distinct from clearing site data. Users should avoid “clear all site data” if they intend to preserve local-only game progression.
+- A browser-level test matrix is still required for Chrome/Edge/Firefox/Safari: abrupt process termination, update while a round is active, two tabs contending for ownership, offline reload, storage quota/permission changes, and clearing cache versus clearing site data.
+- No real-browser or physical-device QA is claimed in this phase.
