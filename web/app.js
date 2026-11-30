@@ -1044,10 +1044,22 @@ class Remix2048Web {
   }
 
   changeSize() {
+    if (!this.canMutateSession()) {
+      // A control can emit change while Web Locks ownership is still pending.
+      // Restore the authoritative game size instead of leaving a staged UI value.
+      this.refs.gridSize.value = String(this.size);
+      return;
+    }
     this.restartGame();
   }
 
   changeMode() {
+    if (!this.canMutateSession()) {
+      // Do not mutate modeName before the session lock has been acquired.
+      this.refs.mode.value = this.modeName;
+      this.refs.gridSize.value = String(this.size);
+      return;
+    }
     this.modeName = this.refs.mode.value;
     if (this.modeName === "Daily") {
       this.size = 4;
