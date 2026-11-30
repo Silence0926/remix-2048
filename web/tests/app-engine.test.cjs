@@ -1107,6 +1107,35 @@ test("active-session schema accepts a valid saved round", () => {
   assert.equal(game.validateActiveSession(makeActiveSession()), true);
 });
 
+test("active-session checksum detects valid-shape data corruption", () => {
+  const game = Object.create(Game.prototype);
+  const session = makeActiveSession();
+  session.checksum = game.checksumProgressPayload(session);
+  assert.equal(game.validateActiveSession(session), true);
+  session.state.score += 1;
+  assert.equal(game.validateActiveSession(session), false);
+});
+
+test("active-session recovery falls back to the intact backup when primary checksum fails", () => {
+  const game = makeRecoveryGame();
+  const backup = makeActiveSession();
+  backup.checksum = game.checksumProgressPayload(backup);
+  const primary = { ...backup, state: { ...backup.state, score: 999 } };
+  game.storageGet = (key) => key === "remix2048_active_session_v1"
+    ? JSON.stringify(primary)
+    : key === "remix2048_active_session_backup_v1" ? JSON.stringify(backup) : null;
+  const writes = new Map();
+  game.storageSet = (key, value) => { writes.set(key, String(value)); return true; };
+  assert.equal(game.restoreActiveSession(), true);
+  assert.equal(game.score, 4);
+  assert.equal(JSON.parse(writes.get("remix2048_active_session_v1")).checksum, backup.checksum);
+});
+
+test("legacy active-session snapshots without a checksum remain readable", () => {
+  const game = Object.create(Game.prototype);
+  assert.equal(game.validateActiveSession(makeActiveSession()), true);
+});
+
 test("active-session recovery rejects corrupt schemas and clears the invalid save", () => {
   const values = new Map([["remix2048_active_session_v1", JSON.stringify({ ...makeActiveSession(), state: { grid: [[2]] } })]]);
   const game = makeRecoveryGame(values);
@@ -1188,6 +1217,10 @@ test("active-session save writes a versioned snapshot and terminal rounds remove
   assert.equal(game.saveActiveSession(), true);
   const saved = JSON.parse(values.get("remix2048_active_session_v1"));
   assert.equal(saved.version, 1);
+  assert.equal(typeof saved.checksum, "string");
+  assert.equal(saved.checksum, game.checksumProgressPayload(Object.fromEntries(
+    Object.entries(saved).filter(([key]) => key !== "checksum")
+  )));
   assert.equal(saved.modeName, "Classic");
   game.gameOver = true;
   assert.equal(game.saveActiveSession(), false);
