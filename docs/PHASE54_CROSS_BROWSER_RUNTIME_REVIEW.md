@@ -48,7 +48,11 @@ The source-level review found no new gameplay/runtime defect requiring an applic
 2. A worker registered under `/preview/` matches preview assets but does not intercept production-root app assets.
 3. A same-origin file outside the explicit app-shell allowlist is not intercepted.
 
-The existing Web Locks, persistence, PWA and Service Worker suites continue to cover their previously documented failure cases. The final test count and CI status are recorded only after the branch-head workflow completes.
+The existing Web Locks, persistence, PWA and Service Worker suites continue to cover their previously documented failure cases. The final branch-head CI run completed successfully on commit `e029f53510535e79ac94c2f119dae163a4106881`: **196 passed, 0 failed, 0 skipped**, with JavaScript syntax checks passing ([run 46471555687](https://github.com/Silence0926/remix-2048/actions/runs/46471555687)).
+
+The initial cache-busted request test incorrectly expected the Cache API to match a query-bearing request against a query-free cache key. The test was corrected to verify the actual intended behavior: the scoped asset request is intercepted and its cache miss falls back to the network. The final run verifies this behavior without assuming `Cache.match()` ignores search parameters.
+
+The isolated preview deployment completed successfully ([run 46471412531](https://github.com/Silence0926/remix-2048/actions/runs/46471412531)); it does not change the production root.
 
 ## Not verified in this phase
 
@@ -70,4 +74,4 @@ The manual matrix in `docs/PHASE48_BROWSER_ACCEPTANCE.md` remains the acceptance
 - Service Worker cache namespace: `remix2048-web-v31` (unchanged).
 - Production root: unchanged.
 - PR #1: open, draft, unmerged.
-- Preview deployment: refresh and verify after CI completes.
+- Preview deployment: completed successfully; preview remains at https://silence0926.github.io/remix-2048/preview/.
