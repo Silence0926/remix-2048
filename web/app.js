@@ -917,18 +917,28 @@ class Remix2048Web {
   }
 
   async installApp() {
-    if (!this.deferredInstallPrompt) {
+    const installPrompt = this.deferredInstallPrompt;
+    if (!installPrompt || typeof installPrompt.prompt !== "function") {
       this.toast("Install not available in this browser now");
       return;
     }
 
-    this.deferredInstallPrompt.prompt();
-    const outcome = await this.deferredInstallPrompt.userChoice;
-    if (outcome.outcome === "accepted") {
-      this.toast("Install started");
-    }
+    // The browser's install prompt is single-use. Clear it before awaiting so
+    // repeated clicks cannot attempt to consume the same event twice.
     this.deferredInstallPrompt = null;
-    this.refs.installBtn.classList.add("hidden");
+    try {
+      await installPrompt.prompt();
+      const outcome = await installPrompt.userChoice;
+      if (outcome && outcome.outcome === "accepted") {
+        this.toast("Install started");
+      }
+    } catch {
+      this.toast("Install prompt could not be opened. Try your browser's install menu.");
+    } finally {
+      if (this.refs.installBtn && this.refs.installBtn.classList) {
+        this.refs.installBtn.classList.add("hidden");
+      }
+    }
   }
 
   applyTheme() {
