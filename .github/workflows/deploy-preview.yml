@@ -1,5 +1,5 @@
 name: Deploy isolated redesign preview
-# Preview refresh marker: Phase 46 active-round integrity and PWA recovery audit
+# Preview refresh marker: Phase 47 cross-browser capability and runtime reliability
 
 on:
   push:
