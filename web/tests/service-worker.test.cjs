@@ -33,7 +33,7 @@ function createWorkerHarness(options = {}) {
   };
   const self = {
     location: { origin: "https://game.example" },
-    registration: { scope: "https://game.example/remix-2048/" },
+    registration: { scope: options.scope || "https://game.example/remix-2048/" },
     clients: { async claim() { calls.claimed += 1; } },
     async skipWaiting() { calls.skipped += 1; },
     addEventListener(type, handler) { handlers.set(type, handler); }
@@ -147,4 +147,67 @@ test("Service Worker returns an explicit 503 for uncached offline assets", async
   const response = await responsePromise;
   assert.equal(response.status, 503);
   assert.match(await response.text(), /not available in the app cache/);
+});
+
+
+test("Service Worker matches app assets by scoped pathname while ignoring query strings", async () => {
+  const harness = createWorkerHarness({ fetch: async () => { throw new Error("offline"); } });
+  const cached = new Response("cached app code", { status: 200 });
+  harness.cacheValues.set("https://game.example/remix-2048/app.js", cached);
+  let responsePromise;
+  await harness.dispatch("fetch", {
+    request: {
+      method: "GET",
+      mode: "cors",
+      url: "https://game.example/remix-2048/app.js?cache-bust=31"
+    },
+    respondWith(promise) { responsePromise = promise; },
+    waitUntil() {}
+  });
+  assert.ok(responsePromise, "a versioned app asset URL should be intercepted");
+  assert.equal(await (await responsePromise).text(), "cached app code");
+});
+
+test("Service Worker scope isolation keeps preview assets separate from production scope", async () => {
+  const harness = createWorkerHarness({
+    scope: "https://game.example/remix-2048/preview/",
+    fetch: async () => { throw new Error("offline"); }
+  });
+  const previewAsset = "https://game.example/remix-2048/preview/app.js";
+  harness.cacheValues.set(previewAsset, new Response("preview app", { status: 200 }));
+  let previewResponse;
+  await harness.dispatch("fetch", {
+    request: { method: "GET", mode: "cors", url: previewAsset },
+    respondWith(promise) { previewResponse = promise; },
+    waitUntil() {}
+  });
+  assert.ok(previewResponse, "preview-scoped assets should be intercepted");
+  assert.equal(await (await previewResponse).text(), "preview app");
+
+  let productionAssetIntercepted = false;
+  await harness.dispatch("fetch", {
+    request: {
+      method: "GET",
+      mode: "cors",
+      url: "https://game.example/remix-2048/app.js"
+    },
+    respondWith() { productionAssetIntercepted = true; },
+    waitUntil() {}
+  });
+  assert.equal(productionAssetIntercepted, false, "preview worker must not claim production-root assets");
+});
+
+test("Service Worker does not intercept same-origin files outside its app-shell allowlist", async () => {
+  const harness = createWorkerHarness();
+  let intercepted = false;
+  await harness.dispatch("fetch", {
+    request: {
+      method: "GET",
+      mode: "cors",
+      url: "https://game.example/remix-2048/user-uploaded-data.json"
+    },
+    respondWith() { intercepted = true; },
+    waitUntil() {}
+  });
+  assert.equal(intercepted, false);
 });
