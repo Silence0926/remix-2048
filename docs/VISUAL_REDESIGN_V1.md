@@ -837,3 +837,27 @@ The five theme choices are now treated as separate visual identities rather than
 
 - Automated tests validate oscillator instructions and fail-safe behavior, not subjective sound quality on physical speakers/headphones.
 - Actual volume balance, browser autoplay/resume policy, and listening tests remain part of manual desktop/mobile QA.
+
+
+## Phase 41 — Theme Visual Consistency & Responsive Polish
+
+### Scope delivered
+
+- Added a clearer high-value tile ladder (128, 256, 512, 1024 and 2048) for each theme. The final 2048 tile receives a theme-specific finish and emphasis rather than sharing one generic highlight.
+- Styled the game-over result card, score panel, unlocked achievement rows and toast feedback to match each theme's visual language. Neon uses dark glass-like surfaces and cyan energy accents; the other themes use their own candy, water, botanical and sunset treatments.
+- Kept the existing game engine, tile values, score calculations, achievement data, and event flow unchanged.
+- Improved result-dialog scrolling and viewport sizing, including mobile dynamic viewport units and safe-area insets.
+- Added compact-screen HUD behavior for very narrow screens and protected long score/stat values from overflowing.
+- Extended reduced-motion handling to result dialogs and transient feedback surfaces.
+- Bumped the Service Worker cache namespace to v24 for the updated stylesheet.
+
+### Automated coverage
+
+- Added source-level checks for all five themes' high-value tile ladders and theme-specific result/achievement/toast surfaces.
+- Added checks for mobile dialog sizing, safe-area handling, narrow-screen HUD layout and reduced-motion suppression.
+- Existing game-engine and persistence regression tests remain unchanged.
+
+### Verification boundary
+
+- These tests verify authored CSS rules and responsive constraints, not screenshot rendering or subjective visual quality.
+- No interactive browser, physical mobile device, screen-reader or real audio QA is claimed. Those remain manual acceptance items.
