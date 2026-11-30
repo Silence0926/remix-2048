@@ -987,3 +987,28 @@ The five theme choices are now treated as separate visual identities rather than
 - Clearing only the browser cache is distinct from clearing site data. Users should avoid “clear all site data” if they intend to preserve local-only game progression.
 - A browser-level test matrix is still required for Chrome/Edge/Firefox/Safari: abrupt process termination, update while a round is active, two tabs contending for ownership, offline reload, storage quota/permission changes, and clearing cache versus clearing site data.
 - No real-browser or physical-device QA is claimed in this phase.
+
+
+## Phase 47 — Cross-Browser Capability Detection & Runtime Compatibility
+
+### Changes
+
+- Added guarded Web Locks capability detection. Access to `navigator.locks` is now isolated behind `getWebLocksManager()`, which safely handles missing `navigator`, missing Web Locks, and browser/security contexts where the capability getter itself throws.
+- The session coordinator continues to fail closed when Web Locks is unavailable. It does not substitute localStorage heartbeats or BroadcastChannel messages as a false lock, because those are not a safe exclusive ownership primitive.
+- Game shell initialization remains independent of Web Locks detection; unsupported browsers can still load the interface and receive the explicit read-only/unsupported notice rather than crashing during capability access.
+- Added deterministic regression tests for missing, available, and throwing Web Locks capability access.
+
+### Browser compatibility findings
+
+- Web Locks is the hard requirement for safe multi-tab write ownership. Browsers without it cannot safely participate in simultaneous writable sessions under the current design. A future compatibility path would need a genuinely exclusive transactional primitive (for example IndexedDB transactions), not a best-effort localStorage lease.
+- BroadcastChannel remains optional and advisory. Its absence removes live observer previews but does not grant write ownership.
+- Web Audio is optional and guarded; browsers that block audio or lack AudioContext retain silent gameplay.
+- `beforeinstallprompt` is not a universal PWA installation API. Browsers without it must use their native browser install/add-to-home-screen UI; the app does not falsely report that its own install prompt is available.
+- Service Worker registration is optional and guarded; the game shell still initializes if registration is unavailable or rejected. Offline functionality depends on a secure context and browser Service Worker support.
+- SVG icons, viewport safe-area handling, touch behavior, and PWA manifest acceptance still require manual device/browser verification.
+
+### Verification boundaries
+
+- Automated VM tests now exercise the capability-detection failure paths. They do not certify actual Safari/Firefox/Chrome/Edge behavior or browser version support.
+- No real browser session, assistive technology, physical device, or PWA installation test is claimed in this phase.
+- Cross-browser acceptance should explicitly test a Web Locks-capable browser for multi-tab ownership, and a browser without Web Locks for fail-closed behavior and clear user messaging.
