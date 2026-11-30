@@ -930,3 +930,29 @@ The five theme choices are now treated as separate visual identities rather than
 
 - The VM harness validates the authored Service Worker logic against controlled API doubles. It does not install a worker in Chromium, Firefox or Safari, and it does not prove browser-specific Cache Storage quota, eviction, update activation timing, offline cold-start or PWA installation behavior.
 - Real-browser and physical-device PWA acceptance testing remains outstanding.
+
+
+## Phase 45 — PWA Installation & Update Lifecycle Hardening
+
+### Findings and changes
+
+- The deferred `beforeinstallprompt` event is treated as a one-use capability. `installApp()` now captures and clears the event before awaiting, preventing repeated clicks from trying to consume the same prompt more than once.
+- The install flow now contains synchronous exceptions from `prompt()` and rejected prompt/user-choice promises. It reports a recoverable browser-menu fallback message instead of leaking an unhandled rejection. The install control is hidden in the finalization path; an accepted choice is the only outcome reported as an installation start.
+- The Web App Manifest now explicitly declares a relative app identity (`id: ./`), relative navigation scope (`scope: ./`), standalone display mode and generic icon purpose. The manifest theme color is aligned with the document's default theme-color metadata.
+- Added manifest/app-shell integrity tests: manifest identity and scope, standalone mode, icon files and intrinsic dimensions, manifest/icon precache coverage, and existence of every declared Service Worker app-shell asset.
+- Added install-prompt tests for accepted, dismissed, missing, synchronous-throw and rejected-promise paths.
+- Bumped the Service Worker app-shell cache namespace to `remix2048-web-v27` because `app.js` and the manifest changed. Updated lifecycle test expectations to verify both prior cache versions are removed and the current cache is retained.
+
+### Automated verification
+
+- Added `web/tests/pwa.test.cjs` with seven PWA manifest and install lifecycle tests.
+- Updated `web/tests/service-worker.test.cjs` for cache v27 lifecycle expectations.
+- GitHub Actions passed on commit `36157d1a5c01513981922797297199a7653a0929`: 176 tests passed, 0 failed, 0 skipped; JavaScript syntax checks passed.
+
+### Verification boundaries
+
+- The test suite validates manifest structure and authored install-prompt behavior, not browser installability certification.
+- The `beforeinstallprompt` event is browser-specific and is not consistently exposed by Firefox or Safari. Those browsers may require users to use their own browser menu or share/add-to-home-screen flow; the app does not claim to provide a custom install prompt everywhere.
+- SVG manifest icons are present at 192x192 and 512x512. Browser-specific icon acceptance and install UI presentation still require real-browser testing; PNG fallbacks may be considered if a target browser rejects SVG icons.
+- Service Worker update activation, offline cold-start, storage eviction, install banners and actual home-screen launch behavior remain unverified on physical browsers/devices.
+- No real-browser or physical-device PWA test is claimed in this phase.
