@@ -127,6 +127,7 @@ test("the random generator can restore its exact state", () => {
 
 
 test("Web Locks capability detection handles missing, valid and throwing navigator access", () => {
+  const originalDescriptor = Object.getOwnPropertyDescriptor(sandbox, "navigator");
   assert.equal(sandbox.__getWebLocksManager(), null);
   sandbox.navigator = { locks: { request() {} } };
   assert.equal(sandbox.__getWebLocksManager(), sandbox.navigator.locks);
@@ -135,7 +136,7 @@ test("Web Locks capability detection handles missing, valid and throwing navigat
     get() { throw new Error("restricted browser capability"); }
   });
   assert.equal(sandbox.__getWebLocksManager(), null);
-  delete sandbox.navigator;
+  Object.defineProperty(sandbox, "navigator", originalDescriptor);
 });
 
 test("storage helpers preserve values and safely handle blocked storage", () => {
