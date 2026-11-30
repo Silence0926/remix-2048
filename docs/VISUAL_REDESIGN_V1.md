@@ -965,7 +965,7 @@ The five theme choices are now treated as separate visual identities rather than
 - Added an FNV-1a integrity checksum to newly written active-round snapshots. The checksum covers the complete snapshot payload (including board, mode, timer, task state, RNG state and save timestamp), so structurally valid but altered/corrupted primary data is rejected.
 - Existing version-1 active-round snapshots without a checksum remain readable for backward compatibility. New writes always include the checksum.
 - Primary/backup recovery continues to validate copies independently. A checksum-invalid primary can fall back to a checksum-valid backup; the backup remains available if primary repair fails.
-- Bumped the app-shell Service Worker cache namespace to `remix2048-web-v28` for the changed application bundle.
+- Bumped the app-shell Service Worker cache namespace to `remix2048-web-v29` for the changed application bundle.
 
 ### Reliability review findings
 
@@ -990,6 +990,8 @@ The five theme choices are now treated as separate visual identities rather than
 
 
 ## Phase 47 — Cross-Browser Capability Detection & Runtime Compatibility
+
+- Bumped the app-shell cache namespace to `remix2048-web-v29` because `app.js` changed.
 
 ### Changes
 
