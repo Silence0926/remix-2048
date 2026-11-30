@@ -884,3 +884,26 @@ The five theme choices are now treated as separate visual identities rather than
 
 - Automated contrast checks cover declared secondary text and task-status foreground/background pairs, not every tile gradient, icon, border or decorative element.
 - Automated tests do not replace a full WCAG 2.2 AA audit. Screen-reader announcements, real keyboard navigation, browser inert behavior, forced-colors mode, zoom/reflow and human visual inspection still require manual acceptance testing.
+
+
+## Phase 43 — Cross-Browser Compatibility & Progressive Enhancement
+
+### Compatibility fixes
+
+- Extracted reduced-motion preference detection into a guarded capability helper. If `matchMedia` is missing or throws, animation timing falls back to the normal non-reduced profile rather than interrupting a move.
+- Hardened optional Web Audio resume handling. A missing resume method, a synchronous exception, a rejected Promise, or a non-Promise return value cannot escape the sound-effects boundary and interrupt gameplay.
+- Hardened Service Worker startup. Registration is attempted only when the API and its `register` method exist; both synchronous access/registration failures and asynchronous registration rejection are contained. The game still initializes when offline/PWA support is unavailable.
+- Kept Web Locks as the only authority for writable session ownership. BroadcastChannel remains advisory; no localStorage lease or unsafe writable fallback was introduced.
+- Kept offline caching optional. Failure to register a Service Worker does not imply that offline startup is available, and this phase does not claim offline behavior has been browser-tested.
+
+### Automated regression coverage
+
+- Added tests for absent, throwing, matching and non-matching `matchMedia` implementations.
+- Added Web Audio resume fault-injection tests for synchronous failure and non-Promise return values.
+- Existing Web Locks unsupported/rejection, BroadcastChannel failure, storage failure and audio-unavailable tests remain in place.
+
+### Verification boundaries
+
+- The Node.js suite uses controlled browser/API doubles. It does not execute Chromium, Edge, Firefox or Safari.
+- PWA installation prompts, real offline cold-start, Service Worker update activation, cache eviction, private browsing, browser storage policy, real audio output and multi-tab scheduling remain manual acceptance tasks.
+- No browser-engine compatibility certification or physical-device test is claimed.
