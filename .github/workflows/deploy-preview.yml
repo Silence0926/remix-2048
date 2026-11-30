@@ -1,5 +1,5 @@
 name: Deploy isolated redesign preview
-# Preview refresh marker: Phase 47 cross-browser capability and runtime reliability
+# Preview refresh marker: Phase 49 session initialization and input integrity audit
 
 on:
   push:
