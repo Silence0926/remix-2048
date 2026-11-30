@@ -1,5 +1,5 @@
 name: Deploy isolated redesign preview
-# Preview refresh marker: Phase 50 lifecycle stress audit — refresh isolated preview
+# Preview refresh marker: Phase 51 persistence fault injection audit — refresh isolated preview
 
 on:
   push:
