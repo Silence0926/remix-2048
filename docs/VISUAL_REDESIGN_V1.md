@@ -1014,3 +1014,13 @@ The five theme choices are now treated as separate visual identities rather than
 - Automated VM tests now exercise the capability-detection failure paths. They do not certify actual Safari/Firefox/Chrome/Edge behavior or browser version support.
 - No real browser session, assistive technology, physical device, or PWA installation test is claimed in this phase.
 - Cross-browser acceptance should explicitly test a Web Locks-capable browser for multi-tab ownership, and a browser without Web Locks for fail-closed behavior and clear user messaging.
+
+
+## Phase 48 — Real-Browser Acceptance Readiness
+
+- Added `docs/PHASE48_BROWSER_ACCEPTANCE.md`, a structured desktop and mobile acceptance matrix covering core gameplay, theme persistence, round recovery, Timed-mode wall-clock recovery, Web Locks ownership, offline app-shell routing, Service Worker updates, storage restrictions and PWA installation.
+- Confirmed the public preview endpoint returned HTTP 200 on 2026-11-30. Page metadata and extracted game content were readable, including the declared responsive viewport and default theme color.
+- A remote interactive-browser attempt exceeded its execution timeout. No interactive gameplay, console, viewport, multi-tab, offline, installation or device result is marked as passed.
+- Current status is **acceptance readiness / partial reachability check**, not cross-browser certification. Chrome, Edge, Firefox, Safari and physical mobile-device execution remain pending.
+- No application runtime files changed in this phase; the Service Worker cache namespace remains `remix2048-web-v29`.
+- No production deployment or PR merge was performed.
