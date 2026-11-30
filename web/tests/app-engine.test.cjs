@@ -21,7 +21,7 @@ const sandbox = {
   },
   console
 };
-vm.runInNewContext(source + "\nglobalThis.__Remix2048Web = Remix2048Web;\nglobalThis.__RNG = RNG;\nglobalThis.__bindServiceWorkerRefresh = bindServiceWorkerRefresh;\nglobalThis.__SessionLockCoordinator = SessionLockCoordinator;", sandbox);
+vm.runInNewContext(source + "\nglobalThis.__Remix2048Web = Remix2048Web;\nglobalThis.__RNG = RNG;\nglobalThis.__bindServiceWorkerRefresh = bindServiceWorkerRefresh;\nglobalThis.__prefersReducedMotion = prefersReducedMotion;\nglobalThis.__SessionLockCoordinator = SessionLockCoordinator;", sandbox);
 
 const Game = sandbox.__Remix2048Web;
 const RNGClass = sandbox.__RNG;
@@ -3213,4 +3213,72 @@ test("Phase 42: interactive tile and game controls expose accessible state", () 
   assert.match(app, /this\.refs\.hammerBtn\.setAttribute\("aria-pressed"/);
   assert.match(app, /this\.refs\.freezeBtn\.setAttribute\("aria-pressed"/);
   assert.match(fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8"), /id="score" aria-live="polite"/);
+});
+
+
+test("Phase 43: reduced-motion detection safely degrades when matchMedia is absent or throws", () => {
+  const original = sandbox.window.matchMedia;
+  try {
+    sandbox.window.matchMedia = undefined;
+    assert.equal(sandbox.__prefersReducedMotion(), false);
+    sandbox.window.matchMedia = () => { throw new Error("media query unavailable"); };
+    assert.equal(sandbox.__prefersReducedMotion(), false);
+    sandbox.window.matchMedia = () => ({ matches: true });
+    assert.equal(sandbox.__prefersReducedMotion(), true);
+    sandbox.window.matchMedia = () => ({ matches: false });
+    assert.equal(sandbox.__prefersReducedMotion(), false);
+  } finally {
+    sandbox.window.matchMedia = original;
+  }
+});
+
+test("Phase 43: missing reduced-motion support does not prevent the animation policy from resolving", () => {
+  const original = sandbox.window.matchMedia;
+  try {
+    sandbox.window.matchMedia = undefined;
+    assert.doesNotThrow(() => sandbox.__prefersReducedMotion());
+  } finally {
+    sandbox.window.matchMedia = original;
+  }
+});
+
+test("Phase 43: Web Audio resume failures and non-Promise return values are contained", () => {
+  const originalAudioContext = sandbox.window.AudioContext;
+  const originalWebkitAudioContext = sandbox.window.webkitAudioContext;
+  class FakeAudioContext {
+    constructor(resumeBehavior) {
+      this.state = "suspended";
+      this.currentTime = 0;
+      this.destination = {};
+      this.resume = resumeBehavior;
+    }
+    createOscillator() {
+      return {
+        type: "",
+        frequency: { setValueAtTime() {} },
+        connect() {},
+        start() {},
+        stop() {}
+      };
+    }
+    createGain() {
+      return {
+        gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        connect() {}
+      };
+    }
+  }
+  const game = Object.create(Game.prototype);
+  game.isMuted = false;
+  game.themes = ["candy"];
+  game.themeIndex = 0;
+  try {
+    game.audioContext = new FakeAudioContext(() => { throw new Error("resume denied"); });
+    assert.doesNotThrow(() => game.playSound("merge"));
+    game.audioContext = new FakeAudioContext(() => undefined);
+    assert.doesNotThrow(() => game.playSound("merge"));
+  } finally {
+    sandbox.window.AudioContext = originalAudioContext;
+    sandbox.window.webkitAudioContext = originalWebkitAudioContext;
+  }
 });
