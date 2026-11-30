@@ -23,6 +23,18 @@ function prefersReducedMotion() {
   }
 }
 
+function getWebLocksManager() {
+  // Access to navigator.locks can be absent or throw in restricted contexts.
+  // Never let capability detection prevent the game shell from initializing.
+  try {
+    if (typeof navigator === "undefined") return null;
+    const lockManager = navigator.locks;
+    return lockManager && typeof lockManager.request === "function" ? lockManager : null;
+  } catch {
+    return null;
+  }
+}
+
 function hashString(input) {
   let h = 2166136261 >>> 0;
   for (let i = 0; i < input.length; i += 1) {
@@ -262,7 +274,7 @@ class Remix2048Web {
 
   async initializeSessionOwnership() {
     const generation = ++this.ownershipInitGeneration;
-    const coordinator = new SessionLockCoordinator(navigator.locks);
+    const coordinator = new SessionLockCoordinator(getWebLocksManager());
     this.sessionCoordinator = coordinator;
     const ownsSession = await coordinator.acquire();
     if (generation !== this.ownershipInitGeneration) {
