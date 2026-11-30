@@ -14,6 +14,15 @@ const TILE_COLORS = {
   2048: "#c68d2e"
 };
 
+function prefersReducedMotion() {
+  if (typeof window.matchMedia !== "function") return false;
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches === true;
+  } catch {
+    return false;
+  }
+}
+
 function hashString(input) {
   let h = 2166136261 >>> 0;
   for (let i = 0; i < input.length; i += 1) {
@@ -1516,7 +1525,9 @@ class Remix2048Web {
     try {
       if (!this.audioContext) this.audioContext = new AudioContextClass();
       const context = this.audioContext;
-      if (context.state === "suspended") context.resume().catch(() => {});
+      if (context.state === "suspended" && typeof context.resume === "function") {
+        Promise.resolve(context.resume()).catch(() => {});
+      }
       const patterns = {
         toggle: [660], spawn: [420], merge: [520, 680], combo: [520, 660, 820],
         hammer: [300, 180], freeze: [740, 920], achievement: [660, 830, 1040], gameOver: [440, 330, 220]
@@ -2306,7 +2317,7 @@ class Remix2048Web {
       void this.refs.combo.parentElement.offsetWidth;
       this.refs.combo.parentElement.classList.add("combo-active");
     }
-    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 40 : 230;
+    const duration = prefersReducedMotion() ? 40 : 230;
     const generation = this.animationGeneration;
     window.setTimeout(() => {
       if (generation !== this.animationGeneration) return;
@@ -2337,11 +2348,17 @@ function bindServiceWorkerRefresh(serviceWorker, reloadPage) {
 }
 
 window.addEventListener("DOMContentLoaded", () => {
-  if ("serviceWorker" in navigator) {
-    bindServiceWorkerRefresh(navigator.serviceWorker, () => window.location.reload());
-    navigator.serviceWorker.register("./service-worker.js").catch(() => {
-      // Silent fail for unsupported/private contexts.
-    });
+  try {
+    if ("serviceWorker" in navigator && navigator.serviceWorker &&
+        typeof navigator.serviceWorker.register === "function") {
+      bindServiceWorkerRefresh(navigator.serviceWorker, () => window.location.reload());
+      Promise.resolve(navigator.serviceWorker.register("./service-worker.js")).catch(() => {
+        // Offline/PWA support is optional; online gameplay must still start.
+      });
+    }
+  } catch {
+    // Some restricted contexts throw synchronously while accessing or registering.
+    // Offline/PWA support is optional; online gameplay must still start.
   }
   // eslint-disable-next-line no-new
   new Remix2048Web();
