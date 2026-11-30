@@ -1,5 +1,5 @@
 name: Deploy isolated redesign preview
-# Preview refresh marker: Phase 42 visual quality and accessibility audit
+# Preview refresh marker: Phase 43 cross-browser compatibility and progressive enhancement
 
 on:
   push:
