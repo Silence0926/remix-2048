@@ -571,6 +571,11 @@ class Remix2048Web {
 
   validateActiveSession(session) {
     if (!session || typeof session !== "object" || Array.isArray(session) || session.version !== 1) return false;
+    if (session.checksum !== undefined) {
+      if (typeof session.checksum !== "string") return false;
+      const { checksum, ...payload } = session;
+      if (this.checksumProgressPayload(payload) !== checksum) return false;
+    }
     if (!Number.isInteger(session.size) || session.size < 3 || session.size > 6) return false;
     if (!["Classic", "Timed", "Steps", "Daily"].includes(session.modeName)) return false;
     if (session.modeName === "Daily" && session.size !== 4) return false;
@@ -633,6 +638,9 @@ class Remix2048Web {
       modeName: this.modeName,
       state: this.snapshotState()
     };
+    // New snapshots carry an integrity checksum. Older v1 snapshots without
+    // one remain readable for backward compatibility.
+    session.checksum = this.checksumProgressPayload(session);
     const serialized = JSON.stringify(session);
     const previousRaw = this.storageGet(this.getActiveSessionKey());
     if (this.lastStorageReadSucceeded === false) {
