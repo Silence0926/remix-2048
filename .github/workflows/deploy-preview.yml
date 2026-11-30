@@ -1,5 +1,5 @@
 name: Deploy isolated redesign preview
-# Preview refresh marker: Phase 45 PWA installation and update lifecycle hardening
+# Preview refresh marker: Phase 46 active-round integrity and PWA recovery audit
 
 on:
   push:
