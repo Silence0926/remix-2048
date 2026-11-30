@@ -27,7 +27,7 @@ function createWorkerHarness(options = {}) {
     }
   };
   const caches = {
-    async open(name) { calls.opened.push(name); return cache; },
+    async open(name) { calls.opened.push(name); if (options.openError) throw options.openError; return cache; },
     async keys() { return cacheNames.slice(); },
     async delete(name) { calls.deleted.push(name); return true; }
   };
@@ -216,4 +216,70 @@ test("Service Worker does not intercept same-origin files outside its app-shell 
     waitUntil() {}
   });
   assert.equal(intercepted, false);
+});
+
+
+test("Service Worker falls back to the network when Cache Storage cannot be opened", async () => {
+  let fetched = 0;
+  const harness = createWorkerHarness({
+    openError: new Error("Cache Storage blocked"),
+    fetch: async () => {
+      fetched += 1;
+      return new Response("online game asset", { status: 200 });
+    }
+  });
+  let responsePromise;
+  await harness.dispatch("fetch", {
+    request: {
+      method: "GET",
+      mode: "cors",
+      url: "https://game.example/remix-2048/app.js"
+    },
+    respondWith(promise) { responsePromise = promise; },
+    waitUntil() {}
+  });
+  const response = await responsePromise;
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "online game asset");
+  assert.equal(fetched, 1);
+});
+
+test("Service Worker returns an explicit offline response when both Cache Storage and network fail", async () => {
+  const harness = createWorkerHarness({
+    openError: new Error("Cache Storage blocked"),
+    fetch: async () => { throw new Error("network offline"); }
+  });
+  let responsePromise;
+  await harness.dispatch("fetch", {
+    request: {
+      method: "GET",
+      mode: "cors",
+      url: "https://game.example/remix-2048/app.js"
+    },
+    respondWith(promise) { responsePromise = promise; },
+    waitUntil() {}
+  });
+  const response = await responsePromise;
+  assert.equal(response.status, 503);
+  assert.match(await response.text(), /not available in the app cache/);
+});
+
+test("Service Worker still serves the network response when Cache Storage writes fail", async () => {
+  const harness = createWorkerHarness({
+    fetch: async () => new Response("network despite cache write failure", { status: 200 })
+  });
+  harness.cache.put = async () => { throw new Error("quota exceeded"); };
+  let responsePromise;
+  await harness.dispatch("fetch", {
+    request: {
+      method: "GET",
+      mode: "cors",
+      url: "https://game.example/remix-2048/app.js"
+    },
+    respondWith(promise) { responsePromise = promise; },
+    waitUntil(promise) { promise.catch(() => {}); }
+  });
+  const response = await responsePromise;
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "network despite cache write failure");
 });
