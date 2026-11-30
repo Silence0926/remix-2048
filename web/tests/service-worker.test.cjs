@@ -1,0 +1,135 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const vm = require("node:vm");
+
+const workerPath = path.join(__dirname, "..", "service-worker.js");
+const workerSource = fs.readFileSync(workerPath, "utf8");
+
+function createWorkerHarness(options = {}) {
+  const handlers = new Map();
+  const cacheNames = options.cacheNames || ["remix2048-web-v25", "remix2048-web-v26", "unrelated-cache"];
+  const cacheValues = new Map();
+  const calls = { opened: [], deleted: [], added: [], claimed: 0, skipped: 0, puts: [] };
+  const cache = {
+    async addAll(assets) { calls.added.push(Array.from(assets)); },
+    async match(request) {
+      const key = typeof request === "string" ? request : request.url;
+      return cacheValues.get(key) || null;
+    },
+    async put(request, response) {
+      const key = typeof request === "string" ? request : request.url;
+      cacheValues.set(key, response);
+      calls.puts.push(key);
+    }
+  };
+  const caches = {
+    async open(name) { calls.opened.push(name); return cache; },
+    async keys() { return cacheNames.slice(); },
+    async delete(name) { calls.deleted.push(name); return true; }
+  };
+  const self = {
+    location: { origin: "https://game.example" },
+    registration: { scope: "https://game.example/remix-2048/" },
+    clients: { async claim() { calls.claimed += 1; } },
+    async skipWaiting() { calls.skipped += 1; },
+    addEventListener(type, handler) { handlers.set(type, handler); }
+  };
+  const context = {
+    self, caches, URL, Promise, Response,
+    fetch: options.fetch || (async () => new Response("network", { status: 200 }))
+  };
+  vm.runInNewContext(workerSource, context, { filename: "service-worker.js" });
+  return {
+    handlers, calls, cacheValues, cache,
+    async dispatch(type, event) {
+      const handler = handlers.get(type);
+      assert.equal(typeof handler, "function", type + " listener is registered");
+      handler(event);
+      if (event.waiting) await Promise.all(event.waiting);
+      if (event.response) return event.response;
+      return undefined;
+    }
+  };
+}
+
+test("Service Worker install precaches the declared app shell and requests activation", async () => {
+  const harness = createWorkerHarness();
+  const waiting = [];
+  await harness.dispatch("install", { waitUntil(promise) { waiting.push(promise); } });
+  await Promise.all(waiting);
+  assert.equal(harness.calls.opened[0], "remix2048-web-v26");
+  assert.deepEqual(harness.calls.added[0], [
+    "./", "./index.html", "./styles.css", "./app.js",
+    "./manifest.webmanifest", "./icons/icon-192.svg", "./icons/icon-512.svg"
+  ]);
+  assert.equal(harness.calls.skipped, 1);
+});
+
+test("Service Worker activation removes only stale caches in its own namespace", async () => {
+  const harness = createWorkerHarness();
+  const waiting = [];
+  await harness.dispatch("activate", { waitUntil(promise) { waiting.push(promise); } });
+  await Promise.all(waiting);
+  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v25"]);
+  assert.equal(harness.calls.claimed, 1);
+});
+
+test("Service Worker bypasses non-GET, API and cross-origin requests", async () => {
+  const harness = createWorkerHarness();
+  for (const request of [
+    { method: "POST", mode: "cors", url: "https://game.example/remix-2048/app.js" },
+    { method: "GET", mode: "cors", url: "https://game.example/api/scores" },
+    { method: "GET", mode: "cors", url: "https://cdn.example/app.js" }
+  ]) {
+    let responded = false;
+    await harness.dispatch("fetch", {
+      request,
+      respondWith() { responded = true; },
+      waitUntil() {}
+    });
+    assert.equal(responded, false, request.url + " must bypass the app cache");
+  }
+});
+
+test("Service Worker serves cached app assets and falls back to the app shell for offline navigation", async () => {
+  const harness = createWorkerHarness({
+    fetch: async () => { throw new Error("offline"); }
+  });
+  const cachedAsset = new Response("cached stylesheet", { status: 200 });
+  harness.cacheValues.set("https://game.example/remix-2048/styles.css", cachedAsset);
+  let assetResponse;
+  await harness.dispatch("fetch", {
+    request: { method: "GET", mode: "cors", url: "https://game.example/remix-2048/styles.css" },
+    respondWith(promise) { assetResponse = promise; },
+    waitUntil() {}
+  });
+  assert.equal(await (await assetResponse).text(), "cached stylesheet");
+
+  harness.cacheValues.set("./index.html", new Response("offline shell", { status: 200 }));
+  let navigationResponse;
+  await harness.dispatch("fetch", {
+    request: { method: "GET", mode: "navigate", url: "https://game.example/remix-2048/deep-link" },
+    respondWith(promise) { navigationResponse = promise; },
+    waitUntil() {}
+  });
+  assert.equal(await (await navigationResponse).text(), "offline shell");
+});
+
+test("Service Worker returns an explicit 503 for uncached offline assets", async () => {
+  const harness = createWorkerHarness({
+    fetch: async () => { throw new Error("offline"); }
+  });
+  let responsePromise;
+  await harness.dispatch("fetch", {
+    request: { method: "GET", mode: "cors", url: "https://game.example/remix-2048/styles.css" },
+    respondWith(promise) { responsePromise = promise; },
+    waitUntil() {}
+  });
+  const response = await responsePromise;
+  assert.equal(response.status, 503);
+  assert.match(await response.text(), /not available in the app cache/);
+});
