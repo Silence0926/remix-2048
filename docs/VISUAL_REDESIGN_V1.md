@@ -861,3 +861,26 @@ The five theme choices are now treated as separate visual identities rather than
 
 - These tests verify authored CSS rules and responsive constraints, not screenshot rendering or subjective visual quality.
 - No interactive browser, physical mobile device, screen-reader or real audio QA is claimed. Those remain manual acceptance items.
+
+
+## Phase 42 — Visual Quality & Accessibility Audit
+
+### Findings and changes
+
+- Darkened the theme-specific secondary text tokens in Candy, Ocean, Forest and Sunset for improved readability on their light page backgrounds. Neon retains its light-on-dark token.
+- Darkened completed/failed task status text and removed opacity reduction from the failed state.
+- Added consistent visible keyboard focus treatment for board cells and primary interactive controls, plus a forced-colors focus fallback.
+- Added accessible names to each board cell, including its value, row/column position and frozen state. The board references its keyboard instruction text and can receive focus after a new round begins.
+- The round-end dialog now has an explicit accessible description and hidden-state semantics. While it is open, the application main region becomes inert; Tab navigation is trapped within the dialog and Escape does not dismiss a completed-round result. Starting a new round restores the application and moves focus to the board.
+- Added pressed-state semantics for Pause, Hammer and Freeze controls, and a polite announcement for the changing score.
+
+### Automated verification
+
+- Added WCAG contrast-ratio checks for all five themes' secondary text tokens and task status colors (4.5:1 minimum for normal text).
+- Added checks for board-cell accessible labels, dialog semantics/focus containment hooks and pressed-state attributes.
+- Game rules and persistence formats were not changed.
+
+### Verification boundary
+
+- Automated contrast checks cover declared secondary text and task-status foreground/background pairs, not every tile gradient, icon, border or decorative element.
+- Automated tests do not replace a full WCAG 2.2 AA audit. Screen-reader announcements, real keyboard navigation, browser inert behavior, forced-colors mode, zoom/reflow and human visual inspection still require manual acceptance testing.
