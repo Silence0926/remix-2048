@@ -1,5 +1,5 @@
 name: Deploy isolated redesign preview
-# Preview refresh marker: Phase 49 session initialization and input integrity audit
+# Preview refresh marker: Phase 49 retry after transient Pages artifact metadata failure
 
 on:
   push:
