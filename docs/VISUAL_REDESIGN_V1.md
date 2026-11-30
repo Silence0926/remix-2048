@@ -1024,3 +1024,13 @@ The five theme choices are now treated as separate visual identities rather than
 - Current status is **acceptance readiness / partial reachability check**, not cross-browser certification. Chrome, Edge, Firefox, Safari and physical mobile-device execution remain pending.
 - No application runtime files changed in this phase; the Service Worker cache namespace remains `remix2048-web-v29`.
 - No production deployment or PR merge was performed.
+
+
+## Phase 49 — Session Initialization & Input Integrity
+
+- Audited the asynchronous Web Locks initialization boundary and found that `changeMode()` assigned the requested mode before the ownership guard in `restartGame()`; `changeSize()` also left a staged select value visible when the session was not writable.
+- Updated both change handlers to check session ownership before mutating authoritative state. Pending, observer, unsupported and recovery-blocked sessions restore the selectors to the current game state and do not restart the round.
+- Added three regression tests for pending/observer/unsupported mode and size changes, plus the owning-session success path.
+- Bumped the Service Worker app-shell cache namespace from v29 to v30 because `app.js` changed; updated lifecycle tests to verify stale v25–v29 cleanup without deleting unrelated caches.
+- Detailed audit: `docs/PHASE49_SESSION_INITIALIZATION_AUDIT.md`.
+- Automated verification is being run against the final branch head. Real-browser timing and cross-tab tests remain pending under Phase 48.
