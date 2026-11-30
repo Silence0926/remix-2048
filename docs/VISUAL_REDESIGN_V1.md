@@ -1034,3 +1034,15 @@ The five theme choices are now treated as separate visual identities rather than
 - Bumped the Service Worker app-shell cache namespace from v29 to v30 because `app.js` changed; updated lifecycle tests to verify stale v25–v29 cleanup without deleting unrelated caches.
 - Detailed audit: `docs/PHASE49_SESSION_INITIALIZATION_AUDIT.md`.
 - Automated verification is being run against the final branch head. Real-browser timing and cross-tab tests remain pending under Phase 48.
+
+## Phase 56 — Runtime Lifecycle & Recovery Consistency
+
+- Audited Timed-mode interval behavior across document visibility changes, suspension/resume events, pagehide/BFCache restoration, and the absolute wall-clock deadline.
+- Found that the visibility handler reconciled the deadline and saved state when a tab became hidden, but left the one-second polling interval running. This caused avoidable background wakeups and repeated storage writes while the browser throttled the tab.
+- Extracted the visibility transition into handleVisibilityChange(). On hide, the owner synchronizes the absolute deadline, persists the active round, and stops the interval. On return to visible, it synchronizes the same deadline, persists the reconciled state, and starts one interval if needed. The deadline is never paused or extended by hiding the tab; an expired round still ends immediately on visibility restoration.
+- Added two deterministic regression tests for hidden-tab timer shutdown and visible-tab timer restart. Existing generation-token tests continue to protect against queued callbacks from a stopped timer mutating a later timer session.
+- Bumped the Service Worker app-shell cache namespace from remix2048-web-v32 to remix2048-web-v33 because app.js changed. Updated Service Worker lifecycle tests to verify v25–v32 cleanup while preserving unrelated caches.
+- Service Worker source review confirmed: installation precaches the versioned app shell before activation completes; activation removes only caches in the app's own namespace and claims clients; the page registers its controllerchange reload listener before registration; the reload is guarded to happen once. Cache Storage failures remain isolated from online fetches, and offline fallback remains best-effort.
+- Session lifecycle review confirmed that pagehide persists best-effort and releases the Web Lock even if persistence fails; BFCache pageshow.persisted starts a fresh ownership attempt; stale asynchronous ownership acquisitions are invalidated by the initialization generation; BroadcastChannel remains advisory and is not used to grant ownership.
+- Verification boundary: Node.js VM tests validate the authored visibility/timer and Service Worker behavior against controlled doubles. They do not establish browser scheduling, actual battery impact, real Cache Storage update timing, BFCache behavior, crash recovery, or multi-tab lock behavior in Chromium/Firefox/Safari. No interactive browser or physical-device acceptance is claimed.
+- No backend, leaderboard, progression schema, or production-root files were changed. PR #1 remains draft and unmerged.
