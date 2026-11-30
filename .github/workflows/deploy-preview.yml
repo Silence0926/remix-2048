@@ -1,5 +1,5 @@
 name: Deploy isolated redesign preview
-# Preview refresh marker: Phase 52 storage quota and retention audit — refresh isolated preview
+# Preview refresh marker: Phase 53 offline runtime configuration fix — refresh isolated preview
 
 on:
   push:
