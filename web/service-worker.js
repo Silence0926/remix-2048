@@ -48,20 +48,37 @@ self.addEventListener("fetch", (event) => {
   if (!isNavigation && !isAppAssetRequest(event.request)) return;
 
   event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    const cached = await cache.match(event.request);
-    if (cached) return cached;
+    // Cache Storage is an optimization, never a prerequisite for online gameplay.
+    // Restricted/private contexts and quota failures must fall through to network.
+    let cache = null;
+    try {
+      cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(event.request);
+      if (cached) return cached;
+    } catch {
+      cache = null;
+    }
 
     try {
       const response = await fetch(event.request);
       if (response && (response.ok || response.type === "opaque")) {
-        event.waitUntil(cache.put(event.request, response.clone()).catch(() => {}));
+        try {
+          if (!cache) cache = await caches.open(CACHE_NAME);
+          event.waitUntil(cache.put(event.request, response.clone()).catch(() => {}));
+        } catch {
+          // Cache writes are best-effort; return the successful network response.
+        }
       }
       return response;
     } catch {
       if (isNavigation) {
-        const fallback = await cache.match("./index.html");
-        if (fallback) return fallback;
+        try {
+          if (!cache) cache = await caches.open(CACHE_NAME);
+          const fallback = await cache.match("./index.html");
+          if (fallback) return fallback;
+        } catch {
+          // Without readable Cache Storage there is no offline shell fallback.
+        }
       }
       return new Response("Offline: this resource is not available in the app cache.", {
         status: 503,
