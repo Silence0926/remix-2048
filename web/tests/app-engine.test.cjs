@@ -3385,3 +3385,119 @@ test("Phase 49: an owning session can still change mode and size", () => {
   game.changeSize();
   assert.equal(restarts, 2);
 });
+
+// Phase 50 — session lifecycle and recovery stress audit.
+
+test("Phase 50: Web Lock ownership remains exclusive across 32 rapid handoff rounds", async () => {
+  let held = false;
+  let acquisitions = 0;
+  const lockManager = {
+    request(name, options, callback) {
+      assert.equal(name, "remix2048-active-session-v1");
+      assert.equal(options.mode, "exclusive");
+      assert.equal(options.ifAvailable, true);
+      const lock = held ? null : { name };
+      if (lock) {
+        held = true;
+        acquisitions += 1;
+      }
+      return Promise.resolve().then(() => callback(lock)).finally(() => {
+        if (lock) held = false;
+      });
+    }
+  };
+
+  for (let round = 0; round < 32; round += 1) {
+    const contenders = Array.from({ length: 8 }, () => new SessionLockCoordinator(lockManager));
+    const results = await Promise.all(contenders.map((coordinator) => coordinator.acquire()));
+    assert.equal(results.filter(Boolean).length, 1, `round ${round} must have exactly one owner`);
+    const ownerIndex = results.findIndex(Boolean);
+    assert.equal(contenders[ownerIndex].state, "owner");
+    assert.ok(results.every((owned, index) =>
+      owned ? contenders[index].state === "owner" : contenders[index].state === "observer"
+    ));
+    assert.equal(contenders[ownerIndex].release(), true);
+    await contenders[ownerIndex].requestPromise;
+    assert.equal(held, false, `round ${round} must release its lock`);
+  }
+
+  assert.equal(acquisitions, 32);
+});
+
+test("Phase 50: a released coordinator can reacquire after a complete lock handoff", async () => {
+  let held = false;
+  const lockManager = {
+    request(name, options, callback) {
+      const lock = held ? null : { name };
+      if (lock) held = true;
+      return Promise.resolve().then(() => callback(lock)).finally(() => {
+        if (lock) held = false;
+      });
+    }
+  };
+  const coordinator = new SessionLockCoordinator(lockManager);
+
+  assert.equal(await coordinator.acquire(), true);
+  assert.equal(coordinator.release(), true);
+  await coordinator.requestPromise;
+  assert.equal(coordinator.state, "released");
+
+  assert.equal(await coordinator.acquire(), true);
+  assert.equal(coordinator.state, "owner");
+  assert.equal(coordinator.release(), true);
+  await coordinator.requestPromise;
+  assert.equal(held, false);
+});
+
+test("Phase 50: pagehide releases ownership even when the final persistence attempt fails", () => {
+  const game = Object.create(Game.prototype);
+  let released = 0;
+  let announcements = 0;
+  Object.assign(game, {
+    sessionOwnership: "owner",
+    sessionOwnerId: "owner-save-failure",
+    ownershipInitGeneration: 4,
+    sessionCoordinator: { release() { released += 1; } },
+    sessionOwnershipChannel: { postMessage(message) {
+      assert.equal(message.type, "owner-releasing");
+      announcements += 1;
+    } },
+    persistBeforeSuspension() { return false; }
+  });
+
+  assert.equal(game.handlePageHide(), true);
+  assert.equal(released, 1, "the browser lifecycle must not retain a lock after pagehide");
+  assert.equal(announcements, 1);
+  assert.equal(game.sessionOwnership, "released");
+  assert.equal(game.ownershipInitGeneration, 5);
+});
+
+test("Phase 50: Timed mode reconciles a long system-sleep gap against its absolute deadline", () => {
+  const originalNow = Date.now;
+  let now = originalNow();
+  Date.now = () => now;
+  try {
+    const game = Object.create(Game.prototype);
+    Object.assign(game, {
+      sessionOwnership: "owner",
+      sessionRecoveryBlocked: false,
+      modeName: "Timed",
+      isPaused: false,
+      gameOver: false,
+      timerDeadline: now + 90 * 1000,
+      remainingTime: 90,
+      renderModeStatus() {},
+      publishSessionPreview() {},
+      endGame(reason) { this.gameOver = true; this.endReason = reason; }
+    });
+
+    now += 3 * 60 * 60 * 1000;
+    game.syncTimedClock();
+    assert.equal(game.remainingTime, 0);
+    assert.equal(game.gameOver, true);
+    assert.equal(game.endReason, "Time is up");
+  } finally {
+    Date.now = originalNow;
+  }
+});
+
