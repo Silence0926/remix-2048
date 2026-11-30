@@ -128,6 +128,7 @@ class SessionLockCoordinator {
 class Remix2048Web {
   constructor() {
     this.refs = {
+      main: document.getElementById("appMain"),
       score: document.getElementById("score"),
       combo: document.getElementById("combo"),
       steps: document.getElementById("steps"),
@@ -766,6 +767,20 @@ class Remix2048Web {
 
     this.refs.restartBtn.addEventListener("click", () => this.restartGame());
     this.refs.playAgainBtn.addEventListener("click", () => this.restartGame());
+    this.refs.gameOverModal.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(this.refs.gameOverModal.querySelectorAll("button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex=\"-1\"])"))
+        .filter((element) => !element.closest(".hidden"));
+      if (!focusable.length) { event.preventDefault(); return; }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    });
     this.refs.undoBtn.addEventListener("click", () => this.undoMove());
     this.refs.pauseBtn.addEventListener("click", () => this.togglePause());
     this.refs.muteBtn.addEventListener("click", () => this.toggleMute());
@@ -964,6 +979,8 @@ class Remix2048Web {
     this.isAnimating = false;
     this.refs.pauseMask.classList.add("hidden");
     this.refs.gameOverModal.classList.add("hidden");
+    this.refs.gameOverModal.setAttribute("aria-hidden", "true");
+    this.refs.main.inert = false;
     this.tasksCompleted = 0;
     this.hammerUses = 2;
     this.freezeUses = 2;
@@ -1012,6 +1029,7 @@ class Remix2048Web {
         const cell = document.createElement("button");
         cell.className = "cell";
         cell.type = "button";
+        cell.setAttribute("aria-label", this.getCellAccessibleLabel(0, r, c, false));
         cell.dataset.row = String(r);
         cell.dataset.col = String(c);
         cell.addEventListener("click", () => this.onCellClick(r, c));
@@ -1023,6 +1041,12 @@ class Remix2048Web {
   getCellNode(r, c) {
     const index = r * this.size + c;
     return this.refs.board.children[index];
+  }
+
+  getCellAccessibleLabel(value, row, column, frozen) {
+    const position = `row ${row + 1}, column ${column + 1}`;
+    if (value === 0) return `Empty cell, ${position}`;
+    return `${value} tile, ${position}${frozen ? ", frozen" : ""}`;
   }
 
   keyForPos(r, c) {
@@ -1607,6 +1631,8 @@ class Remix2048Web {
     this.refs.finalCombo.textContent = "x" + (1 + Math.min(this.maxComboStreak, 7) * 0.2).toFixed(1);
     this.refs.finalSteps.textContent = String(this.stepsTaken);
     this.refs.finalTasks.textContent = this.tasksCompleted + " / " + this.tasks.length;
+    this.refs.main.inert = true;
+    this.refs.gameOverModal.setAttribute("aria-hidden", "false");
     this.refs.gameOverModal.classList.remove("hidden");
     this.refs.playAgainBtn.focus();
     const activeSavesCleared = this.clearActiveSessionSaves();
@@ -2161,7 +2187,9 @@ class Remix2048Web {
         const node = this.getCellNode(r, c);
         node.textContent = val === 0 ? "" : String(val);
         node.dataset.value = String(val);
-        node.classList.toggle("frozen", this.isFrozen(r, c));
+        const frozen = this.isFrozen(r, c);
+        node.setAttribute("aria-label", this.getCellAccessibleLabel(val, r, c, frozen));
+        node.classList.toggle("frozen", frozen);
       }
     }
   }
@@ -2189,6 +2217,9 @@ class Remix2048Web {
     this.refs.hammerBtn.textContent = `Hammer (${this.hammerUses})`;
     this.refs.freezeBtn.textContent = `Freeze (${this.freezeUses})`;
     this.refs.pauseBtn.textContent = this.isPaused ? "Resume" : "Pause";
+    this.refs.pauseBtn.setAttribute("aria-pressed", String(this.isPaused));
+    this.refs.hammerBtn.setAttribute("aria-pressed", String(this.selectedTool === "hammer"));
+    this.refs.freezeBtn.setAttribute("aria-pressed", String(this.selectedTool === "freeze"));
     this.refs.muteBtn.textContent = this.isMuted ? "Sound Off" : "Sound On";
     this.refs.muteBtn.setAttribute("aria-label", this.isMuted ? "Enable sound" : "Mute sound");
 
