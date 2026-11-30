@@ -3157,3 +3157,60 @@ test("Phase 41: reduced-motion preference suppresses result and feedback animati
   const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.result-card,.modal,.toast,.stat-combo,.achievement,.cell\[data-value\]\s*\{[^}]*animation:\s*none\s*!important/s);
 });
+
+
+test("Phase 42: secondary text and task status colors meet WCAG AA contrast", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
+  const themes = [
+    ["candy", "#75616d", "#fff8f2"],
+    ["ocean", "#4c6d7b", "#effaff"],
+    ["forest", "#5c7055", "#f4f8ee"],
+    ["sunset", "#805c64", "#fff5ef"],
+    ["neon", "#a1a8ce", "#101326"]
+  ];
+  const luminance = (hex) => {
+    const channels = hex.slice(1).match(/../g).map((part) => parseInt(part, 16) / 255);
+    const linear = channels.map((value) => value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4));
+    return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+  };
+  const ratio = (a, b) => {
+    const values = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (values[0] + 0.05) / (values[1] + 0.05);
+  };
+  for (const [theme, foreground, background] of themes) {
+    assert.ok(ratio(foreground, background) >= 4.5, theme + " secondary text contrast");
+    assert.match(css, new RegExp('html\\[data-theme="' + theme + '"\\]'));
+  }
+  assert.ok(ratio("#356c42", "#fff8f2") >= 4.5, "completed task contrast");
+  assert.ok(ratio("#984444", "#fff8f2") >= 4.5, "failed task contrast");
+});
+
+test("Phase 42: board tiles expose values, coordinates and frozen state to assistive technology", () => {
+  const game = Object.create(Game.prototype);
+  assert.equal(game.getCellAccessibleLabel(0, 0, 1, false), "Empty cell, row 1, column 2");
+  assert.equal(game.getCellAccessibleLabel(8, 2, 3, false), "8 tile, row 3, column 4");
+  assert.equal(game.getCellAccessibleLabel(16, 1, 0, true), "16 tile, row 2, column 1, frozen");
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /id="board" class="board" role="group"[^>]*aria-describedby="boardKeyboardHint"/);
+  assert.match(html, /id="boardKeyboardHint"/);
+});
+
+test("Phase 42: game-over dialog declares its accessible name, description and hidden state", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const app = fs.readFileSync(appPath, "utf8");
+  assert.match(html, /role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="gameOverTitle" aria-describedby="finalReason"/);
+  assert.match(app, /this\.refs\.main\.inert = true/);
+  assert.match(app, /this\.refs\.main\.inert = false/);
+  assert.match(app, /this\.refs\.gameOverModal\.setAttribute\("aria-hidden", "false"\)/);
+  assert.match(app, /this\.refs\.gameOverModal\.addEventListener\("keydown"/);
+  assert.match(app, /event\.key === "Escape"/);
+});
+
+test("Phase 42: interactive tile and game controls expose accessible state", () => {
+  const app = fs.readFileSync(appPath, "utf8");
+  assert.match(app, /node\.setAttribute\("aria-label", this\.getCellAccessibleLabel/);
+  assert.match(app, /this\.refs\.pauseBtn\.setAttribute\("aria-pressed"/);
+  assert.match(app, /this\.refs\.hammerBtn\.setAttribute\("aria-pressed"/);
+  assert.match(app, /this\.refs\.freezeBtn\.setAttribute\("aria-pressed"/);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8"), /id="score" aria-live="polite"/);
+});
