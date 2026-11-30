@@ -29,7 +29,7 @@ The Service Worker script changed, so the app-shell cache namespace was bumped f
 
 ## Verification
 
-The branch-head CI result is recorded after the final commit completes. The VM harness verifies deterministic exception paths; it does not prove browser-vendor-specific Cache Storage behavior or actual quota exhaustion.
+The runtime and regression-test changes passed CI on commit `b734b8110bb37684741785ed31ee346d0a090dc6`: **199 passed, 0 failed, 0 skipped**, with JavaScript syntax checks passing ([run 46471865678](https://github.com/Silence0926/remix-2048/actions/runs/46471865678)). The documentation-only follow-up commit does not alter those tested runtime files. The VM harness verifies deterministic exception paths; it does not prove browser-vendor-specific Cache Storage behavior or actual quota exhaustion.
 
 ## Still pending
 
