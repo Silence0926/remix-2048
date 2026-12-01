@@ -4141,3 +4141,76 @@ test("Phase 65: invalid v3 primary falls back to a valid v2 backup without losin
   assert.equal(game.readUnifiedProgress().stats.bestScore, 256);
   assert.equal(game.getLocalPersonalRecords().byModeSize["Classic:4"], null);
 });
+
+
+// Phase 66 — personal-record HUD context and presentation guards.
+test("Phase 66: HUD record lookup isolates the selected mode, size and Daily seed", () => {
+  const game = Object.create(Game.prototype);
+  const records = game.createEmptyPersonalRecords();
+  records.byModeSize["Classic:5"] = { score: 800, at: "2026-12-01T10:00:00.000Z", highestTile: 256, moves: 24, bestCombo: 4 };
+  records.byModeSize["Timed:5"] = { score: 300, at: "2026-12-01T10:00:00.000Z", highestTile: 64, moves: 20, bestCombo: 2 };
+  records.dailyByDate = [
+    { date: 20261201, score: 450, at: "2026-12-01T10:00:00.000Z", highestTile: 128, moves: 19, bestCombo: 3 },
+    { date: 20261202, score: 500, at: "2026-12-02T10:00:00.000Z", highestTile: 128, moves: 18, bestCombo: 3 }
+  ];
+  game.getLocalPersonalRecords = () => records;
+  game.modeName = "Classic";
+  game.size = 5;
+  assert.equal(game.getCurrentPersonalRecord().score, 800);
+  game.modeName = "Timed";
+  assert.equal(game.getCurrentPersonalRecord().score, 300);
+  game.modeName = "Steps";
+  assert.equal(game.getCurrentPersonalRecord(), null);
+  game.modeName = "Daily";
+  game.dailySeed = 20261201;
+  assert.equal(game.getCurrentPersonalRecord().score, 450);
+  assert.equal(game.getCurrentPersonalRecordLabel(), "Daily · 20261201");
+});
+
+test("Phase 66: HUD renders the active category best instead of the global aggregate", () => {
+  const game = Object.create(Game.prototype);
+  const classes = { toggle() {} };
+  Object.assign(game, {
+    score: 12, stepsTaken: 3, comboStreak: 0, modeName: "Timed", size: 6,
+    refs: {
+      score: { textContent: "" }, combo: { textContent: "", parentElement: { classList: classes } },
+      steps: { textContent: "" }, best: { textContent: "" }, bestContext: { textContent: "" }
+    },
+    getComboMultiplier: () => 1,
+    getCurrentPersonalRecord: () => ({ score: 777 }),
+    getCurrentPersonalRecordLabel: () => "Timed · 6×6"
+  });
+  game.renderStats();
+  assert.equal(game.refs.best.textContent, "777");
+  assert.equal(game.refs.bestContext.textContent, "Timed · 6×6");
+});
+
+test("Phase 66: Progress summary keeps the all-mode global best label distinct", () => {
+  const game = Object.create(Game.prototype);
+  const created = [];
+  const makeNode = () => ({
+    className: "", textContent: "", children: [], append(...nodes) { this.children.push(...nodes); }
+  });
+  const oldDocument = sandbox.document;
+  sandbox.document = { createElement() { const node = makeNode(); created.push(node); return node; } };
+  try {
+    Object.assign(game, {
+      refs: {
+        localStats: { innerHTML: "", children: [], appendChild(node) { this.children.push(node); } },
+        achievementList: { innerHTML: "", children: [], appendChild(node) { this.children.push(node); } },
+        gameHistory: { innerHTML: "", children: [], appendChild(node) { this.children.push(node); } },
+        personalRecords: { innerHTML: "", children: [], appendChild(node) { this.children.push(node); } }
+      },
+      getLocalStats: () => ({ games: 1, totalMoves: 4, bestScore: 900, bestTile: 128, totalScore: 900, bestCombo: 2, totalMerges: 5 }),
+      getLocalPersonalRecords: () => game.createEmptyPersonalRecords(),
+      getUnlockedAchievements: () => [],
+      getAchievementDefinitions: () => [],
+      getLocalHistory: () => []
+    });
+    game.renderLocalProgress();
+    assert.ok(game.refs.localStats.children.some((node) => node.children[0].textContent === "All-time best (all modes)"));
+    assert.equal(game.refs.personalRecords.children.length, 11);
+  } finally {
+    sandbox.document = oldDocument;
+  }
+});
