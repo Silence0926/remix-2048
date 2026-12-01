@@ -320,11 +320,7 @@ class Remix2048Web {
         type: "owner-present", protocol: 1, ownerId: this.sessionOwnerId, sentAt: Date.now()
       });
     }
-    window.addEventListener("storage", (event) => {
-      if (event.key === this.getActiveSessionKey() && this.sessionOwnership !== "owner") {
-        this.showSessionOwnershipNotice("The active round changed in another tab. This tab remains read-only.");
-      }
-    });
+    this.bindStorageOwnershipListener();
 
     if (this.sessionOwnershipNotice) this.sessionOwnershipNotice.classList.add("hidden");
     this.sessionRecoveryBlocked = false;
@@ -339,6 +335,17 @@ class Remix2048Web {
     if (!restored && !this.sessionRecoveryBlocked) this.restartGame();
     if (!this.sessionRecoveryBlocked) this.publishSessionPreview();
     return !this.sessionRecoveryBlocked;
+  }
+
+  bindStorageOwnershipListener() {
+    if (this.storageOwnershipHandler) return false;
+    this.storageOwnershipHandler = (event) => {
+      if (event.key === this.getActiveSessionKey() && this.sessionOwnership !== "owner") {
+        this.showSessionOwnershipNotice("The active round changed in another tab. This tab remains read-only.");
+      }
+    };
+    window.addEventListener("storage", this.storageOwnershipHandler);
+    return true;
   }
 
   createSessionOwnerId() {
