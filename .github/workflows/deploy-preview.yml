@@ -1,5 +1,5 @@
 name: Deploy isolated redesign preview
-# Preview refresh marker: Phase 57 final v34 listener lifecycle fix — refresh isolated preview
+# Preview refresh marker: Phase 58 coalesced ownership initialization — refresh isolated preview
 
 on:
   push:
