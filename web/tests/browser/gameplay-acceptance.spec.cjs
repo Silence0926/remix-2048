@@ -149,7 +149,11 @@ test("Steps mode updates its move budget and Daily mode enforces a reproducible 
 });
 
 test("Hammer and Freeze charges, frozen state and Undo remain consistent in a live browser round", async ({ page }) => {
-  const firstOccupiedCell = page.locator("#board .cell").filter({ hasText: /^[1-9]/ }).first();
+  const occupiedIndex = await page.locator("#board .cell").evaluateAll((cells) =>
+    cells.findIndex((cell) => Number(cell.textContent) > 0)
+  );
+  expect(occupiedIndex).toBeGreaterThanOrEqual(0);
+  const firstOccupiedCell = page.locator("#board .cell").nth(occupiedIndex);
   await expect(firstOccupiedCell).toBeVisible();
   const initialHammerLabel = await page.locator("#hammerBtn").textContent();
   const initialFreezeLabel = await page.locator("#freezeBtn").textContent();
@@ -166,7 +170,7 @@ test("Hammer and Freeze charges, frozen state and Undo remain consistent in a li
   await page.locator("#hammerBtn").click();
   await firstOccupiedCell.click();
   await expect(page.locator("#hammerBtn")).toContainText("(1)");
-  await expect.poll(() => firstOccupiedCell.textContent()).toBe("");
+  await expect(firstOccupiedCell).toHaveText("");
   await expect(page.locator("#undoBtn")).toBeEnabled();
   await page.locator("#undoBtn").click();
   await expect(page.locator("#hammerBtn")).toHaveText(initialHammerLabel);
