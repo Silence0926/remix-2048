@@ -4084,3 +4084,60 @@ test("Phase 65: new Daily completion journals preserve the exact local-date seed
   assert.equal(game.isValidDailySeed(20260230), false);
   assert.equal(game.isValidDailySeed(20261201), true);
 });
+
+
+test("Phase 65: completed-round progression commits global stats and category records atomically and idempotently", () => {
+  const values = new Map([["remix2048_best", "450"]]);
+  const game = Object.create(Game.prototype);
+  game.canMutateSession = () => true;
+  game.getAchievementDefinitions = () => [];
+  game.toast = () => {};
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  const completion = {
+    id: "phase65-atomic-record", at: "2026-12-01T13:00:00.000Z",
+    score: 600, mode: "Classic", size: 5, moves: 22, highestTile: 128,
+    bestCombo: 3, merges: 8, tasksCompleted: 1, dailySeed: null
+  };
+
+  assert.equal(game.recordLocalProgress(completion), true);
+  const envelope = game.parseUnifiedProgress(values.get("remix2048_progress_v2"));
+  assert.equal(envelope.version, 3);
+  assert.equal(envelope.data.stats.games, 1);
+  assert.equal(envelope.data.stats.bestScore, 600);
+  assert.equal(envelope.data.records.byModeSize["Classic:5"].score, 600);
+  assert.equal(values.get("remix2048_best"), "600");
+
+  assert.equal(game.recordLocalProgress(completion), true);
+  const afterReplay = game.readUnifiedProgress();
+  assert.equal(afterReplay.stats.games, 1);
+  assert.equal(afterReplay.records.byModeSize["Classic:5"].score, 600);
+});
+
+test("Phase 65: invalid v3 primary falls back to a valid v2 backup without losing legacy progress", () => {
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  const v2Payload = {
+    stats: { games: 4, totalMoves: 12, bestScore: 256, bestTile: 64, totalScore: 500, bestCombo: 2, totalMerges: 10 },
+    history: [], achievements: [], completedRoundIds: []
+  };
+  const v2Backup = {
+    version: 2, revision: 9,
+    checksum: game.checksumProgressPayload(v2Payload),
+    data: v2Payload
+  };
+  const invalidV3 = {
+    version: 3, revision: 10, checksum: "00000000",
+    data: { ...v2Payload, records: { byModeSize: {}, dailyByDate: [] } }
+  };
+  const values = new Map([
+    ["remix2048_progress_v2", JSON.stringify(invalidV3)],
+    ["remix2048_progress_v2_backup", JSON.stringify(v2Backup)]
+  ]);
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  const selected = game.readUnifiedProgressEnvelope();
+  assert.equal(selected.source, "backup");
+  assert.equal(selected.envelope.version, 2);
+  assert.equal(game.readUnifiedProgress().stats.bestScore, 256);
+  assert.equal(game.getLocalPersonalRecords().byModeSize["Classic:4"], null);
+});
