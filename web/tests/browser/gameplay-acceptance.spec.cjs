@@ -64,7 +64,7 @@ test("pause overlay appears and the round resumes", async ({ page }) => {
   await expect(page.locator("#pauseBtn")).toHaveText("Pause");
 });
 
-test("mobile viewport keeps the board usable without horizontal page overflow", async ({ page }) => {
+test("mobile and tablet viewports keep the board usable without horizontal page overflow", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.reload();
   await expect(page.locator("#board .cell")).toHaveCount(16);
@@ -75,6 +75,15 @@ test("mobile viewport keeps the board usable without horizontal page overflow", 
   }));
   expect(dimensions.page).toBeLessThanOrEqual(dimensions.viewport);
   expect(dimensions.board).toBeGreaterThan(250);
+
+  await page.setViewportSize({ width: 768, height: 900 });
+  const tablet = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    page: document.documentElement.scrollWidth,
+    board: document.querySelector("#board").getBoundingClientRect().width
+  }));
+  expect(tablet.page).toBeLessThanOrEqual(tablet.viewport);
+  expect(tablet.board).toBeGreaterThan(400);
 });
 
 test("keyboard movement, undo and restart preserve a playable round", async ({ page }) => {
@@ -116,3 +125,25 @@ test("PWA manifest and Service Worker register under a secure local origin", asy
   expect(registration.script).toContain("service-worker.js");
   expect(registration.scope).toContain("/");
 });
+test("cached app shell reloads and remains playable while offline", async ({ page, context }) => {
+  const controlled = await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise((resolve) => {
+        navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true });
+      });
+    }
+    return Boolean(navigator.serviceWorker.controller);
+  });
+  expect(controlled).toBeTruthy();
+
+  try {
+    await context.setOffline(true);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.locator("#board .cell")).toHaveCount(16);
+    await expect(page.locator("#themeBtn")).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
