@@ -1159,3 +1159,15 @@ The five theme choices are now treated as separate visual identities rather than
 - GitHub Actions passed on exact latest test head `1dc25ff7d7778aec916ecd48e7358310f993e29b`: **212 passed, 0 failed, 0 skipped** ([run 46584883218](https://github.com/Silence0926/remix-2048/actions/runs/46584883218)).
 - Full record: [Phase 63 — Balance Rules Regression Tests](PHASE63_BALANCE_RULE_TESTS.md).
 - Test-only phase: no app runtime, Service Worker cache, gameplay balance, backend, leaderboard compatibility or production-root changes. No human playtest or real-browser/device acceptance is claimed.
+
+
+## Phase 64 — Personal Records & Fair Comparison Design
+
+- Audited the global legacy `remix2048_best`, canonical checksummed progression v2, compatibility mirrors, 20-round history retention, completion journal and backup-preservation protocol.
+- Confirmed that current global best combines different modes and board sizes, while the last-20-round history cannot reconstruct complete lifetime mode/size records.
+- Specified nine separate personal-best categories: Classic, Timed and Steps × 4×4/5×5/6×6. Daily is date-keyed by its local YYYYMMDD seed, with the latest 30 dates retained, avoiding misleading comparisons across different daily puzzles.
+- Preserve the existing all-mode global best and legacy mirror unchanged. New category records begin at feature activation; do not backfill them from truncated history and misrepresent them as lifetime bests.
+- Specified a canonical progression v3 payload, version-aware v2/v3 parsing, lazy migration on the next successfully journaled completion, and preservation/readback of the previous verified v2 primary as backup.
+- Records remain inside the same checksummed, idempotent completion transaction; no independent storage key or partial commit is permitted.
+- Full specification: [Phase 64 — Personal Records & Fair Comparison Design](PHASE64_PERSONAL_RECORDS_DESIGN.md).
+- Specification only: no runtime code, storage values, Service Worker cache, backend/leaderboard compatibility or production files changed. No real-browser acceptance claimed.
