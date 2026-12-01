@@ -1,0 +1,47 @@
+name: Browser Acceptance Tests
+
+on:
+  push:
+    branches:
+      - "redesign/**"
+    paths:
+      - "web/**"
+      - "playwright.config.cjs"
+      - ".github/workflows/browser-acceptance.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - "playwright.config.cjs"
+      - ".github/workflows/browser-acceptance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chromium-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Install temporary Playwright test dependency
+        run: npm install --no-save --no-package-lock @playwright/test
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser acceptance tests
+        run: npx playwright test
+      - name: Upload browser test report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: remix-2048-browser-acceptance-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
