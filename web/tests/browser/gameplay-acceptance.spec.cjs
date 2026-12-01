@@ -50,11 +50,13 @@ async function restoreDeterministicRound(page, grid) {
 }
 
 test.beforeEach(async ({ page }) => {
-  // Keep each acceptance case independent from a previously saved round/theme.
+  // Clear once per page context, not on reloads used by recovery tests.
   await page.addInitScript(() => {
     try {
+      if (sessionStorage.getItem("__remix2048_test_context_initialized") === "true") return;
       localStorage.clear();
       sessionStorage.clear();
+      sessionStorage.setItem("__remix2048_test_context_initialized", "true");
     } catch {
       // The initial about:blank document may not expose origin storage.
     }
