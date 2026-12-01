@@ -3,7 +3,9 @@
 const { test, expect } = require("@playwright/test");
 
 async function restoreDeterministicRound(page, grid) {
-  await page.addInitScript(({ grid: savedGrid }) => {
+  await page.evaluate((savedGrid) => {
+    // Prevent the current page's pagehide save from overwriting the injected fixture.
+    window.addEventListener("pagehide", (event) => event.stopImmediatePropagation(), true);
     const state = {
       grid: savedGrid,
       score: 0,
@@ -42,7 +44,7 @@ async function restoreDeterministicRound(page, grid) {
     }
     session.checksum = (hash >>> 0).toString(16).padStart(8, "0");
     localStorage.setItem("remix2048_active_session_v1", JSON.stringify(session));
-  }, { grid });
+  }, grid);
   await page.reload();
   await expect(page.locator("#board .cell")).toHaveCount(grid.length * grid.length);
 }
