@@ -2306,9 +2306,15 @@ class Remix2048Web {
 
   setPauseMaskVisible(visible) {
     const mask = this.refs.pauseMask;
-    if (!mask) return;
-    if (visible) mask.classList.remove("hidden");
-    else mask.classList.add("hidden");
+    if (!mask || !mask.classList) return;
+    if (visible) {
+      if (typeof mask.classList.remove === "function") mask.classList.remove("hidden");
+      else if (typeof mask.classList.toggle === "function") mask.classList.toggle("hidden", false);
+    } else if (typeof mask.classList.add === "function") {
+      mask.classList.add("hidden");
+    } else if (typeof mask.classList.toggle === "function") {
+      mask.classList.toggle("hidden", true);
+    }
     if (typeof mask.setAttribute === "function") {
       mask.setAttribute("aria-hidden", String(!visible));
     }
