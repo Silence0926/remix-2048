@@ -1150,3 +1150,12 @@ The five theme choices are now treated as separate visual identities rather than
 - Recommended no balance-value changes without controlled playtest or simulation evidence. No runtime code, backend, leaderboard compatibility or production-root files changed.
 - Full source-grounded report: [Phase 62 — Game Balance & Replayability Research](PHASE62_GAME_BALANCE_RESEARCH.md).
 - Verification boundary: source review only; no human playtest, Monte Carlo simulation or real-browser/device acceptance is claimed. PR #1 remains draft and unmerged.
+
+
+## Phase 63 — Balance Rules Regression Tests
+
+- Added five deterministic regression tests for the documented combo multiplier curve/cap, per-move combo increment/reset behavior, double-merge task progress semantics, Freeze countdown, and the 90%/10% tile-spawn threshold.
+- Corrected the combo test to use a floating-point tolerance after JavaScript represented 2.4 as 2.4000000000000004. No gameplay formula was changed.
+- GitHub Actions passed on exact latest test head `1dc25ff7d7778aec916ecd48e7358310f993e29b`: **212 passed, 0 failed, 0 skipped** ([run 46584883218](https://github.com/Silence0926/remix-2048/actions/runs/46584883218)).
+- Full record: [Phase 63 — Balance Rules Regression Tests](PHASE63_BALANCE_RULE_TESTS.md).
+- Test-only phase: no app runtime, Service Worker cache, gameplay balance, backend, leaderboard compatibility or production-root changes. No human playtest or real-browser/device acceptance is claimed.
