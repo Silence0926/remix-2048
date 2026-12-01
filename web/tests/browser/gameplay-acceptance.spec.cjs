@@ -104,6 +104,75 @@ test("keyboard movement, undo and restart preserve a playable round", async ({ p
   await expect(page.locator("#pauseBtn")).toHaveText("Pause");
 });
 
+test("Timed mode uses a wall-clock deadline and pause preserves the remaining time", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-01T12:00:00Z") });
+  await page.getByLabel("Game mode").selectOption("Timed");
+  await expect(page.locator("#modeStatus")).toContainText("Mode: Timed | Time Left: 120s");
+
+  await page.clock.fastForward(2100);
+  await expect(page.locator("#modeStatus")).toContainText("Time Left: 118s");
+  await page.locator("#pauseBtn").click();
+  const pausedStatus = await page.locator("#modeStatus").textContent();
+  await page.clock.fastForward(5000);
+  await expect(page.locator("#modeStatus")).toHaveText(pausedStatus);
+
+  await page.locator("#pauseBtn").click();
+  await page.clock.fastForward(1100);
+  await expect(page.locator("#modeStatus")).toContainText("Time Left: 117s");
+});
+
+test("Steps mode updates its move budget and Daily mode enforces a reproducible 4x4 board", async ({ page }) => {
+  await page.getByLabel("Grid size").selectOption("6");
+  await page.getByLabel("Game mode").selectOption("Steps");
+  await expect(page.locator("#board .cell")).toHaveCount(36);
+  await expect(page.locator("#modeStatus")).toContainText("Remaining Moves: 30");
+
+  for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
+    await page.keyboard.press(direction);
+    if (await page.locator("#steps").evaluate((node) => Number(node.textContent) > 0)) break;
+  }
+  await expect(page.locator("#steps")).toHaveText("1");
+  await expect(page.locator("#modeStatus")).toContainText("Remaining Moves: 29");
+
+  await page.getByLabel("Game mode").selectOption("Daily");
+  await expect(page.locator("#board .cell")).toHaveCount(16);
+  await expect(page.locator("#gridSize")).toHaveValue("4");
+  const firstDailyBoard = await page.locator("#board .cell").evaluateAll((cells) =>
+    cells.map((cell) => cell.textContent)
+  );
+  await page.locator("#restartBtn").click();
+  const restartedDailyBoard = await page.locator("#board .cell").evaluateAll((cells) =>
+    cells.map((cell) => cell.textContent)
+  );
+  expect(restartedDailyBoard).toEqual(firstDailyBoard);
+  await expect(page.locator("#modeStatus")).toContainText("Mode: Daily");
+});
+
+test("Hammer and Freeze charges, frozen state and Undo remain consistent in a live browser round", async ({ page }) => {
+  const firstOccupiedCell = page.locator("#board .cell").filter({ hasText: /^[1-9]/ }).first();
+  await expect(firstOccupiedCell).toBeVisible();
+  const initialHammerLabel = await page.locator("#hammerBtn").textContent();
+  const initialFreezeLabel = await page.locator("#freezeBtn").textContent();
+
+  await page.locator("#freezeBtn").click();
+  await firstOccupiedCell.click();
+  await expect(page.locator("#freezeBtn")).toContainText("(1)");
+  await expect(firstOccupiedCell).toHaveClass(/frozen/);
+  await expect(page.locator("#undoBtn")).toBeEnabled();
+  await page.locator("#undoBtn").click();
+  await expect(page.locator("#freezeBtn")).toHaveText(initialFreezeLabel);
+  await expect(firstOccupiedCell).not.toHaveClass(/frozen/);
+
+  await page.locator("#hammerBtn").click();
+  await firstOccupiedCell.click();
+  await expect(page.locator("#hammerBtn")).toContainText("(1)");
+  await expect.poll(() => firstOccupiedCell.textContent()).toBe("");
+  await expect(page.locator("#undoBtn")).toBeEnabled();
+  await page.locator("#undoBtn").click();
+  await expect(page.locator("#hammerBtn")).toHaveText(initialHammerLabel);
+  await expect(firstOccupiedCell).not.toHaveText("");
+});
+
 test("PWA manifest and Service Worker register under a secure local origin", async ({ page }) => {
   const manifestResponse = await page.request.get("/manifest.webmanifest");
   expect(manifestResponse.ok()).toBeTruthy();
