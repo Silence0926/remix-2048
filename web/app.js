@@ -2154,12 +2154,26 @@ class Remix2048Web {
       return false;
     }
     const current = selected ? selected.envelope.data : legacy;
+    // The legacy best-score key remains a compatibility record. During a v2/v3
+    // canonical session it should never be overwritten by a stale lower mirror.
+    let preservedLegacyBest = 0;
+    if (selected) {
+      const legacyBestRaw = this.storageGet("remix2048_best");
+      if (this.lastStorageReadSucceeded === false) {
+        this.toast("The legacy best score could not be verified. The pending round was kept for recovery.");
+        return false;
+      }
+      preservedLegacyBest = this.readNonNegativeInteger(legacyBestRaw, 0);
+    }
     if (current.completedRoundIds.includes(completion.id)) {
       // The caller owns journal cleanup and must wait until active-session
       // primary and backup snapshots have both been invalidated.
       return true;
     }
-    const stats = { ...current.stats };
+    const stats = {
+      ...current.stats,
+      bestScore: Math.max(current.stats.bestScore, preservedLegacyBest)
+    };
     const roundScore = completion.score;
     const roundMoves = completion.moves;
     const roundMerges = completion.merges;
