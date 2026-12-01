@@ -709,3 +709,20 @@ html[data-theme="neon"] { --focus:#d4c7ff; }
   }
   .cell.frozen { outline:3px dashed Highlight; }
 }
+
+
+/* Phase 60: narrow viewport resilience and consistent form focus */
+input:focus-visible {
+  outline:3px solid var(--focus);
+  outline-offset:3px;
+}
+@media (max-width:390px) {
+  .topbar {
+    flex-wrap:wrap;
+    gap:10px;
+  }
+  .top-actions {
+    flex-shrink:0;
+    margin-left:auto;
+  }
+}
