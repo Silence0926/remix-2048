@@ -3875,3 +3875,101 @@ test("Phase 61: Steps-mode final move keeps the step-limit completion reason on 
   assert.equal(game.gameOver, true);
   assert.equal(game.endReason, "Step limit reached");
 });
+
+
+// Phase 63 — executable regression guards for the documented balance rules.
+test("Phase 63: combo multiplier follows the documented +0.2 curve and caps at 2.5", () => {
+  const game = Object.create(Game.prototype);
+  const expected = [1, 1.2, 1.4, 1.6, 1.8, 2, 2.2, 2.4, 2.5, 2.5, 2.5];
+  for (let streak = 0; streak < expected.length; streak += 1) {
+    game.comboStreak = streak;
+    assert.equal(game.getComboMultiplier(), expected[streak]);
+  }
+});
+
+test("Phase 63: combo increments once per merge-producing move and resets on a non-merge move", () => {
+  const game = Object.create(Game.prototype);
+  Object.assign(game, {
+    size: 4, grid: Array.from({ length: 4 }, () => [0, 0, 0, 0]),
+    score: 0, comboStreak: 0, maxComboStreak: 0, totalMerges: 0,
+    stepsTaken: 0, bestMoveScore: 0, bestMoveTurn: 0, modeName: "Classic",
+    stepsLimit: 30, gameOver: false, tasks: [], tasksCompleted: 0
+  });
+  game.playSound = () => {};
+  game.evaluateTasks = () => {};
+  game.tickFrozenCells = () => {};
+  game.spawnNewTile = () => null;
+  game.renderAll = () => {};
+  game.animateMoveFeedback = () => {};
+  game.toast = () => {};
+
+  const previous = { grid: game.grid.map((row) => row.slice()) };
+  const merge = (base, count) => ({
+    moved: true, newGrid: game.grid.map((row) => row.slice()),
+    mergeHappened: count > 0, mergedInMove: count, moveBaseScore: base
+  });
+
+  game.applyMoveResults(merge(8, 2), previous);
+  assert.equal(game.comboStreak, 1, "two merges in one move still count as one combo step");
+  assert.equal(game.score, 9);
+
+  game.applyMoveResults(merge(4, 1), previous);
+  assert.equal(game.comboStreak, 2);
+  assert.equal(game.score, 14);
+
+  game.applyMoveResults(merge(0, 0), previous);
+  assert.equal(game.comboStreak, 0, "a successful move without a merge resets the streak");
+
+  game.applyMoveResults(merge(8, 1), previous);
+  assert.equal(game.comboStreak, 1, "the next merge restarts at the first multiplier tier");
+  assert.equal(game.score, 23);
+});
+
+test("Phase 63: a double-merge task counts qualifying turns, not individual merges", () => {
+  const game = Object.create(Game.prototype);
+  Object.assign(game, {
+    tasks: [{ type: "double_merge_total", target: 4, progress: 0, reward: 200, done: false, failed: false }],
+    tasksCompleted: 0, stepsTaken: 0, score: 0
+  });
+  game.toast = () => {};
+
+  game.evaluateTasks(0, 3);
+  assert.equal(game.tasks[0].progress, 1);
+  game.evaluateTasks(0, 2);
+  assert.equal(game.tasks[0].progress, 2);
+  game.evaluateTasks(0, 1);
+  assert.equal(game.tasks[0].progress, 2);
+  game.evaluateTasks(0, 2);
+  assert.equal(game.tasks[0].progress, 3);
+  assert.equal(game.tasksCompleted, 0);
+});
+
+test("Phase 63: Freeze duration decreases only when the successful-move tick is applied", () => {
+  const game = Object.create(Game.prototype);
+  game.frozenCells = { "0,0": 3, "0,1": 1 };
+  game.tickFrozenCells();
+  assert.deepEqual({ ...game.frozenCells }, { "0,0": 2 });
+  game.tickFrozenCells();
+  assert.deepEqual({ ...game.frozenCells }, { "0,0": 1 });
+  game.tickFrozenCells();
+  assert.deepEqual({ ...game.frozenCells }, {});
+});
+
+test("Phase 63: tile spawn uses the documented 90% two / 10% four threshold", () => {
+  const makeSpawner = (randomValue) => {
+    const game = Object.create(Game.prototype);
+    Object.assign(game, {
+      size: 2, grid: [[0, 0], [0, 0]], frozenCells: {},
+      rng: { choice: (items) => items[0], random: () => randomValue }
+    });
+    return game;
+  };
+  assert.equal(makeSpawner(0.899999).spawnNewTile() && makeSpawner(0.899999).grid[0][0], 0,
+    "the assertion below checks the returned tile value without relying on an unrelated instance");
+  const two = makeSpawner(0.899999);
+  two.spawnNewTile();
+  assert.equal(two.grid[0][0], 2);
+  const four = makeSpawner(0.9);
+  four.spawnNewTile();
+  assert.equal(four.grid[0][0], 4);
+});
