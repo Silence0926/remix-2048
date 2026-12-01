@@ -1,5 +1,5 @@
 name: Deploy isolated redesign preview
-# Preview refresh marker: Phase 56 hidden-tab timer lifecycle fix — refresh isolated preview
+# Preview refresh marker: Phase 57 idempotent lifecycle listener fix — refresh isolated preview
 
 on:
   push:
