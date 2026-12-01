@@ -1171,3 +1171,16 @@ The five theme choices are now treated as separate visual identities rather than
 - Records remain inside the same checksummed, idempotent completion transaction; no independent storage key or partial commit is permitted.
 - Full specification: [Phase 64 — Personal Records & Fair Comparison Design](PHASE64_PERSONAL_RECORDS_DESIGN.md).
 - Specification only: no runtime code, storage values, Service Worker cache, backend/leaderboard compatibility or production files changed. No real-browser acceptance claimed.
+
+
+## Phase 65 — Personal Records v3 Persistence & Safe Migration
+
+- Implemented version-3 canonical progression records while retaining v2 parsing, existing primary/backup keys, checksums, monotonic revisions and journaled completion recovery.
+- Added nine fixed mode/size personal-best categories for Classic, Timed and Steps (4×4/5×5/6×6), plus Daily records keyed by the exact local YYYYMMDD seed and bounded to the latest 30 dates.
+- Records update only on a strictly higher score; ties preserve prior record details. Legacy Daily completion journals without a verifiable seed remain readable and do not receive a guessed date record.
+- A valid v2 envelope is migrated lazily on the next successfully journaled completion. The previous verified v2 primary is preserved byte-for-byte as backup before v3 replaces it. Legacy global `remix2048_best` remains the all-mode aggregate.
+- Personal records are committed atomically with lifetime stats, history, achievements and completion IDs. Invalid v3 primary can fall back to a valid v2 backup.
+- Bumped Service Worker app-shell cache v38→v39 for the app runtime change.
+- GitHub Actions on exact tested head `477232a6ff20cc7cc927a557a708600c362222e0`: **220 passed, 0 failed, 0 skipped** ([run 46658111937](https://github.com/Silence0926/remix-2048/actions/runs/46658111937)).
+- Full implementation report: [Phase 65 — Personal Records v3 Persistence & Safe Migration](PHASE65_PERSONAL_RECORDS_V3_IMPLEMENTATION.md).
+- HUD and Progress-section presentation are deferred to Phase 66. No backend/legacy leaderboard compatibility file changed. PR #1 remains draft/unmerged; production root unchanged. No real-browser/device acceptance claimed.
