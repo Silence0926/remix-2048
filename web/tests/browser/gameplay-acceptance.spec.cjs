@@ -77,6 +77,25 @@ test("mobile viewport keeps the board usable without horizontal page overflow", 
   expect(dimensions.board).toBeGreaterThan(250);
 });
 
+test("keyboard movement, undo and restart preserve a playable round", async ({ page }) => {
+  const directions = ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"];
+  for (const direction of directions) {
+    await page.keyboard.press(direction);
+    if (await page.locator("#steps").evaluate((node) => Number(node.textContent) > 0)) break;
+  }
+  await expect.poll(() => page.locator("#steps").evaluate((node) => Number(node.textContent))).toBe(1);
+  await expect(page.locator("#undoBtn")).toBeEnabled();
+  await expect(page.locator("#undoBtn")).toBeEnabled();
+  await page.waitForTimeout(260);
+  await page.locator("#undoBtn").click();
+  await expect(page.locator("#steps")).toHaveText("0");
+  await page.locator("#restartBtn").click();
+  await expect(page.locator("#steps")).toHaveText("0");
+  await expect(page.locator("#score")).toHaveText("0");
+  await expect(page.locator("#board .cell")).toHaveCount(16);
+  await expect(page.locator("#pauseBtn")).toHaveText("Pause");
+});
+
 test("PWA manifest and Service Worker register under a secure local origin", async ({ page }) => {
   const manifestResponse = await page.request.get("/manifest.webmanifest");
   expect(manifestResponse.ok()).toBeTruthy();
