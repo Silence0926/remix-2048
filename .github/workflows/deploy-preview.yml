@@ -1,5 +1,5 @@
 name: Deploy isolated redesign preview
-# Preview refresh marker: Phase 60 interaction accessibility audit — refresh isolated preview
+# Preview refresh marker: Phase 61 Steps-mode terminal-state fix — refresh isolated preview
 
 on:
   push:
