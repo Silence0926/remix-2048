@@ -2,6 +2,51 @@
 
 const { test, expect } = require("@playwright/test");
 
+async function restoreDeterministicRound(page, grid) {
+  await page.addInitScript(({ grid: savedGrid }) => {
+    const state = {
+      grid: savedGrid,
+      score: 0,
+      comboStreak: 0,
+      gameOver: false,
+      maxTile: Math.max(...savedGrid.flat()),
+      maxComboStreak: 0,
+      totalMerges: 0,
+      stepsTaken: 0,
+      bestMoveScore: 0,
+      bestMoveTurn: 0,
+      modeName: "Classic",
+      remainingTime: 120,
+      tasks: [{ type: "reach_score", target_score: 900, reward: 150, done: false, failed: false }],
+      tasksCompleted: 0,
+      hammerUses: 2,
+      freezeUses: 2,
+      selectedTool: null,
+      frozenCells: {},
+      dailySeed: null,
+      rngState: 123456789,
+      milestonesReached: []
+    };
+    const session = {
+      version: 1,
+      savedAt: Date.now(),
+      size: savedGrid.length,
+      modeName: "Classic",
+      state
+    };
+    const serialized = JSON.stringify(session);
+    let hash = 2166136261;
+    for (let i = 0; i < serialized.length; i += 1) {
+      hash ^= serialized.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    session.checksum = (hash >>> 0).toString(16).padStart(8, "0");
+    localStorage.setItem("remix2048_active_session_v1", JSON.stringify(session));
+  }, { grid });
+  await page.reload();
+  await expect(page.locator("#board .cell")).toHaveCount(grid.length * grid.length);
+}
+
 test.beforeEach(async ({ page }) => {
   // Keep each acceptance case independent from a previously saved round/theme.
   await page.addInitScript(() => {
@@ -146,6 +191,37 @@ test("Steps mode updates its move budget and Daily mode enforces a reproducible 
   );
   expect(restartedDailyBoard).toEqual(firstDailyBoard);
   await expect(page.locator("#modeStatus")).toContainText("Mode: Daily");
+});
+
+test("a restored full checkerboard settles as game over with no valid moves", async ({ page }) => {
+  const checkerboard = [
+    [2, 4, 2, 4],
+    [4, 2, 4, 2],
+    [2, 4, 2, 4],
+    [4, 2, 4, 2]
+  ];
+  await restoreDeterministicRound(page, checkerboard);
+  await expect(page.locator("#gameOverModal")).toBeVisible();
+  await expect(page.locator("#finalReason")).toHaveText("No more valid moves");
+  await expect(page.locator("#finalSteps")).toHaveText("0");
+});
+
+test("reaching 2048 triggers the milestone but keeps the round playable", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const nearVictory = [
+    [1024, 1024, 0, 0],
+    [2, 4, 8, 16],
+    [4, 8, 16, 32],
+    [8, 16, 32, 64]
+  ];
+  await restoreDeterministicRound(page, nearVictory);
+  await expect(page.locator("#pauseMask")).toBeVisible();
+  await page.locator("#pauseBtn").click();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator("#board .cell").filter({ hasText: "2048" })).toHaveCount(1);
+  await expect(page.locator("#gameOverModal")).toBeHidden();
+  await expect(page.locator("#toast")).toContainText("Milestone reached: 2048");
+  await expect(page.locator("#pauseBtn")).toBeEnabled();
 });
 
 test("Steps mode settles the round on exactly the 30th successful move", async ({ page }) => {
