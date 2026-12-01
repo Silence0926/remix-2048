@@ -1,5 +1,5 @@
 name: Deploy isolated redesign preview
-# Preview refresh marker: Phase 65 personal records v3 migration — refresh isolated preview
+# Preview refresh marker: Phase 66 contextual personal best HUD — refresh isolated preview
 
 on:
   push:
