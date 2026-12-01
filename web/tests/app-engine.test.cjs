@@ -3835,3 +3835,43 @@ test("Phase 60: pause overlay starts hidden from assistive technology and narrow
   assert.match(css, /@media\s*\(max-width:390px\)\s*\{[^}]*\.topbar\s*\{[^}]*flex-wrap:\s*wrap/s);
   assert.match(css, /\.top-actions\s*\{[^}]*flex-shrink:\s*0/s);
 });
+
+
+test("Phase 61: Steps-mode final move keeps the step-limit completion reason on a terminal board", () => {
+  const game = makeStatefulGame([
+    [2, 4, 8, 16],
+    [4, 8, 16, 2],
+    [8, 16, 2, 4],
+    [16, 2, 4, 8]
+  ]);
+  game.modeName = "Steps";
+  game.stepsLimit = 30;
+  game.stepsTaken = 29;
+  game.tasks = [];
+  game.playSound = () => {};
+  game.evaluateTasks = () => {};
+  game.tickFrozenCells = () => { throw new Error("final step must not advance frozen durations"); };
+  game.spawnNewTile = () => { throw new Error("final step must not spawn another tile"); };
+  game.checkGameOver = () => true;
+  game.endReason = null;
+  game.endGame = function (reason) {
+    if (this.gameOver) return;
+    this.gameOver = true;
+    this.endReason = reason;
+  };
+  game.renderAll = function () {
+    if (!this.gameOver && this.checkGameOver()) this.endGame("No more valid moves");
+  };
+
+  game.applyMoveResults({
+    moved: true,
+    newGrid: game.grid.map((row) => row.slice()),
+    mergedInMove: 0,
+    mergeHappened: false,
+    moveBaseScore: 0
+  }, game.snapshotState());
+
+  assert.equal(game.stepsTaken, 30);
+  assert.equal(game.gameOver, true);
+  assert.equal(game.endReason, "Step limit reached");
+});
