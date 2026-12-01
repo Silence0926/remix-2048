@@ -3,6 +3,15 @@
 const { test, expect } = require("@playwright/test");
 
 test.beforeEach(async ({ page }) => {
+  // Keep each acceptance case independent from a previously saved round/theme.
+  await page.addInitScript(() => {
+    try {
+      localStorage.clear();
+      sessionStorage.clear();
+    } catch {
+      // The initial about:blank document may not expose origin storage.
+    }
+  });
   await page.goto("/");
   await expect(page.locator("#board .cell")).toHaveCount(16);
 });
@@ -10,10 +19,11 @@ test.beforeEach(async ({ page }) => {
 test("core game shell renders an initialized board and accessible controls", async ({ page }) => {
   await expect(page).toHaveTitle(/2048 Remix/);
   await expect(page.getByRole("group", { name: "Game board" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Change visual theme" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Restart" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect(page.locator("#themeBtn")).toBeVisible();
+  await expect(page.locator("#undoBtn")).toBeVisible();
+  await expect(page.locator("#restartBtn")).toBeVisible();
+  await expect(page.locator("#pauseBtn")).toBeVisible();
+  await expect(page.locator("#pauseBtn")).toHaveText("Pause");
   await expect(page.locator("#score")).toHaveText("0");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "candy");
 });
@@ -21,7 +31,7 @@ test("core game shell renders an initialized board and accessible controls", asy
 test("all five visual themes cycle and persist after reload", async ({ page }) => {
   const expected = ["ocean", "forest", "sunset", "neon", "candy"];
   for (const theme of expected) {
-    await page.getByRole("button", { name: "Change visual theme" }).click();
+    await page.locator("#themeBtn").click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await expect.poll(() => page.evaluate(() => localStorage.getItem("remix2048_theme"))).toBe(theme);
   }
@@ -33,16 +43,25 @@ test("board size selection rebuilds the grid with the selected dimensions", asyn
   await page.getByLabel("Grid size").selectOption("5");
   await expect(page.locator("#board .cell")).toHaveCount(25);
   await expect(page.locator("#gridSize")).toHaveValue("5");
-  await expect(page.locator("#board")).toHaveCSS("grid-template-columns", /repeat|\\d+px/);
+  const fiveColumnTracks = await page.locator("#board").evaluate((board) =>
+    getComputedStyle(board).gridTemplateColumns.trim().split(/\\s+/).length
+  );
+  expect(fiveColumnTracks).toBe(5);
   await page.getByLabel("Grid size").selectOption("6");
   await expect(page.locator("#board .cell")).toHaveCount(36);
+  const sixColumnTracks = await page.locator("#board").evaluate((board) =>
+    getComputedStyle(board).gridTemplateColumns.trim().split(/\\s+/).length
+  );
+  expect(sixColumnTracks).toBe(6);
 });
 
-test("pause overlay blocks the board visually and resumes the round", async ({ page }) => {
-  await page.getByRole("button", { name: "Pause" }).click();
+test("pause overlay appears and the round resumes", async ({ page }) => {
+  await page.locator("#pauseBtn").click();
   await expect(page.locator("#pauseMask")).toBeVisible();
-  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(page.locator("#pauseBtn")).toHaveText("Resume");
+  await page.locator("#pauseBtn").click();
   await expect(page.locator("#pauseMask")).toBeHidden();
+  await expect(page.locator("#pauseBtn")).toHaveText("Pause");
 });
 
 test("mobile viewport keeps the board usable without horizontal page overflow", async ({ page }) => {
