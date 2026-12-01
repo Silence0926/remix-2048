@@ -190,6 +190,9 @@ kbd { display:inline-grid;place-items:center;min-width:20px;height:20px;padding:
 }
 @media (max-width:390px) {
   body { padding-inline:9px; }
+  .topbar { flex-wrap:wrap; }
+  .top-actions { margin-left:auto; }
+  .icon-button { width:auto;min-width:41px;white-space:nowrap;font-size:.68rem;padding:8px; }
   .theme-button { padding:9px 10px; }
   .theme-button span { display:none; }
   .brand strong { font-size:1.2rem; }
