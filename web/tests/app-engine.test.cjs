@@ -3980,7 +3980,7 @@ test("Phase 65: empty personal records contain exactly nine mode/size categories
   const records = game.createEmptyPersonalRecords();
   assert.equal(game.validatePersonalRecords(records), true);
   assert.deepEqual(Array.from(Object.keys(records.byModeSize)).sort(), Array.from(game.getPersonalRecordKeys()).sort());
-  assert.deepEqual(records.dailyByDate, []);
+  assert.deepEqual(Array.from(records.dailyByDate), []);
 });
 
 test("Phase 65: mode/size records are isolated and ties do not replace the original record", () => {
