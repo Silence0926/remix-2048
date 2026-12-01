@@ -2744,10 +2744,12 @@ test("client identity generation falls back when crypto.randomUUID is unavailabl
   }
 });
 
-test("stale overlapping ownership initialization releases its own acquired Web Lock", async () => {
+test("Phase 58: concurrent ownership initialization is coalesced into one writable owner", async () => {
   let held = false;
+  let requests = 0;
   const lockManager = {
     request(name, options, callback) {
+      requests += 1;
       assert.equal(name, "remix2048-active-session-v1");
       assert.equal(options.ifAvailable, true);
       if (held) return Promise.resolve().then(() => callback(null));
@@ -2760,21 +2762,33 @@ test("stale overlapping ownership initialization releases its own acquired Web L
   const game = Object.create(Game.prototype);
   Object.assign(game, {
     ownershipInitGeneration: 0,
+    ownershipInitializationPromise: null,
     sessionCoordinator: null,
     sessionOwnershipChannel: null,
     sessionOwnershipNotice: null,
-    showSessionOwnershipNotice() {}
+    sessionOwnership: "pending",
+    sessionRecoveryBlocked: false,
+    showSessionOwnershipNotice() {},
+    createSessionOwnerId() { return "phase58-owner"; },
+    recoverPendingRoundCompletion() { return true; },
+    restoreActiveSession() { return true; },
+    publishSessionPreview() { return true; },
+    bindStorageOwnershipListener() { return true; }
   });
 
   try {
     const firstInitialization = game.initializeSessionOwnership();
     const secondInitialization = game.initializeSessionOwnership();
+    assert.equal(firstInitialization, secondInitialization);
     await Promise.all([firstInitialization, secondInitialization]);
 
-    assert.equal(game.ownershipInitGeneration, 2);
-    assert.equal(game.sessionOwnership, "observer");
-    assert.equal(held, false, "stale initialization must release the lock it acquired");
+    assert.equal(game.ownershipInitGeneration, 1);
+    assert.equal(requests, 1, "only one Web Lock request should be issued");
+    assert.equal(game.sessionOwnership, "owner");
+    assert.equal(held, true, "the active initialization must retain the Web Lock");
+    assert.equal(game.sessionRecoveryBlocked, false);
   } finally {
+    if (game.sessionCoordinator) game.sessionCoordinator.release();
     sandbox.navigator.locks = originalLocks;
   }
 });
