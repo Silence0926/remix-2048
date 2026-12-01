@@ -552,7 +552,7 @@ class Remix2048Web {
     this.selectedTool = null;
     this.refs.gridSize.value = String(this.size);
     this.refs.mode.value = this.modeName;
-    this.refs.pauseMask.classList.toggle("hidden", !this.isPaused);
+    this.setPauseMaskVisible(this.isPaused);
     this.refs.gameOverModal.classList.add("hidden");
     this.createBoard();
     this.renderStats();
@@ -775,7 +775,7 @@ class Remix2048Web {
     this.isAnimating = false;
     this.selectedTool = null;
     this.lastState = null;
-    this.refs.pauseMask.classList.remove("hidden");
+    this.setPauseMaskVisible(true);
     this.refs.gameOverModal.classList.add("hidden");
     this.createBoard();
     this.renderAll();
@@ -1050,7 +1050,7 @@ class Remix2048Web {
     this.gameOver = false;
     this.isPaused = false;
     this.isAnimating = false;
-    this.refs.pauseMask.classList.add("hidden");
+    this.setPauseMaskVisible(false);
     this.refs.gameOverModal.classList.add("hidden");
     if (this.refs.gameOverModal.setAttribute) this.refs.gameOverModal.setAttribute("aria-hidden", "true");
     if (this.refs.main) this.refs.main.inert = false;
@@ -1587,7 +1587,7 @@ class Remix2048Web {
     } else if (this.modeName === "Timed") this.startTimer();
     this.renderTools();
     this.renderModeStatus();
-    this.refs.pauseMask.classList.toggle("hidden", !this.isPaused);
+    this.setPauseMaskVisible(this.isPaused);
     this.saveActiveSession();
   }
 
@@ -1698,7 +1698,7 @@ class Remix2048Web {
     this.gameOver = true;
     this.playSound("gameOver");
     this.isPaused = false;
-    this.refs.pauseMask.classList.add("hidden");
+    this.setPauseMaskVisible(false);
     this.stopTimer();
 
     this.bestScore = Math.max(this.bestScore, this.score);
@@ -2302,6 +2302,16 @@ class Remix2048Web {
       li.textContent = `${idx + 1}. ${this.taskText(task)} [${status.toUpperCase()}]`;
       this.refs.tasks.appendChild(li);
     });
+  }
+
+  setPauseMaskVisible(visible) {
+    const mask = this.refs.pauseMask;
+    if (!mask) return;
+    if (visible) mask.classList.remove("hidden");
+    else mask.classList.add("hidden");
+    if (typeof mask.setAttribute === "function") {
+      mask.setAttribute("aria-hidden", String(!visible));
+    }
   }
 
   renderTools() {
