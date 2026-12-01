@@ -1,5 +1,5 @@
 name: Deploy isolated redesign preview
-# Preview refresh marker: Phase 66 contextual personal best HUD — refresh isolated preview
+# Preview refresh marker: Phase 67 v3 persistence stress audit — refresh isolated preview
 
 on:
   push:
