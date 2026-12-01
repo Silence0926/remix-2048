@@ -47,6 +47,7 @@ async function restoreDeterministicRound(page, grid) {
   }, grid);
   await page.reload();
   await expect(page.locator("#board .cell")).toHaveCount(grid.length * grid.length);
+  await expect(page.locator("#toast")).toContainText("Your previous round has been restored.");
 }
 
 test.beforeEach(async ({ page }) => {
