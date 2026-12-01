@@ -3802,3 +3802,36 @@ test("Phase 52: progression rejects records beyond each retention boundary", () 
     completedRoundIds: ["x".repeat(129)]
   }), false);
 });
+
+
+test("Phase 60: pause overlay visibility is mirrored into the accessibility tree", () => {
+  const classes = new Set(["hidden"]);
+  const attributes = {};
+  const game = Object.create(Game.prototype);
+  game.refs = {
+    pauseMask: {
+      classList: {
+        add(name) { classes.add(name); },
+        remove(name) { classes.delete(name); }
+      },
+      setAttribute(name, value) { attributes[name] = value; }
+    }
+  };
+
+  game.setPauseMaskVisible(true);
+  assert.equal(classes.has("hidden"), false);
+  assert.equal(attributes["aria-hidden"], "false");
+
+  game.setPauseMaskVisible(false);
+  assert.equal(classes.has("hidden"), true);
+  assert.equal(attributes["aria-hidden"], "true");
+});
+
+test("Phase 60: pause overlay starts hidden from assistive technology and narrow layouts can wrap", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
+  assert.match(html, /id="pauseMask" class="pause-mask hidden" aria-hidden="true"/);
+  assert.match(css, /input:focus-visible\s*\{[^}]*outline:/s);
+  assert.match(css, /@media\s*\(max-width:390px\)\s*\{[^}]*\.topbar\s*\{[^}]*flex-wrap:\s*wrap/s);
+  assert.match(css, /\.top-actions\s*\{[^}]*flex-shrink:\s*0/s);
+});
