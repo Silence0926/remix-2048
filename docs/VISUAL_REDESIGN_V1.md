@@ -1112,3 +1112,16 @@ The five theme choices are now treated as separate visual identities rather than
 - No game rules, persistence schema, backend, leaderboard compatibility files, or production-root files were changed.
 - Because `app.js` changed, the Service Worker app-shell cache namespace is bumped from `remix2048-web-v35` to `remix2048-web-v36`; lifecycle tests are updated to clean up v25–v35 while preserving unrelated caches.
 - Draft PR remains unmerged and production deployment remains untouched.
+
+
+## Phase 60 — Interaction Acceptance Preparation & Responsive Accessibility Audit
+
+- Reviewed the five-theme layout, 320px/narrow viewport rules, modal sizing, keyboard shortcuts, focus styling, board controls, touch gesture handling, task/status output and dynamic result surfaces.
+- Confirmed board cells are native buttons with per-cell accessible names that include tile value, row/column coordinates and frozen state. Existing keyboard movement and shortcuts remain bound at window level; editable fields are excluded. The game-over dialog retains its modal semantics, focus entry, Tab boundary handling, inert background and focus return on restart.
+- Confirmed touch handling rejects multi-touch starts/ends, clears its pending origin on `touchcancel`, and suppresses the synthetic click after a recognized swipe. The board intentionally uses `touch-action:none`; real-device scroll/gesture coexistence still requires manual validation.
+- Fixed a semantic-state gap: the pause overlay now synchronizes `aria-hidden` with its visual visibility through one `setPauseMaskVisible()` method. The initial HTML state is hidden from assistive technology; pause, resume, restore, observer preview, restart and game-over paths use the same state boundary.
+- Added explicit `input:focus-visible` styling so the legacy player-name field has the same visible keyboard-focus treatment as buttons, links and selects.
+- Improved narrow-header resilience: at widths up to 390px, the top bar can wrap and the action group retains its intrinsic width, preventing a visible install prompt from forcing the brand/actions into a single cramped row.
+- Added regression tests for pause-overlay ARIA/visual state synchronization, initial hidden semantics, input focus styling and narrow-header wrapping.
+- Bumped the Service Worker app-shell cache from `remix2048-web-v36` to `remix2048-web-v37` because the app runtime and shell styles changed.
+- Automated tests are source/VM/CSS-structure checks. They do not emulate actual 200% browser zoom, text-only zoom, screen-reader announcements, operating-system forced-colors rendering, touch hardware, browser pinch zoom, or real viewport reflow. These remain explicit manual acceptance items; no real browser, screen reader or physical-device certification is claimed.
