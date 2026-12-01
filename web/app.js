@@ -1800,7 +1800,7 @@ class Remix2048Web {
   isValidDailySeed(value) {
     if (!Number.isSafeInteger(value)) return false;
     const raw = String(value);
-    if (!/^\\d{8}$/.test(raw)) return false;
+    if (!/^\d{8}$/.test(raw)) return false;
     const year = Number(raw.slice(0, 4));
     const month = Number(raw.slice(4, 6));
     const day = Number(raw.slice(6, 8));
