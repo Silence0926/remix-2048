@@ -1216,6 +1216,8 @@ The five theme choices are now treated as separate visual identities rather than
 - Added `playwright.config.cjs` and `.github/workflows/browser-acceptance.yml`. CI installs Playwright temporarily, installs Chromium, runs browser acceptance and uploads HTML/trace/screenshot artifacts. No runtime dependency or local user installation is introduced.
 - Initial browser scenarios cover application shell and accessible controls, all five theme cycles and persistence after reload, 5×5/6×6 board resizing, pause/resume overlay, 320px mobile overflow and PWA manifest/Service Worker activation.
 - Full report: [Phase 68 — Browser Acceptance Preparation](PHASE68_BROWSER_ACCEPTANCE_PREPARATION.md).
-- Browser workflow execution and any fixes are pending; no browser acceptance pass is claimed until GitHub Actions completes.
-- Current scope is Chromium smoke testing only. Audio playback, screen-reader output, offline process-restart behavior, storage quota/eviction, Firefox/Safari, iOS/Android and physical touch hardware remain separate acceptance items.
+- Chromium browser acceptance now passes **8/8 scenarios** on the current Phase 68 runtime revision. Coverage includes theme persistence, 5×5/6×6 resizing, pause/resume, keyboard move/undo/restart, 320px mobile and 768px tablet overflow, Service Worker activation and offline cached-shell reload.
+- The first browser runs exposed and fixed a narrow-screen header overflow plus a tablet sound-control width overflow. Service Worker cache namespace is now v42.
+- Full report: [Phase 68 — Browser-Level Gameplay Acceptance](PHASE68_BROWSER_ACCEPTANCE_PREPARATION.md); [successful Chromium run](https://github.com/Silence0926/remix-2048/actions/runs/46675497221).
+- Remaining scope includes full victory/game-over paths, all modes, audio playback, screen-reader output, install prompts, offline process restart, quota/eviction, Firefox/Safari, iOS/Android and physical touch hardware.
 - Production root remains unchanged; PR #1 remains draft and unmerged.
