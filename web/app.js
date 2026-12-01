@@ -1027,6 +1027,9 @@ class Remix2048Web {
 
   restartGame() {
     if (!this.canMutateSession()) return;
+    const returningFromGameOver = !!(this.refs.gameOverModal && this.refs.gameOverModal.classList &&
+      typeof this.refs.gameOverModal.classList.contains === "function" &&
+      !this.refs.gameOverModal.classList.contains("hidden"));
     this.stopTimer();
     this.animationGeneration += 1;
 
@@ -1072,6 +1075,10 @@ class Remix2048Web {
     this.createBoard();
     this.renderAll();
     this.refreshOnlineLeaderboards(true);
+    // Return keyboard focus to the game surface after dismissing the result dialog.
+    if (returningFromGameOver && this.refs.board && typeof this.refs.board.focus === "function") {
+      this.refs.board.focus();
+    }
   }
 
   changeSize() {
