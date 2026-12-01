@@ -4355,3 +4355,35 @@ test("Phase 67: canonical v2 migration preserves a higher legacy all-mode best s
   assert.equal(values.get("remix2048_best"), "900");
   assert.equal(migrated.data.records.byModeSize["Classic:4"].score, 600);
 });
+
+
+test("Phase 67: denied legacy best-score read keeps the completion retryable and canonical data unchanged", () => {
+  const game = Object.create(Game.prototype);
+  const values = new Map();
+  game.canMutateSession = () => true;
+  game.getAchievementDefinitions = () => [];
+  game.toast = () => {};
+  const payload = {
+    stats: { games: 2, totalMoves: 5, bestScore: 256, bestTile: 64, totalScore: 400, bestCombo: 2, totalMerges: 4 },
+    history: [], achievements: [], completedRoundIds: ["older-round"], records: game.createEmptyPersonalRecords()
+  };
+  const envelope = { version: 3, revision: 9, checksum: game.checksumProgressPayload(payload), data: payload };
+  values.set("remix2048_progress_v2", JSON.stringify(envelope));
+  const before = values.get("remix2048_progress_v2");
+  game.storageGet = (key) => {
+    if (key === "remix2048_best") {
+      game.lastStorageReadSucceeded = false;
+      return null;
+    }
+    game.lastStorageReadSucceeded = true;
+    return values.has(key) ? values.get(key) : null;
+  };
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  const completion = {
+    id: "phase67-legacy-read-denied", at: "2026-12-01T15:00:00.000Z",
+    score: 300, mode: "Classic", size: 4, moves: 10, highestTile: 64,
+    bestCombo: 2, merges: 4, tasksCompleted: 0, dailySeed: null
+  };
+  assert.equal(game.recordLocalProgress(completion), false);
+  assert.equal(values.get("remix2048_progress_v2"), before);
+});
