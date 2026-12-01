@@ -148,6 +148,35 @@ test("Steps mode updates its move budget and Daily mode enforces a reproducible 
   await expect(page.locator("#modeStatus")).toContainText("Mode: Daily");
 });
 
+test("Steps mode settles the round on exactly the 30th successful move", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByLabel("Grid size").selectOption("6");
+  await page.getByLabel("Game mode").selectOption("Steps");
+  await expect(page.locator("#modeStatus")).toContainText("Remaining Moves: 30");
+
+  const directions = ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"];
+  for (let targetStep = 1; targetStep <= 30; targetStep += 1) {
+    const before = Number(await page.locator("#steps").textContent());
+    let moved = false;
+    for (const direction of directions) {
+      await page.keyboard.press(direction);
+      const after = Number(await page.locator("#steps").textContent());
+      if (after > before) {
+        moved = true;
+        if (after < 30) await expect(page.locator("#pauseBtn")).toBeEnabled();
+        break;
+      }
+    }
+    expect(moved, `Expected at least one valid direction for move ${targetStep}`).toBeTruthy();
+    await expect(page.locator("#steps")).toHaveText(String(targetStep));
+  }
+
+  await expect(page.locator("#gameOverModal")).toBeVisible();
+  await expect(page.locator("#finalReason")).toHaveText("Step limit reached");
+  await expect(page.locator("#finalSteps")).toHaveText("30");
+  await expect(page.locator("#pauseBtn")).toBeDisabled();
+});
+
 test("Hammer and Freeze charges, frozen state and Undo remain consistent in a live browser round", async ({ page }) => {
   const occupiedIndex = await page.locator("#board .cell").evaluateAll((cells) =>
     cells.findIndex((cell) => Number(cell.textContent) > 0)
