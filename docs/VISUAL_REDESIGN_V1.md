@@ -1058,3 +1058,33 @@ The five theme choices are now treated as separate visual identities rather than
 - Storage behavior review: storage wrappers contain blocked getters and operation failures; canonical progression and completion recovery fail closed when reads cannot be verified. This does not make browser storage durable: clearing site data, eviction, private-session teardown, or profile loss can still remove local progress.
 - Verification boundary: the new test validates idempotent registration with a controlled event target. It does not simulate actual browser BFCache, repeated real Web Locks handoffs, memory profiling, browser storage revocation, or mobile lifecycle behavior. No interactive browser or physical-device acceptance is claimed.
 - No backend or legacy leaderboard files were changed. PR #1 remains draft and unmerged; production root remains unchanged.
+
+
+## Phase 58 — Ownership Initialization Coalescing & Recovery Fault Matrix
+
+### Defect found and fixed
+
+- Reproduced a lifecycle race in which two overlapping calls to `initializeSessionOwnership()` created separate Web Lock coordinators. The earlier attempt could acquire the exclusive lock, while the newer attempt observed it as unavailable. Generation invalidation then released the earlier lock, leaving the current page in read-only observer state even though no other tab owned the lock.
+- This can occur when lifecycle/reacquisition paths invoke initialization more than once before the first asynchronous lock request settles. The previous regression test encoded the undesirable end state (observer with no lock held).
+- Added a single in-flight initialization promise. Concurrent callers now share the same attempt and only one Web Lock request is issued. The existing generation guard remains in place for genuinely superseded attempts.
+- Added a regression test that invokes initialization twice in the same pending window and verifies one lock request, one writable owner, and a retained lock until explicit release.
+
+### Storage and crash-recovery audit
+
+- Re-reviewed active-round primary/backup snapshots, checksums, read-back verification, and the rule that a known-good primary is not replaced unless its exact bytes have first been preserved in the backup.
+- Re-reviewed terminal completion ordering: persist pending journal; commit canonical progression idempotently; clear and verify both active-round slots; remove and verify the journal last. Existing fault-injection tests cover backup-write failure, canonical-primary failure after backup preservation, active-save cleanup failure, journal removal that lies about success, and repeated recovery without double-counting.
+- Confirmed storage getter/read failures are distinguished from absent values, and canonical progression writes fail closed when the primary or backup cannot be verified. Existing tests cover storage API exceptions, a throwing localStorage getter, mid-commit storage revocation, and denied journal/progression reads.
+- A hard browser/process kill can still lose the most recent action between an in-memory board mutation and its next synchronous snapshot write. localStorage is not a transactional per-move journal. If the browser removes all site data or denies every storage operation, local-only progression cannot be reconstructed from a server copy.
+- No new storage or completion-ordering defect was found in this source-level/fault-injection review. This is not a real browser crash test or proof of browser quota behavior.
+
+### Verification changes
+
+- Added the Phase 58 ownership-initialization regression test.
+- Bumped the app-shell Service Worker cache namespace from `remix2048-web-v34` to `remix2048-web-v35` because `app.js` changed. Updated Service Worker lifecycle expectations to remove v25–v34 while preserving unrelated caches.
+- No game rules, progression schema, backend, leaderboard compatibility files, or production-root files were changed.
+
+### Verification boundaries
+
+- Automated Node.js VM tests use controlled Web Locks and Storage doubles. They do not certify actual Chromium/Edge/Firefox/Safari scheduling, BFCache timing, browser process termination, physical-device storage eviction, or private-browsing behavior.
+- Interactive browser and physical-device acceptance remains outstanding. No such test is claimed in this phase.
+- Draft PR remains unmerged; production deployment is not authorized or performed.
