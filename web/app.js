@@ -1458,7 +1458,9 @@ class Remix2048Web {
     this.evaluateTasks(highestTile, move.mergedInMove);
 
     if (this.modeName === "Steps" && this.stepsTaken >= this.stepsLimit) {
-      this.renderAll();
+      // Let endGame render the final board after recording the authoritative
+      // step-limit reason; renderAll() can otherwise end the round first with
+      // the generic no-moves reason when the final board is also terminal.
       this.endGame("Step limit reached");
       return;
     }
