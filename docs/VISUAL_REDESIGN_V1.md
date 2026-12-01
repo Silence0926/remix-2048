@@ -1184,3 +1184,16 @@ The five theme choices are now treated as separate visual identities rather than
 - GitHub Actions on exact tested head `477232a6ff20cc7cc927a557a708600c362222e0`: **220 passed, 0 failed, 0 skipped** ([run 46658111937](https://github.com/Silence0926/remix-2048/actions/runs/46658111937)).
 - Full implementation report: [Phase 65 — Personal Records v3 Persistence & Safe Migration](PHASE65_PERSONAL_RECORDS_V3_IMPLEMENTATION.md).
 - HUD and Progress-section presentation are deferred to Phase 66. No backend/legacy leaderboard compatibility file changed. PR #1 remains draft/unmerged; production root unchanged. No real-browser/device acceptance claimed.
+
+
+## Phase 66 — Contextual Personal Best HUD & Progress UI
+
+- BEST HUD now displays the active category record: Classic/Timed/Steps by board size, or Daily by the active local-date seed. Context label is shown beside the value.
+- Progress statistics explicitly label the preserved legacy global record as **All-time best (all modes)**.
+- Added Personal bests panel for all nine mode/size categories and the active Daily date, including score, highest tile, moves and empty states.
+- Category records are explicitly marked as starting from feature introduction; no incomplete backfill from the last-20-round history is performed.
+- A new-record toast appears only after a higher category score is successfully committed in the journaled progression transaction.
+- Bumped Service Worker app-shell cache v39→v40 for app.js, HTML and CSS changes.
+- GitHub Actions on exact tested head `c479b99fcce5a258b72f998e1f5d5577e84b9ebb`: **223 passed, 0 failed, 0 skipped** ([run 46658816198](https://github.com/Silence0926/remix-2048/actions/runs/46658816198)).
+- Full report: [Phase 66 — Contextual Personal Best HUD & Progress UI](PHASE66_PERSONAL_RECORD_UI.md).
+- Automated fake-DOM tests do not replace real browser visual/accessibility/device acceptance. Backend/legacy leaderboard compatibility remains untouched; PR #1 remains draft/unmerged.
