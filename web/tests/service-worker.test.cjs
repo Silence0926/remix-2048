@@ -74,7 +74,7 @@ test("Service Worker activation removes only stale caches in its own namespace",
   const waiting = [];
   await harness.dispatch("activate", { waitUntil(promise) { waiting.push(promise); } });
   await Promise.all(waiting);
-  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29", "remix2048-web-v30", "remix2048-web-v31", "remix2048-web-v32", "remix2048-web-v33"]);
+  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29", "remix2048-web-v30", "remix2048-web-v31", "remix2048-web-v32", "remix2048-web-v33", "remix2048-web-v34"]);
   assert.equal(harness.calls.claimed, 1);
 });
 
