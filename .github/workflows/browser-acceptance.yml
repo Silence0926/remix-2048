@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   chromium-acceptance:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Check out source
@@ -32,7 +32,7 @@ jobs:
       - name: Install temporary Playwright test dependency
         run: npm install --no-save --no-package-lock @playwright/test
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Run browser acceptance tests
         run: npx playwright test
       - name: Upload browser test report
