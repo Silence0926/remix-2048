@@ -265,8 +265,24 @@ class Remix2048Web {
     this.initializeSessionOwnership();
   }
 
-  async initializeSessionOwnership() {
+  initializeSessionOwnership() {
+    // Coalesce lifecycle-triggered calls while one ownership attempt is still
+    // pending. Competing coordinators can otherwise make the newer attempt an
+    // observer, then force the stale owner to release, leaving no active owner.
+    if (this.ownershipInitializationPromise) return this.ownershipInitializationPromise;
     const generation = ++this.ownershipInitGeneration;
+    const attempt = this.initializeSessionOwnershipForGeneration(generation);
+    let tracked;
+    tracked = attempt.finally(() => {
+      if (this.ownershipInitializationPromise === tracked) {
+        this.ownershipInitializationPromise = null;
+      }
+    });
+    this.ownershipInitializationPromise = tracked;
+    return tracked;
+  }
+
+  async initializeSessionOwnershipForGeneration(generation) {
     const coordinator = new SessionLockCoordinator(getWebLocksManager());
     this.sessionCoordinator = coordinator;
     const ownsSession = await coordinator.acquire();
