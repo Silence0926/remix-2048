@@ -1209,3 +1209,13 @@ The five theme choices are now treated as separate visual identities rather than
 - GitHub Actions passed on exact final head `012a490c2d6913d647b3048fb44af23f7dfe5a7b`: **230 passed, 0 failed**; JavaScript syntax checks passed ([push run 46664247007](https://github.com/Silence0926/remix-2048/actions/runs/46664247007), [PR run 46664262577](https://github.com/Silence0926/remix-2048/actions/runs/46664262577)).
 - Full report: [Phase 67 — v3 Persistence Stress & Recovery Audit](PHASE67_V3_PERSISTENCE_STRESS_AUDIT.md).
 - Verification remains deterministic Node.js VM/fake-storage coverage. Real-browser quota/crash/PWA, audio, accessibility and physical-device acceptance remain outstanding. PR #1 remains draft/unmerged; production root unchanged.
+
+## Phase 68 — Browser-Level Gameplay Acceptance Preparation
+
+- Added Playwright Chromium smoke tests against the actual web app served on localhost, complementing Node VM logic tests.
+- Added `playwright.config.cjs` and `.github/workflows/browser-acceptance.yml`. CI installs Playwright temporarily, installs Chromium, runs browser acceptance and uploads HTML/trace/screenshot artifacts. No runtime dependency or local user installation is introduced.
+- Initial browser scenarios cover application shell and accessible controls, all five theme cycles and persistence after reload, 5×5/6×6 board resizing, pause/resume overlay, 320px mobile overflow and PWA manifest/Service Worker activation.
+- Full report: [Phase 68 — Browser Acceptance Preparation](PHASE68_BROWSER_ACCEPTANCE_PREPARATION.md).
+- Browser workflow execution and any fixes are pending; no browser acceptance pass is claimed until GitHub Actions completes.
+- Current scope is Chromium smoke testing only. Audio playback, screen-reader output, offline process-restart behavior, storage quota/eviction, Firefox/Safari, iOS/Android and physical touch hardware remain separate acceptance items.
+- Production root remains unchanged; PR #1 remains draft and unmerged.
