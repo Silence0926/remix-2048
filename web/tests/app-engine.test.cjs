@@ -3883,7 +3883,8 @@ test("Phase 63: combo multiplier follows the documented +0.2 curve and caps at 2
   const expected = [1, 1.2, 1.4, 1.6, 1.8, 2, 2.2, 2.4, 2.5, 2.5, 2.5];
   for (let streak = 0; streak < expected.length; streak += 1) {
     game.comboStreak = streak;
-    assert.equal(game.getComboMultiplier(), expected[streak]);
+    assert.ok(Math.abs(game.getComboMultiplier() - expected[streak]) < 1e-12,
+      `unexpected multiplier at streak ${streak}`);
   }
 });
 
