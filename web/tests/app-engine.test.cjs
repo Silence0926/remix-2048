@@ -3964,8 +3964,6 @@ test("Phase 63: tile spawn uses the documented 90% two / 10% four threshold", ()
     });
     return game;
   };
-  assert.equal(makeSpawner(0.899999).spawnNewTile() && makeSpawner(0.899999).grid[0][0], 0,
-    "the assertion below checks the returned tile value without relying on an unrelated instance");
   const two = makeSpawner(0.899999);
   two.spawnNewTile();
   assert.equal(two.grid[0][0], 2);
