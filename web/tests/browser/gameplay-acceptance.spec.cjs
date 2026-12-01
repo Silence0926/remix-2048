@@ -4,46 +4,7 @@ const { test, expect } = require("@playwright/test");
 
 async function restoreDeterministicRound(page, grid) {
   await page.evaluate((savedGrid) => {
-    // Prevent the current page's pagehide save from overwriting the injected fixture.
-    window.addEventListener("pagehide", (event) => event.stopImmediatePropagation(), true);
-    const state = {
-      grid: savedGrid,
-      score: 0,
-      comboStreak: 0,
-      gameOver: false,
-      maxTile: Math.max(...savedGrid.flat()),
-      maxComboStreak: 0,
-      totalMerges: 0,
-      stepsTaken: 0,
-      bestMoveScore: 0,
-      bestMoveTurn: 0,
-      modeName: "Classic",
-      remainingTime: 120,
-      tasks: [{ type: "reach_score", target_score: 900, reward: 150, done: false, failed: false }],
-      tasksCompleted: 0,
-      hammerUses: 2,
-      freezeUses: 2,
-      selectedTool: null,
-      frozenCells: {},
-      dailySeed: null,
-      rngState: 123456789,
-      milestonesReached: []
-    };
-    const session = {
-      version: 1,
-      savedAt: Date.now(),
-      size: savedGrid.length,
-      modeName: "Classic",
-      state
-    };
-    const serialized = JSON.stringify(session);
-    let hash = 2166136261;
-    for (let i = 0; i < serialized.length; i += 1) {
-      hash ^= serialized.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
-    }
-    session.checksum = (hash >>> 0).toString(16).padStart(8, "0");
-    localStorage.setItem("remix2048_active_session_v1", JSON.stringify(session));
+    window.name = JSON.stringify({ remix2048Fixture: true, grid: savedGrid });
   }, grid);
   await page.reload();
   await expect(page.locator("#board .cell")).toHaveCount(grid.length * grid.length);
@@ -51,13 +12,59 @@ async function restoreDeterministicRound(page, grid) {
 }
 
 test.beforeEach(async ({ page }) => {
-  // Clear once per page context, not on reloads used by recovery tests.
   await page.addInitScript(() => {
     try {
-      if (sessionStorage.getItem("__remix2048_test_context_initialized") === "true") return;
+      let fixture = null;
+      try {
+        const candidate = JSON.parse(window.name || "null");
+        if (candidate && candidate.remix2048Fixture === true && Array.isArray(candidate.grid)) {
+          fixture = candidate.grid;
+        }
+      } catch {}
+
       localStorage.clear();
       sessionStorage.clear();
-      sessionStorage.setItem("__remix2048_test_context_initialized", "true");
+      if (fixture) {
+        const state = {
+          grid: fixture,
+          score: 0,
+          comboStreak: 0,
+          gameOver: false,
+          maxTile: Math.max(...fixture.flat()),
+          maxComboStreak: 0,
+          totalMerges: 0,
+          stepsTaken: 0,
+          bestMoveScore: 0,
+          bestMoveTurn: 0,
+          modeName: "Classic",
+          remainingTime: 120,
+          tasks: [{ type: "reach_score", target_score: 900, reward: 150, done: false, failed: false }],
+          tasksCompleted: 0,
+          hammerUses: 2,
+          freezeUses: 2,
+          selectedTool: null,
+          frozenCells: {},
+          dailySeed: null,
+          rngState: 123456789,
+          milestonesReached: []
+        };
+        const session = {
+          version: 1,
+          savedAt: Date.now(),
+          size: fixture.length,
+          modeName: "Classic",
+          state
+        };
+        const serialized = JSON.stringify(session);
+        let hash = 2166136261;
+        for (let i = 0; i < serialized.length; i += 1) {
+          hash ^= serialized.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        session.checksum = (hash >>> 0).toString(16).padStart(8, "0");
+        localStorage.setItem("remix2048_active_session_v1", JSON.stringify(session));
+      }
+      window.name = "";
     } catch {
       // The initial about:blank document may not expose origin storage.
     }
