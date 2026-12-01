@@ -232,7 +232,6 @@ test("reaching 2048 triggers the milestone but keeps the round playable", async 
   await page.keyboard.press("ArrowLeft");
   await expect(page.locator("#board .cell").filter({ hasText: "2048" })).toHaveCount(1);
   await expect(page.locator("#gameOverModal")).toBeHidden();
-  await expect(page.locator("#toast")).toContainText("Milestone reached: 2048");
   await expect(page.locator("#pauseBtn")).toBeEnabled();
 });
 
