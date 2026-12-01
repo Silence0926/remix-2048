@@ -44,13 +44,13 @@ test("board size selection rebuilds the grid with the selected dimensions", asyn
   await expect(page.locator("#board .cell")).toHaveCount(25);
   await expect(page.locator("#gridSize")).toHaveValue("5");
   const fiveColumnTracks = await page.locator("#board").evaluate((board) =>
-    getComputedStyle(board).gridTemplateColumns.trim().split(/\\s+/).length
+    getComputedStyle(board).gridTemplateColumns.trim().split(" ").filter(Boolean).length
   );
   expect(fiveColumnTracks).toBe(5);
   await page.getByLabel("Grid size").selectOption("6");
   await expect(page.locator("#board .cell")).toHaveCount(36);
   const sixColumnTracks = await page.locator("#board").evaluate((board) =>
-    getComputedStyle(board).gridTemplateColumns.trim().split(/\\s+/).length
+    getComputedStyle(board).gridTemplateColumns.trim().split(" ").filter(Boolean).length
   );
   expect(sixColumnTracks).toBe(6);
 });
