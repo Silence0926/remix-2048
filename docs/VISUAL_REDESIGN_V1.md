@@ -1088,3 +1088,27 @@ The five theme choices are now treated as separate visual identities rather than
 - Automated Node.js VM tests use controlled Web Locks and Storage doubles. They do not certify actual Chromium/Edge/Firefox/Safari scheduling, BFCache timing, browser process termination, physical-device storage eviction, or private-browsing behavior.
 - Interactive browser and physical-device acceptance remains outstanding. No such test is claimed in this phase.
 - Draft PR remains unmerged; production deployment is not authorized or performed.
+
+
+## Phase 59 — Result-Dialog Focus Return & Interaction Lifecycle Audit
+
+### Accessibility defect found and fixed
+
+- The game-over flow correctly moves focus into the result dialog and makes the main game surface inert. However, restarting hid the dialog and removed `inert` from the main surface without returning focus to a meaningful control. Focus could remain on a control that had just become hidden, leaving keyboard users without a predictable continuation point.
+- `restartGame()` now detects whether it is closing a visible game-over dialog. After rebuilding and rendering the fresh board, it moves focus to the board container (which already has `tabindex="-1"`). Initial startup and ordinary manual restarts do not steal focus.
+- Added two regression tests: focus returns to the board when restarting from the result dialog, and initial startup does not unexpectedly move focus.
+
+### State and resource lifecycle review
+
+- Normal moves, Hammer, Freeze, Undo, Pause and Timed-mode reconciliation all pass through the existing active-round persistence path after their state mutation. Undo restores the gameplay snapshot while preserving elapsed wall-clock time in Timed mode.
+- Restart increments the animation generation, invalidating queued move/Hammer animation callbacks from the prior round. Timer generation similarly prevents queued callbacks from an old interval mutating a later round.
+- The app registers its long-lived document/window listeners once during its single-page game-instance construction. Timer intervals are explicitly stopped on pause, page suspension, game completion and round restart. Toast and animation effects use bounded timeouts; Web Audio oscillators are scheduled to stop.
+- No new data-consistency or unbounded recurring-timer defect was found in this source review. The application currently has no in-document remount/dispose lifecycle, so a general event-listener teardown framework was not introduced.
+
+### Verification and limits
+
+- Added two deterministic focus-regression tests. Automated tests verify authored focus calls and lifecycle state transitions, not actual screen-reader announcements, browser focus behavior, or keyboard usability across browsers.
+- Full WCAG 2.2 AA conformance and real assistive-technology acceptance remain outstanding. No real browser/device test is claimed.
+- No game rules, persistence schema, backend, leaderboard compatibility files, or production-root files were changed.
+- Because `app.js` changed, the Service Worker app-shell cache namespace is bumped from `remix2048-web-v35` to `remix2048-web-v36`; lifecycle tests are updated to clean up v25–v35 while preserving unrelated caches.
+- Draft PR remains unmerged and production deployment remains untouched.
