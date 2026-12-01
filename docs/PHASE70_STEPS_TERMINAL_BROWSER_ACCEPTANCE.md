@@ -62,4 +62,4 @@ Not yet proven:
 
 ## Next
 
-Continue with deterministic browser coverage for 2048 victory and no-valid-moves game over, then Timed expiry and post-settlement progression recovery. Prefer deterministic test setup that does not introduce a public or production-only state mutation API.
+Continue with deterministic browser coverage for the 2048 milestone (which does not terminate the round), no-valid-moves game over, Timed expiry and post-settlement progression recovery. Prefer deterministic test setup that does not introduce a public or production-only state mutation API.
