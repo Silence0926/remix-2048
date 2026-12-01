@@ -3972,3 +3972,115 @@ test("Phase 63: tile spawn uses the documented 90% two / 10% four threshold", ()
   four.spawnNewTile();
   assert.equal(four.grid[0][0], 4);
 });
+
+
+// Phase 65 — version-3 personal-record schema and migration guards.
+test("Phase 65: empty personal records contain exactly nine mode/size categories", () => {
+  const game = Object.create(Game.prototype);
+  const records = game.createEmptyPersonalRecords();
+  assert.equal(game.validatePersonalRecords(records), true);
+  assert.deepEqual(Object.keys(records.byModeSize).sort(), game.getPersonalRecordKeys().slice().sort());
+  assert.deepEqual(records.dailyByDate, []);
+});
+
+test("Phase 65: mode/size records are isolated and ties do not replace the original record", () => {
+  const game = Object.create(Game.prototype);
+  let records = game.createEmptyPersonalRecords();
+  const round = (mode, size, score, at) => ({
+    mode, size, score, at, highestTile: 128, moves: 20, bestCombo: 3, dailySeed: null
+  });
+  records = game.updatePersonalRecords(records, round("Classic", 4, 500, "2026-12-01T10:00:00.000Z"));
+  records = game.updatePersonalRecords(records, round("Classic", 5, 700, "2026-12-01T10:01:00.000Z"));
+  records = game.updatePersonalRecords(records, round("Timed", 4, 300, "2026-12-01T10:02:00.000Z"));
+  records = game.updatePersonalRecords(records, round("Classic", 4, 500, "2026-12-01T10:03:00.000Z"));
+  assert.equal(records.byModeSize["Classic:4"].score, 500);
+  assert.equal(records.byModeSize["Classic:4"].at, "2026-12-01T10:00:00.000Z");
+  assert.equal(records.byModeSize["Classic:5"].score, 700);
+  assert.equal(records.byModeSize["Timed:4"].score, 300);
+  assert.equal(records.byModeSize["Timed:5"], null);
+});
+
+test("Phase 65: Daily records are isolated by seed date and retain only the latest 30 dates", () => {
+  const game = Object.create(Game.prototype);
+  let records = game.createEmptyPersonalRecords();
+  const daily = (date, score, at = "2026-12-01T10:00:00.000Z") => ({
+    mode: "Daily", size: 4, dailySeed: date, score, at, highestTile: 256, moves: 18, bestCombo: 4
+  });
+  records = game.updatePersonalRecords(records, daily(20261201, 900));
+  records = game.updatePersonalRecords(records, daily(20261201, 850));
+  records = game.updatePersonalRecords(records, daily(20261201, 950, "2026-12-01T11:00:00.000Z"));
+  records = game.updatePersonalRecords(records, daily(20261202, 400));
+  assert.equal(records.dailyByDate.find((record) => record.date === 20261201).score, 950);
+  assert.equal(records.dailyByDate.find((record) => record.date === 20261202).score, 400);
+
+  records = game.createEmptyPersonalRecords();
+  for (let day = 1; day <= 31; day += 1) {
+    records = game.updatePersonalRecords(records, daily(20260100 + day, day));
+  }
+  assert.equal(records.dailyByDate.length, 30);
+  assert.equal(records.dailyByDate[0].date, 20260131);
+  assert.equal(records.dailyByDate.at(-1).date, 20260102);
+  assert.equal(game.validatePersonalRecords(records), true);
+});
+
+test("Phase 65: personal-record validation rejects duplicate dates and impossible calendar seeds", () => {
+  const game = Object.create(Game.prototype);
+  const records = game.createEmptyPersonalRecords();
+  const entry = { date: 20260230, score: 10, at: "2026-02-28T10:00:00.000Z", highestTile: 4, moves: 2, bestCombo: 1 };
+  records.dailyByDate = [entry];
+  assert.equal(game.validatePersonalRecords(records), false);
+  records.dailyByDate = [
+    { ...entry, date: 20260228 },
+    { ...entry, date: 20260228 }
+  ];
+  assert.equal(game.validatePersonalRecords(records), false);
+  records.dailyByDate = [];
+  records.byModeSize["Classic:4"] = { score: -1, at: "2026-12-01T10:00:00.000Z", highestTile: 2, moves: 1, bestCombo: 0 };
+  assert.equal(game.validatePersonalRecords(records), false);
+});
+
+test("Phase 65: version-2 envelopes remain readable and version-3 commits preserve the exact v2 backup", () => {
+  const game = Object.create(Game.prototype);
+  const values = new Map();
+  game.getAchievementDefinitions = () => [];
+  game.canMutateSession = () => true;
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  const v2Payload = {
+    stats: { games: 2, totalMoves: 4, bestScore: 128, bestTile: 32, totalScore: 200, bestCombo: 2, totalMerges: 5 },
+    history: [],
+    achievements: [],
+    completedRoundIds: []
+  };
+  const v2Raw = JSON.stringify({
+    version: 2, revision: 7,
+    checksum: game.checksumProgressPayload(v2Payload),
+    data: v2Payload
+  });
+  values.set("remix2048_progress_v2", v2Raw);
+  assert.equal(game.parseUnifiedProgress(v2Raw).version, 2);
+
+  const v3Payload = { ...v2Payload, records: game.createEmptyPersonalRecords() };
+  assert.equal(game.commitUnifiedProgress(v3Payload), true);
+  assert.equal(values.get("remix2048_progress_v2_backup"), v2Raw);
+  const committed = JSON.parse(values.get("remix2048_progress_v2"));
+  assert.equal(committed.version, 3);
+  assert.equal(committed.revision, 8);
+  assert.equal(game.parseUnifiedProgress(values.get("remix2048_progress_v2_backup")).version, 2);
+  assert.equal(game.parseUnifiedProgress(values.get("remix2048_progress_v2")).version, 3);
+  assert.equal(game.readUnifiedProgress().records.byModeSize["Classic:4"], null);
+});
+
+test("Phase 65: new Daily completion journals preserve the exact local-date seed", () => {
+  const game = Object.create(Game.prototype);
+  Object.assign(game, {
+    modeName: "Daily", dailySeed: 20261201, size: 4, grid: [[2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+    score: 20, maxTile: 2, stepsTaken: 3, maxComboStreak: 1, totalMerges: 1, tasksCompleted: 0,
+    createSessionOwnerId: () => "phase65-round"
+  });
+  const completion = game.createRoundCompletionRecord();
+  assert.equal(completion.dailySeed, 20261201);
+  assert.equal(game.validatePendingCompletion(completion), true);
+  assert.equal(game.isValidDailySeed(20260230), false);
+  assert.equal(game.isValidDailySeed(20261201), true);
+});
