@@ -154,6 +154,7 @@ class Remix2048Web {
       combo: document.getElementById("combo"),
       steps: document.getElementById("steps"),
       best: document.getElementById("best"),
+      bestContext: document.getElementById("bestContext"),
       gridSize: document.getElementById("gridSize"),
       mode: document.getElementById("mode"),
       board: document.getElementById("board"),
@@ -183,6 +184,7 @@ class Remix2048Web {
       finalTasks: document.getElementById("finalTasks"),
       playAgainBtn: document.getElementById("playAgainBtn"),
       localStats: document.getElementById("localStats"),
+      personalRecords: document.getElementById("personalRecords"),
       achievementList: document.getElementById("achievementList"),
       gameHistory: document.getElementById("gameHistory")
     };
@@ -1882,6 +1884,21 @@ class Remix2048Web {
     return legacy ? this.normalizePersonalRecords(legacy.records) : this.createEmptyPersonalRecords();
   }
 
+  getCurrentPersonalRecord() {
+    const records = this.getLocalPersonalRecords();
+    if (this.modeName === "Daily") {
+      const seed = this.dailySeed || this.makeDailySeed();
+      return records.dailyByDate.find((record) => Number(record.date) === seed) || null;
+    }
+    if (!["Classic", "Timed", "Steps"].includes(this.modeName) || ![4, 5, 6].includes(this.size)) return null;
+    return records.byModeSize[`${this.modeName}:${this.size}`] || null;
+  }
+
+  getCurrentPersonalRecordLabel() {
+    if (this.modeName === "Daily") return `Daily · ${this.dailySeed || this.makeDailySeed()}`;
+    return `${this.modeName} · ${this.size}×${this.size}`;
+  }
+
   getLocalProgressBackupKey() {
     return "remix2048_progress_v2_backup";
   }
@@ -2180,7 +2197,17 @@ class Remix2048Web {
     });
 
     const completedRoundIds = [...current.completedRoundIds, completion.id].slice(-500);
-    const records = this.updatePersonalRecords(current.records, completion);
+    const previousRecords = this.normalizePersonalRecords(current.records);
+    const records = this.updatePersonalRecords(previousRecords, completion);
+    let newRecordLabel = null;
+    if (completion.mode === "Daily" && this.isValidDailySeed(completion.dailySeed)) {
+      const previous = previousRecords.dailyByDate.find((record) => Number(record.date) === completion.dailySeed);
+      if (!previous || completion.score > previous.score) newRecordLabel = `Daily · ${completion.dailySeed}`;
+    } else if (["Classic", "Timed", "Steps"].includes(completion.mode) && [4, 5, 6].includes(completion.size)) {
+      const key = `${completion.mode}:${completion.size}`;
+      const previous = previousRecords.byModeSize[key];
+      if (!previous || completion.score > previous.score) newRecordLabel = `${completion.mode} · ${completion.size}×${completion.size}`;
+    }
     const payload = { stats, history, achievements: Array.from(unlocked), completedRoundIds, records };
     if (!this.commitUnifiedProgress(payload)) {
       this.toast("Progress could not be saved. Check browser storage space.");
@@ -2188,18 +2215,48 @@ class Remix2048Web {
     }
     // Keep the pending journal until the caller has verified active-session cleanup.
     this.pendingRoundCompletion = null;
+    if (newRecordLabel) this.toast("New personal best: " + newRecordLabel);
     newlyUnlocked.forEach((item) => this.toast("Achievement unlocked: " + item.title));
     if (newlyUnlocked.length) this.playSound("achievement");
     return true;
+  }
+
+  renderPersonalRecords() {
+    if (!this.refs.personalRecords) return;
+    const records = this.getLocalPersonalRecords();
+    this.refs.personalRecords.innerHTML = "";
+    const append = (label, record) => {
+      const item = document.createElement("div");
+      item.className = "personal-record-row";
+      const name = document.createElement("span");
+      name.textContent = label;
+      const value = document.createElement("strong");
+      value.textContent = record ? Number(record.score).toLocaleString() : "—";
+      const detail = document.createElement("small");
+      detail.textContent = record ? `Tile ${record.highestTile} · ${record.moves} moves` : "No record yet";
+      item.append(name, value, detail);
+      this.refs.personalRecords.appendChild(item);
+    };
+    ["Classic", "Timed", "Steps"].forEach((mode) => {
+      [4, 5, 6].forEach((size) => append(`${mode} · ${size}×${size}`, records.byModeSize[`${mode}:${size}`]));
+    });
+    const today = this.dailySeed || this.makeDailySeed();
+    const daily = records.dailyByDate.find((record) => Number(record.date) === today) || null;
+    append(`Daily · ${today}`, daily);
+    const note = document.createElement("p");
+    note.className = "personal-record-note";
+    note.textContent = "Mode and board-size records start from this feature's introduction. Earlier rounds are not backfilled.";
+    this.refs.personalRecords.appendChild(note);
   }
 
   renderLocalProgress() {
     if (!this.refs.localStats || !this.refs.achievementList || !this.refs.gameHistory) return;
     const stats = this.getLocalStats();
     const average = stats.games ? Math.round(stats.totalScore / stats.games) : 0;
-    const values = [["Rounds", stats.games], ["Moves", stats.totalMoves], ["Best score", stats.bestScore], ["Best tile", stats.bestTile], ["Average score", average], ["Total merges", stats.totalMerges]];
+    const values = [["Rounds", stats.games], ["Moves", stats.totalMoves], ["All-time best (all modes)", stats.bestScore], ["Best tile", stats.bestTile], ["Average score", average], ["Total merges", stats.totalMerges]];
     this.refs.localStats.innerHTML = "";
     values.forEach(([label, value]) => { const item = document.createElement("div"); item.className = "progress-stat"; const name = document.createElement("span"); name.textContent = label; const number = document.createElement("strong"); number.textContent = Number(value).toLocaleString(); item.append(name, number); this.refs.localStats.appendChild(item); });
+    this.renderPersonalRecords();
     const unlocked = new Set(this.getUnlockedAchievements());
     this.refs.achievementList.innerHTML = "";
     this.getAchievementDefinitions().forEach((achievement) => {
@@ -2469,7 +2526,9 @@ class Remix2048Web {
     this.refs.combo.textContent = `x${this.getComboMultiplier().toFixed(1)}`;
     this.refs.combo.parentElement.classList.toggle("combo-ready", this.comboStreak > 0);
     this.refs.steps.textContent = String(this.stepsTaken);
-    this.refs.best.textContent = String(this.bestScore);
+    const record = this.getCurrentPersonalRecord();
+    this.refs.best.textContent = String(record ? record.score : 0);
+    if (this.refs.bestContext) this.refs.bestContext.textContent = this.getCurrentPersonalRecordLabel();
   }
 
   renderAll() {
