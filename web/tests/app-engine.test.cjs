@@ -3378,7 +3378,7 @@ test("Phase 59: a fresh round does not steal focus from the page on initial star
     refs: {
       gridSize: { value: "4" },
       gameOverModal: {
-        classList: { contains: (name) => name === "hidden" },
+        classList: { contains: (name) => name === "hidden", add() {} },
         setAttribute() {},
         classListAdd: undefined
       },
