@@ -1125,3 +1125,17 @@ The five theme choices are now treated as separate visual identities rather than
 - Added regression tests for pause-overlay ARIA/visual state synchronization, initial hidden semantics, input focus styling and narrow-header wrapping.
 - Bumped the Service Worker app-shell cache from `remix2048-web-v36` to `remix2048-web-v37` because the app runtime and shell styles changed.
 - Automated tests are source/VM/CSS-structure checks. They do not emulate actual 200% browser zoom, text-only zoom, screen-reader announcements, operating-system forced-colors rendering, touch hardware, browser pinch zoom, or real viewport reflow. These remain explicit manual acceptance items; no real browser, screen reader or physical-device certification is claimed.
+
+
+## Phase 61 — End-to-End Gameplay & Failure-Scenario Audit
+
+### Gameplay paths reviewed
+
+- Reviewed the state transitions for Classic, Timed, Steps and Daily modes; board-size selection; Daily's fixed 4×4 deterministic seed; move/no-op behavior; combo and task progression; Hammer/Freeze; one-step Undo; pause/resume; timer deadlines; round completion; and active-round restoration.
+- Confirmed existing regression coverage for no-op moves, daily seed determinism, Hammer and Freeze Undo, Timed Undo without refunding wall-clock time, pause/restart, stale animation/timer callbacks, task reward replay, completion idempotency, checksum-backed active-session recovery, and Web Locks ownership.
+- Found a Steps-mode completion-order defect: when the final allowed move also left no legal moves, the Steps branch called renderAll() before endGame("Step limit reached"). renderAll() could detect the terminal board and end the round first with the generic "No more valid moves" reason. The subsequent step-limit completion was ignored because the round was already marked complete.
+- Fixed the ordering: the Steps limit now calls endGame("Step limit reached") directly. endGame() owns the final render, so the authoritative mode-specific reason is preserved while the final board and completion record are still rendered/committed. No extra spawn or frozen-cell tick occurs after the final allowed step.
+- Added a regression test that exercises the overlap between the Steps limit and a terminal board and verifies the recorded reason is "Step limit reached", with no post-limit spawn or freeze-duration tick.
+- Bumped the Service Worker app-shell cache from `remix2048-web-v37` to `remix2048-web-v38` because app.js changed; updated stale-cache lifecycle expectations accordingly.
+- No game scoring formula, Daily seed algorithm, task definitions, power-up charges, undo policy, progression schema, backend, or legacy leaderboard compatibility hooks were changed.
+- Verification is based on deterministic Node.js VM tests and source review. It does not certify real browser gameplay, real multi-tab contention, device timing, online service availability, or physical-device behavior. These remain manual acceptance tasks.
