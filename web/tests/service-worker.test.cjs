@@ -61,7 +61,7 @@ test("Service Worker install precaches the declared app shell and requests activ
   const waiting = [];
   await harness.dispatch("install", { waitUntil(promise) { waiting.push(promise); } });
   await Promise.all(waiting);
-  assert.equal(harness.calls.opened[0], "remix2048-web-v40");
+  assert.equal(harness.calls.opened[0], "remix2048-web-v41");
   assert.deepEqual(harness.calls.added[0], [
     "./", "./index.html", "./styles.css", "./app.js", "./config.js",
     "./manifest.webmanifest", "./icons/icon-192.svg", "./icons/icon-512.svg"
@@ -74,7 +74,7 @@ test("Service Worker activation removes only stale caches in its own namespace",
   const waiting = [];
   await harness.dispatch("activate", { waitUntil(promise) { waiting.push(promise); } });
   await Promise.all(waiting);
-  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29", "remix2048-web-v30", "remix2048-web-v31", "remix2048-web-v32", "remix2048-web-v33", "remix2048-web-v34", "remix2048-web-v35", "remix2048-web-v36", "remix2048-web-v37", "remix2048-web-v38", "remix2048-web-v39"]);
+  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29", "remix2048-web-v30", "remix2048-web-v31", "remix2048-web-v32", "remix2048-web-v33", "remix2048-web-v34", "remix2048-web-v35", "remix2048-web-v36", "remix2048-web-v37", "remix2048-web-v38", "remix2048-web-v39", "remix2048-web-v40"]);
   assert.equal(harness.calls.claimed, 1);
 });
 
