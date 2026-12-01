@@ -1197,3 +1197,15 @@ The five theme choices are now treated as separate visual identities rather than
 - GitHub Actions on exact tested head `c479b99fcce5a258b72f998e1f5d5577e84b9ebb`: **223 passed, 0 failed, 0 skipped** ([run 46658816198](https://github.com/Silence0926/remix-2048/actions/runs/46658816198)).
 - Full report: [Phase 66 — Contextual Personal Best HUD & Progress UI](PHASE66_PERSONAL_RECORD_UI.md).
 - Automated fake-DOM tests do not replace real browser visual/accessibility/device acceptance. Backend/legacy leaderboard compatibility remains untouched; PR #1 remains draft/unmerged.
+
+## Phase 67 — v3 Persistence Stress & Recovery Audit
+
+- Added fault-injection tests for v2→v3 migration when backup preservation or the subsequent primary write is denied; verified the only known-good v2 bytes remain recoverable.
+- Added v3 corrupt-primary / valid-backup recovery, monotonic revision continuation, higher-revision selection and checksum-mismatch fallback tests.
+- Added a Daily retention test spanning the 2026→2027 year boundary; the newest 30 valid dates remain in newest-first order.
+- Found and fixed a compatibility edge case where a higher legacy `remix2048_best` could be overwritten during a v2→v3 completion if the canonical v2 statistic was lower. The v3 completion now preserves the maximum global best; a denied legacy-key read fails closed and retains retryability.
+- Personal records remain mode/size/date scoped and are committed with the same completion transaction. Completion-ID idempotency remains bounded to the newest 500 IDs.
+- Bumped the Service Worker app-shell cache from `remix2048-web-v40` to `remix2048-web-v41`; updated cache lifecycle tests and cleanup fixtures.
+- GitHub Actions passed on exact final head `012a490c2d6913d647b3048fb44af23f7dfe5a7b`: **230 passed, 0 failed**; JavaScript syntax checks passed ([push run 46664247007](https://github.com/Silence0926/remix-2048/actions/runs/46664247007), [PR run 46664262577](https://github.com/Silence0926/remix-2048/actions/runs/46664262577)).
+- Full report: [Phase 67 — v3 Persistence Stress & Recovery Audit](PHASE67_V3_PERSISTENCE_STRESS_AUDIT.md).
+- Verification remains deterministic Node.js VM/fake-storage coverage. Real-browser quota/crash/PWA, audio, accessibility and physical-device acceptance remain outstanding. PR #1 remains draft/unmerged; production root unchanged.
