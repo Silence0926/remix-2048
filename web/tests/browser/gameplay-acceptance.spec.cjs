@@ -40,7 +40,7 @@ test.beforeEach(async ({ page }) => {
           remainingTime: 120,
           tasks: [{ type: "reach_score", target_score: 900, reward: 150, done: false, failed: false }],
           tasksCompleted: 0,
-          hammerUses: 2,
+          hammerUses: 0,
           freezeUses: 2,
           selectedTool: null,
           frozenCells: {},
