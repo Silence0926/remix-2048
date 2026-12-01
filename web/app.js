@@ -1759,7 +1759,7 @@ class Remix2048Web {
     return (hash >>> 0).toString(16).padStart(8, "0");
   }
 
-  validateProgressPayload(payload) {
+  validateProgressPayload(payload, envelopeVersion = payload && payload.records ? 3 : 2) {
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
     const stats = payload.stats;
     if (!stats || typeof stats !== "object" || Array.isArray(stats)) return false;
@@ -1780,7 +1780,106 @@ class Remix2048Web {
     const validIds = new Set(this.getAchievementDefinitions().map((item) => item.id));
     if (new Set(payload.achievements).size !== payload.achievements.length ||
       !payload.achievements.every((id) => typeof id === "string" && validIds.has(id))) return false;
+    if (![2, 3].includes(envelopeVersion)) return false;
+    if (envelopeVersion === 2 && Object.prototype.hasOwnProperty.call(payload, "records")) return false;
+    if (envelopeVersion === 3 && !this.validatePersonalRecords(payload.records)) return false;
     return true;
+  }
+
+  getPersonalRecordKeys() {
+    return ["Classic:4", "Classic:5", "Classic:6", "Timed:4", "Timed:5", "Timed:6", "Steps:4", "Steps:5", "Steps:6"];
+  }
+
+  createEmptyPersonalRecords() {
+    return {
+      byModeSize: Object.fromEntries(this.getPersonalRecordKeys().map((key) => [key, null])),
+      dailyByDate: []
+    };
+  }
+
+  isValidDailySeed(value) {
+    if (!Number.isSafeInteger(value)) return false;
+    const raw = String(value);
+    if (!/^\\d{8}$/.test(raw)) return false;
+    const year = Number(raw.slice(0, 4));
+    const month = Number(raw.slice(4, 6));
+    const day = Number(raw.slice(6, 8));
+    const date = new Date(year, month - 1, day);
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+  }
+
+  validatePersonalRecordEntry(record) {
+    return !!record && typeof record === "object" && !Array.isArray(record) &&
+      typeof record.at === "string" && !Number.isNaN(Date.parse(record.at)) &&
+      ["score", "highestTile", "moves", "bestCombo"]
+        .every((key) => Number.isSafeInteger(record[key]) && record[key] >= 0);
+  }
+
+  validatePersonalRecords(records) {
+    if (!records || typeof records !== "object" || Array.isArray(records) ||
+      !records.byModeSize || typeof records.byModeSize !== "object" || Array.isArray(records.byModeSize) ||
+      !Array.isArray(records.dailyByDate) || records.dailyByDate.length > 30) return false;
+    const keys = this.getPersonalRecordKeys();
+    if (Object.keys(records.byModeSize).length !== keys.length ||
+      !keys.every((key) => Object.prototype.hasOwnProperty.call(records.byModeSize, key))) return false;
+    if (!keys.every((key) => records.byModeSize[key] === null || this.validatePersonalRecordEntry(records.byModeSize[key]))) return false;
+    const dates = new Set();
+    return records.dailyByDate.every((record) => {
+      if (!this.validatePersonalRecordEntry(record) || !this.isValidDailySeed(Number(record.date))) return false;
+      const date = String(record.date);
+      if (dates.has(date)) return false;
+      dates.add(date);
+      return true;
+    });
+  }
+
+  normalizePersonalRecords(records) {
+    if (!records) return this.createEmptyPersonalRecords();
+    if (!this.validatePersonalRecords(records)) return this.createEmptyPersonalRecords();
+    return {
+      byModeSize: Object.fromEntries(this.getPersonalRecordKeys().map((key) => [
+        key, records.byModeSize[key] ? { ...records.byModeSize[key] } : null
+      ])),
+      dailyByDate: records.dailyByDate.map((record) => ({ ...record }))
+        .sort((a, b) => Number(b.date) - Number(a.date)).slice(0, 30)
+    };
+  }
+
+  updatePersonalRecords(records, completion) {
+    const next = this.normalizePersonalRecords(records);
+    const entry = {
+      score: completion.score,
+      at: completion.at,
+      highestTile: completion.highestTile,
+      moves: completion.moves,
+      bestCombo: completion.bestCombo
+    };
+    if (completion.mode === "Daily") {
+      if (!this.isValidDailySeed(completion.dailySeed)) return next;
+      const date = String(completion.dailySeed);
+      const index = next.dailyByDate.findIndex((record) => String(record.date) === date);
+      const current = index >= 0 ? next.dailyByDate[index] : null;
+      if (!current || entry.score > current.score) {
+        const dailyEntry = { date: Number(completion.dailySeed), ...entry };
+        if (index >= 0) next.dailyByDate[index] = dailyEntry;
+        else next.dailyByDate.push(dailyEntry);
+      }
+      next.dailyByDate.sort((a, b) => Number(b.date) - Number(a.date));
+      next.dailyByDate = next.dailyByDate.slice(0, 30);
+      return next;
+    }
+    if (!["Classic", "Timed", "Steps"].includes(completion.mode) || ![4, 5, 6].includes(completion.size)) return next;
+    const key = `${completion.mode}:${completion.size}`;
+    const current = next.byModeSize[key];
+    if (!current || entry.score > current.score) next.byModeSize[key] = entry;
+    return next;
+  }
+
+  getLocalPersonalRecords() {
+    const unified = this.readUnifiedProgress();
+    if (unified) return this.normalizePersonalRecords(unified.records);
+    const legacy = this.buildLegacyProgressPayload();
+    return legacy ? this.normalizePersonalRecords(legacy.records) : this.createEmptyPersonalRecords();
   }
 
   getLocalProgressBackupKey() {
@@ -1791,9 +1890,9 @@ class Remix2048Web {
     if (typeof raw !== "string" || !raw) return null;
     try {
       const envelope = JSON.parse(raw);
-      if (!envelope || envelope.version !== 2 || !Number.isSafeInteger(envelope.revision) ||
+      if (!envelope || ![2, 3].includes(envelope.version) || !Number.isSafeInteger(envelope.revision) ||
         envelope.revision < 1 || typeof envelope.checksum !== "string" ||
-        !this.validateProgressPayload(envelope.data) ||
+        !this.validateProgressPayload(envelope.data, envelope.version) ||
         this.checksumProgressPayload(envelope.data) !== envelope.checksum) return null;
       return envelope;
     } catch {
@@ -1877,11 +1976,12 @@ class Remix2048Web {
     const normalizedAchievements = Array.from(new Set(achievements.filter(
       (id) => typeof id === "string" && validIds.has(id)
     )));
-    return { stats: normalizedStats, history: normalizedHistory, achievements: normalizedAchievements, completedRoundIds: [] };
+    return { stats: normalizedStats, history: normalizedHistory, achievements: normalizedAchievements, completedRoundIds: [], records: this.createEmptyPersonalRecords() };
   }
 
   commitUnifiedProgress(payload) {
-    if (!this.canMutateSession() || !this.validateProgressPayload(payload)) return false;
+    const envelopeVersion = payload && Object.prototype.hasOwnProperty.call(payload, "records") ? 3 : 2;
+    if (!this.canMutateSession() || !this.validateProgressPayload(payload, envelopeVersion)) return false;
     const selected = this.readUnifiedProgressEnvelope();
     if (selected && selected.source === "unavailable") return false;
     const previous = selected ? selected.envelope : null;
@@ -1901,7 +2001,7 @@ class Remix2048Web {
       if (this.lastStorageReadSucceeded === false || verifiedBackup !== previousRaw) return false;
     }
     const envelope = {
-      version: 2,
+      version: envelopeVersion,
       revision,
       checksum: this.checksumProgressPayload(payload),
       data: payload
@@ -1966,7 +2066,8 @@ class Remix2048Web {
       highestTile: roundTile,
       bestCombo: this.readNonNegativeInteger(this.maxComboStreak),
       merges: this.readNonNegativeInteger(this.totalMerges),
-      tasksCompleted: this.readNonNegativeInteger(this.tasksCompleted)
+      tasksCompleted: this.readNonNegativeInteger(this.tasksCompleted),
+      dailySeed: this.modeName === "Daily" && this.isValidDailySeed(this.dailySeed) ? this.dailySeed : null
     };
   }
 
@@ -1977,7 +2078,8 @@ class Remix2048Web {
       ["Classic", "Timed", "Steps", "Daily"].includes(record.mode) &&
       Number.isInteger(record.size) && record.size >= 3 && record.size <= 6 &&
       ["score", "moves", "highestTile", "bestCombo", "merges", "tasksCompleted"]
-        .every((key) => Number.isSafeInteger(record[key]) && record[key] >= 0);
+        .every((key) => Number.isSafeInteger(record[key]) && record[key] >= 0) &&
+      (record.dailySeed === undefined || record.dailySeed === null || this.isValidDailySeed(record.dailySeed));
   }
 
   recoverPendingRoundCompletion() {
@@ -2078,7 +2180,8 @@ class Remix2048Web {
     });
 
     const completedRoundIds = [...current.completedRoundIds, completion.id].slice(-500);
-    const payload = { stats, history, achievements: Array.from(unlocked), completedRoundIds };
+    const records = this.updatePersonalRecords(current.records, completion);
+    const payload = { stats, history, achievements: Array.from(unlocked), completedRoundIds, records };
     if (!this.commitUnifiedProgress(payload)) {
       this.toast("Progress could not be saved. Check browser storage space.");
       return false;
