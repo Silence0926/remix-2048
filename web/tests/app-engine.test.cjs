@@ -4214,3 +4214,144 @@ test("Phase 66: Progress summary keeps the all-mode global best label distinct",
     sandbox.document = oldDocument;
   }
 });
+
+// Phase 67 — v3 persistence stress and recovery audit.
+test("Phase 67: v2 migration fails closed when preserving the verified primary to backup is denied", () => {
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  game.canMutateSession = () => true;
+  const payload = {
+    stats: { games: 3, totalMoves: 8, bestScore: 512, bestTile: 128, totalScore: 900, bestCombo: 2, totalMerges: 6 },
+    history: [], achievements: [], completedRoundIds: []
+  };
+  const raw = JSON.stringify({ version: 2, revision: 12, checksum: game.checksumProgressPayload(payload), data: payload });
+  const values = new Map([["remix2048_progress_v2", raw]]);
+  game.storageGet = (key) => { game.lastStorageReadSucceeded = true; return values.has(key) ? values.get(key) : null; };
+  game.storageSet = (key, value) => {
+    if (key === "remix2048_progress_v2_backup") return false;
+    values.set(key, String(value));
+    return true;
+  };
+  const next = { ...payload, records: game.createEmptyPersonalRecords() };
+  assert.equal(game.commitUnifiedProgress(next), false);
+  assert.equal(values.get("remix2048_progress_v2"), raw);
+  assert.equal(values.has("remix2048_progress_v2_backup"), false);
+});
+
+test("Phase 67: v2 migration keeps both verified copies when the v3 primary write is denied", () => {
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  game.canMutateSession = () => true;
+  const payload = {
+    stats: { games: 2, totalMoves: 5, bestScore: 256, bestTile: 64, totalScore: 400, bestCombo: 2, totalMerges: 4 },
+    history: [], achievements: [], completedRoundIds: []
+  };
+  const raw = JSON.stringify({ version: 2, revision: 7, checksum: game.checksumProgressPayload(payload), data: payload });
+  const values = new Map([["remix2048_progress_v2", raw]]);
+  game.storageGet = (key) => { game.lastStorageReadSucceeded = true; return values.has(key) ? values.get(key) : null; };
+  game.storageSet = (key, value) => {
+    if (key === "remix2048_progress_v2") return false;
+    values.set(key, String(value));
+    return true;
+  };
+  assert.equal(game.commitUnifiedProgress({ ...payload, records: game.createEmptyPersonalRecords() }), false);
+  assert.equal(values.get("remix2048_progress_v2"), raw);
+  assert.equal(values.get("remix2048_progress_v2_backup"), raw);
+  assert.equal(game.parseUnifiedProgress(values.get("remix2048_progress_v2_backup")).version, 2);
+});
+
+test("Phase 67: a corrupt v3 primary recovers from a valid v3 backup and continues its revision", () => {
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  game.canMutateSession = () => true;
+  const payload = {
+    stats: { games: 9, totalMoves: 40, bestScore: 2048, bestTile: 1024, totalScore: 9000, bestCombo: 5, totalMerges: 30 },
+    history: [], achievements: [], completedRoundIds: [], records: game.createEmptyPersonalRecords()
+  };
+  const backup = { version: 3, revision: 19, checksum: game.checksumProgressPayload(payload), data: payload };
+  const values = new Map([
+    ["remix2048_progress_v2", JSON.stringify({ ...backup, revision: 20, checksum: "corrupt" })],
+    ["remix2048_progress_v2_backup", JSON.stringify(backup)]
+  ]);
+  game.storageGet = (key) => { game.lastStorageReadSucceeded = true; return values.has(key) ? values.get(key) : null; };
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  const selected = game.readUnifiedProgressEnvelope();
+  assert.equal(selected.source, "backup");
+  assert.equal(selected.envelope.revision, 19);
+  const nextPayload = { ...payload, stats: { ...payload.stats, games: 10 } };
+  assert.equal(game.commitUnifiedProgress(nextPayload), true);
+  const committed = game.parseUnifiedProgress(values.get("remix2048_progress_v2"));
+  assert.equal(committed.version, 3);
+  assert.equal(committed.revision, 20);
+  assert.equal(committed.data.stats.games, 10);
+  assert.equal(game.parseUnifiedProgress(values.get("remix2048_progress_v2_backup")).revision, 19);
+});
+
+test("Phase 67: newest valid backup wins over an older valid primary and checksum-invalid copies are ignored", () => {
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  const makeEnvelope = (revision, games) => {
+    const data = {
+      stats: { games, totalMoves: games, bestScore: games * 10, bestTile: 8, totalScore: games * 10, bestCombo: 1, totalMerges: games },
+      history: [], achievements: [], completedRoundIds: [], records: game.createEmptyPersonalRecords()
+    };
+    return { version: 3, revision, checksum: game.checksumProgressPayload(data), data };
+  };
+  const primary = makeEnvelope(4, 4);
+  const backup = makeEnvelope(6, 6);
+  const values = new Map([
+    ["remix2048_progress_v2", JSON.stringify(primary)],
+    ["remix2048_progress_v2_backup", JSON.stringify(backup)]
+  ]);
+  game.storageGet = (key) => { game.lastStorageReadSucceeded = true; return values.has(key) ? values.get(key) : null; };
+  assert.equal(game.readUnifiedProgressEnvelope().source, "backup");
+  assert.equal(game.readUnifiedProgress().stats.games, 6);
+  values.set("remix2048_progress_v2_backup", JSON.stringify({ ...backup, checksum: "bad" }));
+  assert.equal(game.readUnifiedProgressEnvelope().source, "primary");
+  assert.equal(game.readUnifiedProgress().stats.games, 4);
+});
+
+test("Phase 67: Daily retention remains date-ordered across year rollover and keeps exactly the newest 30 dates", () => {
+  const game = Object.create(Game.prototype);
+  let records = game.createEmptyPersonalRecords();
+  const start = Date.UTC(2026, 11, 2);
+  for (let offset = 0; offset < 31; offset += 1) {
+    const date = new Date(start + offset * 86400000);
+    const seed = date.getUTCFullYear() * 10000 + (date.getUTCMonth() + 1) * 100 + date.getUTCDate();
+    records = game.updatePersonalRecords(records, {
+      mode: "Daily", size: 4, dailySeed: seed, score: offset + 1,
+      at: date.toISOString(), highestTile: 128, moves: 20, bestCombo: 2
+    });
+  }
+  assert.equal(records.dailyByDate.length, 30);
+  assert.equal(records.dailyByDate[0].date, 20270101);
+  assert.equal(records.dailyByDate.at(-1).date, 20261203);
+  assert.equal(game.validatePersonalRecords(records), true);
+});
+
+test("Phase 67: canonical v2 migration preserves a higher legacy all-mode best score", () => {
+  const game = Object.create(Game.prototype);
+  const values = new Map([["remix2048_best", "900"]]);
+  game.canMutateSession = () => true;
+  game.getAchievementDefinitions = () => [];
+  game.toast = () => {};
+  game.storageGet = (key) => { game.lastStorageReadSucceeded = true; return values.has(key) ? values.get(key) : null; };
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  const oldPayload = {
+    stats: { games: 5, totalMoves: 30, bestScore: 500, bestTile: 256, totalScore: 2000, bestCombo: 3, totalMerges: 20 },
+    history: [], achievements: [], completedRoundIds: []
+  };
+  const oldRaw = JSON.stringify({ version: 2, revision: 8, checksum: game.checksumProgressPayload(oldPayload), data: oldPayload });
+  values.set("remix2048_progress_v2", oldRaw);
+  const completion = {
+    id: "phase67-legacy-best", at: "2026-12-01T14:00:00.000Z",
+    score: 600, mode: "Classic", size: 4, moves: 12, highestTile: 128,
+    bestCombo: 2, merges: 6, tasksCompleted: 0, dailySeed: null
+  };
+  assert.equal(game.recordLocalProgress(completion), true);
+  const migrated = game.parseUnifiedProgress(values.get("remix2048_progress_v2"));
+  assert.equal(migrated.version, 3);
+  assert.equal(migrated.data.stats.bestScore, 900);
+  assert.equal(values.get("remix2048_best"), "900");
+  assert.equal(migrated.data.records.byModeSize["Classic:4"].score, 600);
+});
