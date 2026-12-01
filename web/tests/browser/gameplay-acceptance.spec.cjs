@@ -85,7 +85,6 @@ test("keyboard movement, undo and restart preserve a playable round", async ({ p
   }
   await expect.poll(() => page.locator("#steps").evaluate((node) => Number(node.textContent))).toBe(1);
   await expect(page.locator("#undoBtn")).toBeEnabled();
-  await expect(page.locator("#undoBtn")).toBeEnabled();
   await page.waitForTimeout(260);
   await page.locator("#undoBtn").click();
   await expect(page.locator("#steps")).toHaveText("0");
