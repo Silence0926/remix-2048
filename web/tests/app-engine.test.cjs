@@ -3333,6 +3333,74 @@ test("Phase 42: game-over dialog declares its accessible name, description and h
   assert.match(app, /event\.key === "Escape"/);
 });
 
+test("Phase 59: restarting from the result dialog returns keyboard focus to the board", () => {
+  const game = Object.create(Game.prototype);
+  let focused = false;
+  Object.assign(game, {
+    modeName: "Classic",
+    size: 4,
+    timeLimit: 120,
+    stepsLimit: 30,
+    refs: {
+      gridSize: { value: "4" },
+      gameOverModal: {
+        classList: { contains: (name) => name === "hidden" ? false : false, add() {} },
+        setAttribute() {}
+      },
+      main: { inert: true },
+      pauseMask: { classList: { add() {} } },
+      board: { focus() { focused = true; } }
+    },
+    milestonesReached: new Set(),
+    canMutateSession: () => true,
+    stopTimer() {},
+    resetRng() {},
+    generateTasks() {},
+    spawnNewTile() {},
+    createBoard() {},
+    renderAll() {},
+    refreshOnlineLeaderboards() {}
+  });
+
+  game.restartGame();
+  assert.equal(game.refs.main.inert, false);
+  assert.equal(focused, true);
+});
+
+test("Phase 59: a fresh round does not steal focus from the page on initial startup", () => {
+  const game = Object.create(Game.prototype);
+  let focused = false;
+  Object.assign(game, {
+    modeName: "Classic",
+    size: 4,
+    timeLimit: 120,
+    stepsLimit: 30,
+    refs: {
+      gridSize: { value: "4" },
+      gameOverModal: {
+        classList: { contains: (name) => name === "hidden" },
+        setAttribute() {},
+        classListAdd: undefined
+      },
+      main: { inert: false },
+      pauseMask: { classList: { add() {} } },
+      board: { focus() { focused = true; } }
+    },
+    milestonesReached: new Set(),
+    canMutateSession: () => true,
+    stopTimer() {},
+    resetRng() {},
+    generateTasks() {},
+    spawnNewTile() {},
+    createBoard() {},
+    renderAll() {},
+    refreshOnlineLeaderboards() {}
+  });
+
+  game.restartGame();
+  assert.equal(focused, false);
+});
+
 test("Phase 42: interactive tile and game controls expose accessible state", () => {
   const app = fs.readFileSync(appPath, "utf8");
   assert.match(app, /node\.setAttribute\("aria-label", this\.getCellAccessibleLabel/);
