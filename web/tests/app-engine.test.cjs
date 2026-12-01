@@ -2633,6 +2633,33 @@ test("observer ownership blocks Timed-mode clock mutation and timer creation", (
   assert.equal(game.timerId, null);
 });
 
+test("Phase 57: storage ownership listener is installed only once across repeated lock reacquisition", () => {
+  const game = Object.create(Game.prototype);
+  const originalAdd = sandbox.window.addEventListener;
+  const listeners = [];
+  sandbox.window.addEventListener = (type, handler) => {
+    if (type === "storage") listeners.push(handler);
+  };
+  try {
+    game.sessionOwnership = "owner";
+    let notices = 0;
+    game.getActiveSessionKey = () => "active-round";
+    game.showSessionOwnershipNotice = () => { notices += 1; };
+
+    assert.equal(game.bindStorageOwnershipListener(), true);
+    assert.equal(game.bindStorageOwnershipListener(), false);
+    assert.equal(listeners.length, 1);
+
+    game.sessionOwnership = "observer";
+    listeners[0]({ key: "active-round" });
+    assert.equal(notices, 1);
+    listeners[0]({ key: "unrelated-key" });
+    assert.equal(notices, 1);
+  } finally {
+    sandbox.window.addEventListener = originalAdd;
+  }
+});
+
 test("runtime BroadcastChannel postMessage failure disables advisory messaging without throwing", () => {
   const game = Object.create(Game.prototype);
   let closed = 0;
