@@ -1139,3 +1139,14 @@ The five theme choices are now treated as separate visual identities rather than
 - Bumped the Service Worker app-shell cache from `remix2048-web-v37` to `remix2048-web-v38` because app.js changed; updated stale-cache lifecycle expectations accordingly.
 - No game scoring formula, Daily seed algorithm, task definitions, power-up charges, undo policy, progression schema, backend, or legacy leaderboard compatibility hooks were changed.
 - Verification is based on deterministic Node.js VM tests and source review. It does not certify real browser gameplay, real multi-tab contention, device timing, online service availability, or physical-device behavior. These remain manual acceptance tasks.
+
+
+## Phase 62 — Game Balance & Replayability Research
+
+- Audited the live game rules in source: five themes are presentation-only; board sizes share a 90% 2 / 10% 4 spawn distribution; Daily is fixed at 4×4; combo increments once per successful merge-producing move and caps at ×2.5; Hammer and Freeze each start with two charges; Freeze lasts three subsequent successful moves.
+- Documented the 4×4, 5×5 and 6×6 initial occupancy difference, current score formula, all four mode constraints, task pool/reward bands, achievement set and local progression model.
+- Identified a record-comparability caveat: the current overall personal best aggregates different modes and board sizes, although history entries preserve mode and size. Recommendation is to retain the legacy overall best and add mode/size-specific records in a future UI/data enhancement.
+- Clarified that Daily is a deterministic, repeatable local-date seed challenge, not a one-attempt-per-day competition. Same-date restarts reproduce the same seeded sequence when actions are identical.
+- Recommended no balance-value changes without controlled playtest or simulation evidence. No runtime code, backend, leaderboard compatibility or production-root files changed.
+- Full source-grounded report: [Phase 62 — Game Balance & Replayability Research](PHASE62_GAME_BALANCE_RESEARCH.md).
+- Verification boundary: source review only; no human playtest, Monte Carlo simulation or real-browser/device acceptance is claimed. PR #1 remains draft and unmerged.
