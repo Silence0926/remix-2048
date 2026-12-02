@@ -152,3 +152,13 @@ The scenario now switches the browser offline first and only then changes the se
 
 - Race correction commit: `3929f3514b26c8d8629fd58c3e4c1d63a6d16a88`.
 - Final CI validation: pending.
+
+### Offline update identity assertion refinement
+
+The next offline run showed that a v45 cache key can appear while the v44 worker is still active, due to an update job that may have started independently of the explicit test call. A cache key alone therefore cannot identify the controller that currently owns the page.
+
+The fixture now adds a test-only message response to the served worker source so the page can query the actual active controller's cache namespace. The offline test asserts that the controlling worker is still v44 and that its cache remains available. It no longer treats the mere presence of a candidate cache key as proof of activation. The subsequent online retry still requires the active app to reload and confirms v45 controls the page through its resulting cache state.
+
+This instrumentation exists only in the ephemeral test server response; the repository's production Service Worker does not gain a diagnostic message API.
+- Test instrumentation update commits: `b83f7586339540423da09a012394792e3e5d4771`, `206e583890a22f4bb1e9661673c7336504cba898`.
+- CI validation: pending.
