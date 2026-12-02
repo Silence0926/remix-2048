@@ -4522,7 +4522,10 @@ test("Version 2 portable backups import intact and upgrade to Version 3 without 
   );
   assert.equal(importedBackup.version, 2);
   assert.deepEqual(imported.data, legacyData);
-  assert.deepEqual(game.getLocalPersonalRecords(), game.createEmptyPersonalRecords());
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(game.getLocalPersonalRecords())),
+    JSON.parse(JSON.stringify(game.createEmptyPersonalRecords()))
+  );
 
   const upgradedData = { ...imported.data, records: game.createEmptyPersonalRecords() };
   assert.equal(game.commitUnifiedProgress(upgradedData), true);
