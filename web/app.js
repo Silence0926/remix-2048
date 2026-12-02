@@ -190,6 +190,7 @@ class Remix2048Web {
       finalTasks: document.getElementById("finalTasks"),
       playAgainBtn: document.getElementById("playAgainBtn"),
       localStats: document.getElementById("localStats"),
+      progressSaveNotice: document.getElementById("progressSaveNotice"),
       personalRecords: document.getElementById("personalRecords"),
       achievementList: document.getElementById("achievementList"),
       gameHistory: document.getElementById("gameHistory")
@@ -2617,8 +2618,51 @@ class Remix2048Web {
     this.refs.personalRecords.appendChild(note);
   }
 
+  renderProgressSaveNotice() {
+    const notice = this.refs.progressSaveNotice;
+    if (!notice) return;
+    const selected = this.readUnifiedProgressEnvelope();
+    let state = "verified";
+    let message = "Verified local save: your progress is loaded from the canonical save.";
+    if (selected.source === "backup") {
+      message = "Verified recovery copy active: the primary save was unavailable or invalid, so progress is loaded from the validated backup copy.";
+    } else if (selected.source === "invalid") {
+      state = "recovery";
+      const legacy = this.buildLegacyProgressPayload();
+      const hasLegacyReference = Boolean(legacy && (
+        legacy.stats.games || legacy.stats.totalMoves || legacy.stats.bestScore ||
+        legacy.stats.bestTile || legacy.history.length || legacy.achievements.length
+      ));
+      message = hasLegacyReference
+        ? "Recovery reference only: the canonical save copies are damaged. The progress shown below comes from older compatibility data and may be incomplete or out of date. It is read-only; import a validated backup to restore a trusted save."
+        : "Save recovery needed: the canonical save copies are damaged and no older progress reference was found. Current progress cannot be verified. Import a validated backup to recover.";
+    } else if (selected.source === "unavailable") {
+      state = "unavailable";
+      message = "Storage unavailable: the browser could not read the local save safely. Progress cannot be verified or updated until storage access is restored.";
+    } else if (selected.source === "empty") {
+      const legacy = this.buildLegacyProgressPayload();
+      const hasLegacyReference = Boolean(legacy && (
+        legacy.stats.games || legacy.stats.totalMoves || legacy.stats.bestScore ||
+        legacy.stats.bestTile || legacy.history.length || legacy.achievements.length
+      ));
+      if (hasLegacyReference) {
+        state = "legacy";
+        message = "Older local progress detected: this profile has not yet been migrated to the canonical save format. It will be migrated after the next successfully saved completed round.";
+      } else {
+        notice.hidden = true;
+        notice.textContent = "";
+        notice.className = "progress-save-notice hidden";
+        return;
+      }
+    }
+    notice.hidden = false;
+    notice.className = "progress-save-notice progress-save-notice-" + state;
+    notice.textContent = message;
+  }
+
   renderLocalProgress() {
     if (!this.refs.localStats || !this.refs.achievementList || !this.refs.gameHistory) return;
+    this.renderProgressSaveNotice();
     const stats = this.getLocalStats();
     const average = stats.games ? Math.round(stats.totalScore / stats.games) : 0;
     const values = [["Rounds", stats.games], ["Moves", stats.totalMoves], ["All-time best (all modes)", stats.bestScore], ["Best tile", stats.bestTile], ["Average score", average], ["Total merges", stats.totalMerges]];
