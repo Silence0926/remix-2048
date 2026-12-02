@@ -74,7 +74,7 @@ function createApplicationUpdateServer() {
   };
 }
 
-test("the actual game reloads after a real v45-to-v46 worker update and restores the active round", async ({ browser }) => {
+test("the actual game reloads after a real v46-to-v47 worker update and restores the active round", async ({ browser }) => {
   const fixture = createApplicationUpdateServer();
   await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
   const address = fixture.server.address();
@@ -118,7 +118,7 @@ test("the actual game reloads after a real v45-to-v46 worker update and restores
     }));
     expect(beforeStorage.active).not.toBeNull();
 
-    fixture.setWorkerVersion(46);
+    fixture.setWorkerVersion(47);
     const navigation = page.waitForNavigation({ waitUntil: "domcontentloaded" });
     await page.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
@@ -142,7 +142,7 @@ test("the actual game reloads after a real v45-to-v46 worker update and restores
 
     await expect.poll(async () => {
       const names = await page.evaluate(() => caches.keys());
-      return names.includes("remix2048-web-v46") && !names.includes("remix2048-web-v45");
+      return names.includes("remix2048-web-v47") && !names.includes("remix2048-web-v46");
     }).toBe(true);
   } finally {
     await context.close();
@@ -151,7 +151,7 @@ test("the actual game reloads after a real v45-to-v46 worker update and restores
 });
 
 
-test("a failed application update keeps v45 active and retries cleanly when the app shell recovers", async ({ browser }) => {
+test("a failed application update keeps v46 active and retries cleanly when the app shell recovers", async ({ browser }) => {
   const fixture = createApplicationUpdateServer();
   await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
   const address = fixture.server.address();
@@ -177,7 +177,7 @@ test("a failed application update keeps v45 active and retries cleanly when the 
     await expect(page.locator("#steps")).toHaveText("1");
     const boardBefore = await page.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
 
-    fixture.setWorkerVersion(46);
+    fixture.setWorkerVersion(47);
     fixture.setFailAppShellAsset(true);
 
     const failedInstall = await page.evaluate(async () => {
@@ -210,8 +210,8 @@ test("a failed application update keeps v45 active and retries cleanly when the 
     }));
     expect(afterFailure.controller).toBeTruthy();
     expect(afterFailure.activeState).toBe("activated");
-    expect(afterFailure.cacheNames).toContain("remix2048-web-v45");
-    expect(afterFailure.cacheNames).not.toContain("remix2048-web-v46");
+    expect(afterFailure.cacheNames).toContain("remix2048-web-v46");
+    expect(afterFailure.cacheNames).not.toContain("remix2048-web-v47");
     await expect(page.locator("#steps")).toHaveText("1");
     const boardAfterFailure = await page.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
     expect(boardAfterFailure).toEqual(boardBefore);
@@ -230,7 +230,7 @@ test("a failed application update keeps v45 active and retries cleanly when the 
     expect(boardAfterRecovery).toEqual(boardBefore);
     await expect.poll(async () => {
       const names = await page.evaluate(() => caches.keys());
-      return names.includes("remix2048-web-v46") && !names.includes("remix2048-web-v45");
+      return names.includes("remix2048-web-v47") && !names.includes("remix2048-web-v46");
     }).toBe(true);
   } finally {
     await context.close();
@@ -239,7 +239,7 @@ test("a failed application update keeps v45 active and retries cleanly when the 
 });
 
 
-test("an offline update check keeps v45 playable and a later online retry upgrades the recovered round", async ({ browser }) => {
+test("an offline update check keeps v46 playable and a later online retry upgrades the recovered round", async ({ browser }) => {
   const fixture = createApplicationUpdateServer();
   await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
   const address = fixture.server.address();
@@ -277,7 +277,7 @@ test("an offline update check keeps v45 playable and a later online retry upgrad
     // Go offline before changing the served script so Chromium's automatic
     // update check cannot race ahead of the explicit offline scenario.
     await context.setOffline(true);
-    fixture.setWorkerVersion(46);
+    fixture.setWorkerVersion(47);
     const offlineUpdateCheck = await page.evaluate(async () => {
       try {
         await (await navigator.serviceWorker.getRegistration()).update();
@@ -313,8 +313,8 @@ test("an offline update check keeps v45 playable and a later online retry upgrad
     });
     expect(oldWorkerStillActive.active).toBe("activated");
     expect(oldWorkerStillActive.controller).toBeTruthy();
-    expect(oldWorkerStillActive.controllerCacheName).toBe("remix2048-web-v45");
-    expect(oldWorkerStillActive.caches).toContain("remix2048-web-v45");
+    expect(oldWorkerStillActive.controllerCacheName).toBe("remix2048-web-v46");
+    expect(oldWorkerStillActive.caches).toContain("remix2048-web-v46");
     expect(oldWorkerStillActive.activeSession.state.stepsTaken).toBe(savedSessionBeforeOffline.state.stepsTaken);
     expect(oldWorkerStillActive.activeSession.state.grid).toEqual(savedSessionBeforeOffline.state.grid);
 
@@ -332,7 +332,7 @@ test("an offline update check keeps v45 playable and a later online retry upgrad
     expect(onlineBoard).toEqual(boardBefore);
     await expect.poll(async () => {
       const names = await page.evaluate(() => caches.keys());
-      return names.includes("remix2048-web-v46") && !names.includes("remix2048-web-v45");
+      return names.includes("remix2048-web-v47") && !names.includes("remix2048-web-v46");
     }).toBe(true);
   } finally {
     await context.setOffline(false);
@@ -342,7 +342,7 @@ test("an offline update check keeps v45 playable and a later online retry upgrad
 });
 
 
-test("the actual game preserves one writable owner when two tabs update to v46 simultaneously", async ({ browser }) => {
+test("the actual game preserves one writable owner when two tabs update to v47 simultaneously", async ({ browser }) => {
   const fixture = createApplicationUpdateServer();
   await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
   const address = fixture.server.address();
@@ -373,7 +373,7 @@ test("the actual game preserves one writable owner when two tabs update to v46 s
     await expect(observer.locator("#steps")).toHaveText("1");
     const boardBefore = await owner.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
 
-    fixture.setWorkerVersion(46);
+    fixture.setWorkerVersion(47);
     const ownerNavigation = owner.waitForNavigation({ waitUntil: "domcontentloaded" });
     const observerNavigation = observer.waitForNavigation({ waitUntil: "domcontentloaded" });
     await Promise.all([
@@ -410,7 +410,7 @@ test("the actual game preserves one writable owner when two tabs update to v46 s
         controller.postMessage("PHASE76_GET_CACHE_NAME", [channel.port2]);
       })
     )));
-    expect(controllerVersions).toEqual(["remix2048-web-v46", "remix2048-web-v46"]);
+    expect(controllerVersions).toEqual(["remix2048-web-v47", "remix2048-web-v47"]);
   } finally {
     await context.close();
     await new Promise(resolve => fixture.server.close(resolve));
