@@ -71,7 +71,7 @@ test("Service Worker install precaches the declared app shell and requests activ
 
 test("Service Worker keeps the previous cache intact until the new worker activates", async () => {
   const harness = createWorkerHarness({
-    cacheNames: ["remix2048-web-v42", "unrelated-cache"]
+    cacheNames: ["remix2048-web-v42", "remix2048-web-v43", "unrelated-cache"]
   });
   const installWaits = [];
   await harness.dispatch("install", { waitUntil(promise) { installWaits.push(promise); } });
