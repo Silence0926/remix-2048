@@ -61,3 +61,13 @@ Updated `applyMoveResults()` to show score feedback before rendering/persisting 
 - Runtime fix commit: `cb454765fdb01b72e839d363fa7318bb4231e062`.
 - The browser quota test retains its assertion that the backup failure warning is visible.
 - CI validation: pending.
+
+### Final warning-visibility validation
+
+After moving score feedback before the render/persist pass, the storage warning is no longer overwritten by the score toast.
+
+- Chromium browser acceptance: **26 passed, 0 failed** — https://github.com/Silence0926/remix-2048/actions/runs/46815232510
+- Node.js regression suite: **236 passed, 0 failed** — https://github.com/Silence0926/remix-2048/actions/runs/46815250910
+- Validated source commit: `cb454765fdb01b72e839d363fa7318bb4231e062`.
+
+The browser quota test now verifies both data preservation and visibility of the user-facing warning.
