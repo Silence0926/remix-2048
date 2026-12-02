@@ -11,11 +11,11 @@ const workerSource = fs.readFileSync(workerPath, "utf8");
 
 function createWorkerHarness(options = {}) {
   const handlers = new Map();
-  const cacheNames = options.cacheNames || ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29", "remix2048-web-v30", "remix2048-web-v31", "remix2048-web-v32", "remix2048-web-v33", "remix2048-web-v34", "remix2048-web-v35", "remix2048-web-v36", "remix2048-web-v37", "remix2048-web-v38", "remix2048-web-v39", "remix2048-web-v40", "remix2048-web-v41", "unrelated-cache"];
+  const cacheNames = options.cacheNames || ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29", "remix2048-web-v30", "remix2048-web-v31", "remix2048-web-v32", "remix2048-web-v33", "remix2048-web-v34", "remix2048-web-v35", "remix2048-web-v36", "remix2048-web-v37", "remix2048-web-v38", "remix2048-web-v39", "remix2048-web-v40", "remix2048-web-v41", "remix2048-web-v42", "unrelated-cache"];
   const cacheValues = new Map();
   const calls = { opened: [], deleted: [], added: [], claimed: 0, skipped: 0, puts: [] };
   const cache = {
-    async addAll(assets) { calls.added.push(Array.from(assets)); },
+    async addAll(assets) { if (options.addAllError) throw options.addAllError; calls.added.push(Array.from(assets)); },
     async match(request) {
       const key = typeof request === "string" ? request : request.url;
       return cacheValues.get(key) || null;
@@ -69,12 +69,41 @@ test("Service Worker install precaches the declared app shell and requests activ
   assert.equal(harness.calls.skipped, 1);
 });
 
+test("Service Worker keeps the previous cache intact until the new worker activates", async () => {
+  const harness = createWorkerHarness({
+    cacheNames: ["remix2048-web-v42", "unrelated-cache"]
+  });
+  const installWaits = [];
+  await harness.dispatch("install", { waitUntil(promise) { installWaits.push(promise); } });
+  await Promise.all(installWaits);
+
+  assert.deepEqual(harness.calls.deleted, [], "install must not delete the active worker's cache");
+  assert.ok(harness.calls.opened.includes("remix2048-web-v43"));
+
+  const activateWaits = [];
+  await harness.dispatch("activate", { waitUntil(promise) { activateWaits.push(promise); } });
+  await Promise.all(activateWaits);
+  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v42"]);
+});
+
+test("a failed app-shell precache rejects installation and leaves old caches untouched", async () => {
+  const harness = createWorkerHarness({
+    cacheNames: ["remix2048-web-v42", "unrelated-cache"],
+    addAllError: new Error("precache failed")
+  });
+  const waits = [];
+  await harness.dispatch("install", { waitUntil(promise) { waits.push(promise); } });
+  await assert.rejects(Promise.all(waits), /precache failed/);
+  assert.deepEqual(harness.calls.deleted, []);
+  assert.equal(harness.calls.claimed, 0, "a failed install must never reach activation/client claim");
+});
+
 test("Service Worker activation removes only stale caches in its own namespace", async () => {
   const harness = createWorkerHarness();
   const waiting = [];
   await harness.dispatch("activate", { waitUntil(promise) { waiting.push(promise); } });
   await Promise.all(waiting);
-  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29", "remix2048-web-v30", "remix2048-web-v31", "remix2048-web-v32", "remix2048-web-v33", "remix2048-web-v34", "remix2048-web-v35", "remix2048-web-v36", "remix2048-web-v37", "remix2048-web-v38", "remix2048-web-v39", "remix2048-web-v40", "remix2048-web-v41"]);
+  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29", "remix2048-web-v30", "remix2048-web-v31", "remix2048-web-v32", "remix2048-web-v33", "remix2048-web-v34", "remix2048-web-v35", "remix2048-web-v36", "remix2048-web-v37", "remix2048-web-v38", "remix2048-web-v39", "remix2048-web-v40", "remix2048-web-v41", "remix2048-web-v42"]);
   assert.equal(harness.calls.claimed, 1);
 });
 
