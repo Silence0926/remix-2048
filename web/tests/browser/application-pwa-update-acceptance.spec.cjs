@@ -151,7 +151,7 @@ test("the actual game reloads after a real v45-to-v46 worker update and restores
 });
 
 
-test("a failed application update keeps v46 active and retries cleanly when the app shell recovers", async ({ browser }) => {
+test("a failed application update keeps v45 active and retries cleanly when the app shell recovers", async ({ browser }) => {
   const fixture = createApplicationUpdateServer();
   await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
   const address = fixture.server.address();
@@ -239,7 +239,7 @@ test("a failed application update keeps v46 active and retries cleanly when the 
 });
 
 
-test("an offline update check keeps v46 playable and a later online retry upgrades the recovered round", async ({ browser }) => {
+test("an offline update check keeps v45 playable and a later online retry upgrades the recovered round", async ({ browser }) => {
   const fixture = createApplicationUpdateServer();
   await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
   const address = fixture.server.address();
