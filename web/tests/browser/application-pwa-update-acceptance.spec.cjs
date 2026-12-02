@@ -764,3 +764,42 @@ test("a corrupt portable backup is rejected without replacing the current round"
     await new Promise(resolve => fixture.server.close(resolve));
   }
 });
+
+
+test("an oversized portable backup is rejected before parsing and leaves saves untouched", async ({ browser }) => {
+  const fixture = createApplicationUpdateServer();
+  await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
+  const origin = "http://127.0.0.1:" + fixture.server.address().port;
+  const context = await browser.newContext();
+
+  try {
+    const page = await context.newPage();
+    await page.goto(origin + "/");
+    await expect(page.locator("#pauseBtn")).toBeEnabled();
+    await page.locator(".storage-protection summary").click();
+    const before = await page.evaluate(() => ({
+      active: localStorage.getItem("remix2048_active_session_v1"),
+      activeBackup: localStorage.getItem("remix2048_active_session_backup_v1"),
+      progress: localStorage.getItem("remix2048_progress_v2"),
+      progressBackup: localStorage.getItem("remix2048_progress_v2_backup")
+    }));
+
+    await page.locator("#saveImportInput").setInputFiles({
+      name: "oversized-save.json",
+      mimeType: "application/json",
+      buffer: Buffer.alloc(2 * 1024 * 1024 + 1, 0x20)
+    });
+    await expect(page.locator("#saveImportStatus")).toContainText("larger than the 2 MB safety limit");
+    await expect(page.locator("#saveImportInput")).toHaveValue("");
+    const after = await page.evaluate(() => ({
+      active: localStorage.getItem("remix2048_active_session_v1"),
+      activeBackup: localStorage.getItem("remix2048_active_session_backup_v1"),
+      progress: localStorage.getItem("remix2048_progress_v2"),
+      progressBackup: localStorage.getItem("remix2048_progress_v2_backup")
+    }));
+    expect(after).toEqual(before);
+  } finally {
+    await context.close();
+    await new Promise(resolve => fixture.server.close(resolve));
+  }
+});
