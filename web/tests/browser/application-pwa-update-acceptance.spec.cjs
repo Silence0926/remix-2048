@@ -263,6 +263,16 @@ test("an offline update check keeps v44 playable and a later online retry upgrad
     }
     await expect(page.locator("#steps")).toHaveText("1");
     const boardBefore = await page.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
+    const savedSessionBeforeOffline = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("remix2048_active_session_v1"))
+    );
+
+    // Observe a reload from before the offline transition: an update job that
+    // was already in flight may complete and trigger controllerchange at any point.
+    const updateNavigation = page.waitForEvent("framenavigated", {
+      predicate: frame => frame === page.mainFrame(),
+      timeout: 15000
+    }).catch(() => null);
 
     // Go offline before changing the served script so Chromium's automatic
     // update check cannot race ahead of the explicit offline scenario.
@@ -297,6 +307,7 @@ test("an offline update check keeps v44 playable and a later online retry upgrad
         active: registration.active.state,
         controller: Boolean(controller),
         controllerCacheName,
+        activeSession: JSON.parse(localStorage.getItem("remix2048_active_session_v1")),
         caches: await caches.keys()
       };
     });
@@ -304,19 +315,16 @@ test("an offline update check keeps v44 playable and a later online retry upgrad
     expect(oldWorkerStillActive.controller).toBeTruthy();
     expect(oldWorkerStillActive.controllerCacheName).toBe("remix2048-web-v44");
     expect(oldWorkerStillActive.caches).toContain("remix2048-web-v44");
+    expect(oldWorkerStillActive.activeSession.state.stepsTaken).toBe(savedSessionBeforeOffline.state.stepsTaken);
+    expect(oldWorkerStillActive.activeSession.state.grid).toEqual(savedSessionBeforeOffline.state.grid);
 
-    // Keep the current page alive during the offline check. Offline app-shell
-    // reload is covered separately by the existing Phase 74 acceptance test.
-    await expect(page.locator("#steps")).toHaveText("1");
-    const offlineBoard = await page.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
-    expect(offlineBoard).toEqual(boardBefore);
-
-    const navigation = page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 15000 }).catch(() => null);
+    // Offline app-shell reload is covered separately by the Phase 74 acceptance test.
+    // Do not issue a competing manual reload while an update-triggered navigation may be pending.
     await context.setOffline(false);
     await page.evaluate(async () => {
       await (await navigator.serviceWorker.getRegistration()).update();
-    }).catch(() => null); // The page may be navigating because an update completed automatically.
-    await navigation;
+    }).catch(() => null); // The page may already be navigating after an automatic update.
+    await updateNavigation;
 
     await expect(page.locator("#toast")).toContainText("Your previous round has been restored.");
     await expect(page.locator("#steps")).toHaveText("1");
