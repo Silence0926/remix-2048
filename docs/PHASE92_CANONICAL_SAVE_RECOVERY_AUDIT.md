@@ -66,12 +66,14 @@ The runtime should distinguish at least these states:
 
 This preserves the existing salvage value of legacy mirrors while preventing them from silently replacing damaged canonical data. The damaged canonical bytes should remain untouched for diagnosis or manual recovery.
 
-Continue focused regression coverage for:
+Follow-up regression coverage added on the Phase 92 branch:
 
-1. Valid canonical data with stale or higher-looking legacy mirrors: canonical data remains authoritative, except the explicitly preserved legacy best-score compatibility rule.
-2. One corrupt slot plus one valid older backup, and the inverse: valid recovery selection must continue to work.
-3. Manual portable import over invalid canonical copies: the imported validated package should replace both copies consistently.
-4. Repeated migration/import/normal commit sequences: revision monotonicity and backup preservation must remain intact.
+1. Valid canonical data with stale or higher-looking legacy mirrors remains authoritative for statistics, history, and achievements. The explicit legacy best-score compatibility rule remains separately covered by Phase 67 tests.
+2. Valid backup recovery when Primary is corrupt, and valid Primary selection when Backup is corrupt, remain covered by the existing canonical selection tests.
+3. Explicit portable import over two invalid canonical copies replaces both with the same validated envelope.
+4. A legacy migration → portable import → normal completion sequence verifies revisions advance 1 → 2 → 3 and the previous verified revision remains in Backup.
+
+These follow-up tests were committed separately and their CI result is tracked below.
 
 ## Safety constraints
 
@@ -84,5 +86,5 @@ Continue focused regression coverage for:
 ## Validation status
 
 - Phase 91: Node.js 258/258 passed; Chromium Acceptance passed; Chromium, Firefox, and WebKit compatibility jobs all passed.
-- Phase 92 current runtime/test commit before the latest seed-failure test addition: Node.js 260/260 passed; Chromium Acceptance passed.
-- The latest added seed-failure test is awaiting its own CI run. The latest Phase 92 cross-browser workflow is also pending; no Phase 92 Firefox/WebKit pass is claimed until all three browser jobs complete successfully.
+- Phase 92 baseline runtime/test commit: Node.js 261/261 passed; Chromium Acceptance passed; Chromium, Firefox, and WebKit compatibility jobs all passed.
+- Follow-up audit tests (canonical precedence, manual import over damaged copies, and revision continuity) were added in commit `643de194657aa8521b529412ab0401be9169bb64`. Their CI is pending; no pass is claimed until the new workflow results are checked.
