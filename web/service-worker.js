@@ -20,10 +20,22 @@ function isAppAssetRequest(request) {
 }
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(Promise.all([
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)),
-    self.skipWaiting()
-  ]));
+  event.waitUntil((async () => {
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.addAll(ASSETS);
+    } catch (error) {
+      // A failed precache must not leave a partial cache under the new version.
+      // Preserve the previous worker's cache; cleanup of this candidate is best-effort.
+      try {
+        await caches.delete(CACHE_NAME);
+      } catch {
+        // The original install error remains authoritative.
+      }
+      throw error;
+    }
+    await self.skipWaiting();
+  })());
 });
 
 async function cleanupOldCaches() {
