@@ -43,3 +43,11 @@ The first Chromium run reached the quota-failure scenario but did not register t
 
 - Timing correction commit: `f463708a00418da7453125a4632e9ee9dcbff346`.
 - CI validation: pending.
+
+## Validation result
+
+- Chromium browser acceptance: **26 passed, 0 failed** — https://github.com/Silence0926/remix-2048/actions/runs/46814238479
+- Node.js regression suite: **236 passed, 0 failed** — https://github.com/Silence0926/remix-2048/actions/runs/46814238519
+- Validated commit: `3e99597429e45a271f9b53d579f5c6070b0b7663`
+
+The browser test confirms the last verified primary session remains byte-for-byte intact when the backup write throws `QuotaExceededError`, the active game can continue in memory, reload recovers the prior saved board, and normal saving resumes after the injected failure is removed.
