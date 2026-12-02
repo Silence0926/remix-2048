@@ -2625,6 +2625,7 @@ class Remix2048Web {
     let state = "verified";
     let message = "Verified local save: your progress is loaded from the canonical save.";
     if (selected.source === "backup") {
+      state = "backup";
       message = "Verified recovery copy active: the primary save was unavailable or invalid, so progress is loaded from the validated backup copy.";
     } else if (selected.source === "invalid") {
       state = "recovery";
