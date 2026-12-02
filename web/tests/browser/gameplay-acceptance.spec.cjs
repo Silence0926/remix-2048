@@ -542,7 +542,7 @@ test("a read-only observer cannot import a backup or overwrite the owning tab sa
   await observer.waitForLoadState("domcontentloaded");
   await expect(observer.locator(".session-ownership-notice")).toContainText("read-only");
 
-  observer.once("dialog", (dialog) => dialog.accept());
+  await observer.evaluate(() => { window.confirm = () => true; });
   await observer.locator("#saveImportInput").setInputFiles(backupPath);
   await expect(observer.locator("#saveImportStatus")).toContainText(
     "This tab does not own the active game"
