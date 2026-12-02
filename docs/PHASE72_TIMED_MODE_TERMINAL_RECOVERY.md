@@ -24,3 +24,22 @@ Phase 72's Service Worker first-claim regression is verified. The broader Timed-
 ## Scope
 
 No production branch merge or production deployment was performed. Existing active-session recovery semantics remain unchanged: a genuinely interrupted saved round is restored paused.
+
+## Phase 73 — Multi-tab ownership acceptance
+
+A Chromium end-to-end scenario was added for the Web Locks/BroadcastChannel ownership protocol:
+
+1. The first tab acquires exclusive game ownership.
+2. A second tab remains read-only and receives live board previews.
+3. The owner makes a move; the observer reflects the updated move count.
+4. After the owner tab closes, reloading the observer allows it to acquire ownership and recover the same active round.
+
+The first run exposed an assertion that expected the initial ownership notice to remain unchanged after the live-preview handshake. The application correctly replaced it with the more specific live-preview notice. The test was corrected to assert the actual read-only/live-preview state; no application permissions or safeguards were weakened.
+
+Validation on `00e4764cac29e4142347b38df0d818490dced36c`:
+
+- Chromium browser acceptance: **17 passed, 0 failed** ([run 46808317889](https://github.com/Silence0926/remix-2048/actions/runs/46808317889)).
+- Node.js regression suite: **231 passed, 0 failed** ([run 46808317794](https://github.com/Silence0926/remix-2048/actions/runs/46808317794)).
+- Duplicate workflow executions for the same SHA also completed successfully.
+
+The multi-tab read-only preview and owner-close/reload handoff are now verified in Chromium CI. Background freeze/resume, BFCache, and broader PWA lifecycle coverage remain open work. No production merge or deployment was performed.
