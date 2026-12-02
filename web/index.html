@@ -132,6 +132,16 @@
         <span id="storageProtectStatus" class="storage-protection-status" role="status" aria-live="polite">Checking browser storage protection…</span>
       </div>
       <p id="storageEstimateStatus" class="storage-estimate-status" aria-live="polite"></p>
+      <div class="save-backup-tools" aria-labelledby="saveBackupTitle">
+        <h3 id="saveBackupTitle">Portable save backup</h3>
+        <p>Export a copy of your current round and personal progress. Importing a backup replaces the local round and progress after validation and confirmation.</p>
+        <div class="save-backup-actions">
+          <button id="saveExportBtn" class="install-button" type="button">Export save</button>
+          <label class="install-button save-import-label" for="saveImportInput">Choose backup to import</label>
+          <input id="saveImportInput" class="sr-only" type="file" accept="application/json,.json" />
+        </div>
+        <span id="saveImportStatus" class="save-backup-status" role="status" aria-live="polite">Keep exported backup files outside this browser for independent recovery.</span>
+      </div>
     </details>
 
     <footer class="footer">
