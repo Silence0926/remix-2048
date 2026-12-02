@@ -601,6 +601,15 @@ class Remix2048Web {
     if (selected && selected.source === "unavailable") throw new Error("Personal progress could not be read safely.");
     let progression = selected && selected.envelope;
     if (!progression) {
+      // Do not mistake damaged canonical progress for a first-run/legacy-only
+      // profile. Exporting an empty fallback would silently omit recoverable data.
+      const primaryProgressRaw = this.storageGet(this.getLocalProgressKey());
+      if (this.lastStorageReadSucceeded === false) throw new Error("Personal progress could not be read safely.");
+      const backupProgressRaw = this.storageGet(this.getLocalProgressBackupKey());
+      if (this.lastStorageReadSucceeded === false) throw new Error("Personal progress backup could not be read safely.");
+      if (primaryProgressRaw || backupProgressRaw) {
+        throw new Error("Existing personal progress copies are invalid. Export was stopped to avoid creating an incomplete backup.");
+      }
       const legacy = this.buildLegacyProgressPayload() || {
         stats: { games: 0, totalMoves: 0, bestScore: 0, bestTile: 0, totalScore: 0, bestCombo: 0, totalMerges: 0 },
         history: [], achievements: [], completedRoundIds: [], records: this.createEmptyPersonalRecords()
