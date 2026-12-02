@@ -58,3 +58,13 @@ Cross-browser smoke also opens the protection disclosure and verifies the status
 - Browser tests commit: \`2a691026a270d9e4f216a3150b00b2e0cd6a9541\`.
 - Cross-browser smoke commit: \`c4ca629e5aa476856040506519cf5cf671e0120f\`.
 - CI validation: pending.
+
+### Error-state hardening
+
+Reviewing the new browser scenarios exposed an important feedback-order requirement: the post-request status refresh must not overwrite the explicit denial or API-failure message. The request flow now refreshes the underlying persisted state and then preserves the accurate result message. It also distinguishes an unavailable persistence-status check from a confirmed best-effort result.
+
+Added explicit coverage for a browser with no `StorageManager` support.
+
+- Feedback hardening commit: `746e41c1229d2628e3a6cfe0d463abe98c9a6a01`.
+- Missing-capability test commit: `902ea0aa8415d8df0b62b18c330120c4bd35b756`.
+- CI validation: pending.
