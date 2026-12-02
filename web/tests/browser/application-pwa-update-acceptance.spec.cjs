@@ -684,6 +684,7 @@ test("a portable save backup exports the active round and can restore it after c
       if (await page.locator("#steps").evaluate(node => Number(node.textContent) > 0)) break;
     }
     await expect(page.locator("#steps")).toHaveText("1");
+    await expect(page.locator("#board .tile-spawn, #board .tile-merge, #board .tile-pop")).toHaveCount(0);
 
     await page.locator(".storage-protection summary").click();
     const downloadPromise = page.waitForEvent("download");
