@@ -610,15 +610,19 @@ class Remix2048Web {
       if (primaryProgressRaw || backupProgressRaw) {
         throw new Error("Existing personal progress copies are invalid. Export was stopped to avoid creating an incomplete backup.");
       }
-      const legacy = this.buildLegacyProgressPayload() || {
+      const legacy = this.buildLegacyProgressPayload();
+      if (this.lastStorageReadSucceeded === false) {
+        throw new Error("Legacy personal progress could not be read safely. Export was stopped to avoid creating an incomplete backup.");
+      }
+      const legacyData = legacy || {
         stats: { games: 0, totalMoves: 0, bestScore: 0, bestTile: 0, totalScore: 0, bestCombo: 0, totalMerges: 0 },
         history: [], achievements: [], completedRoundIds: [], records: this.createEmptyPersonalRecords()
       };
       progression = {
         version: 3,
         revision: 1,
-        checksum: this.checksumProgressPayload(legacy),
-        data: legacy
+        checksum: this.checksumProgressPayload(legacyData),
+        data: legacyData
       };
     }
     const payload = {
