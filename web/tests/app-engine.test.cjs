@@ -4409,3 +4409,81 @@ test("Phase 67: denied legacy best-score read keeps the completion retryable and
   assert.equal(game.recordLocalProgress(completion), false);
   assert.equal(values.get("remix2048_progress_v2"), before);
 });
+
+
+function makeBackupTestGame(storageValues = new Map()) {
+  sandbox.localStorage = {
+    values: storageValues,
+    getItem(key) { return this.values.has(key) ? this.values.get(key) : null; },
+    setItem(key, value) { this.values.set(key, String(value)); },
+    removeItem(key) { this.values.delete(key); }
+  };
+  const game = Object.create(Game.prototype);
+  game.sessionOwnership = "owner";
+  game.sessionRecoveryBlocked = false;
+  game.refs = { saveImportStatus: { textContent: "" } };
+  return game;
+}
+
+test("save backup export creates a versioned checksum-protected package", () => {
+  const game = makeBackupTestGame();
+  const backup = game.createSaveBackupPayload();
+  assert.equal(backup.format, "remix2048-save-backup");
+  assert.equal(backup.schemaVersion, 1);
+  assert.equal(backup.activeSession, null);
+  assert.equal(game.validateSaveBackup(backup), true);
+  const { checksum, ...payload } = backup;
+  assert.equal(checksum, game.checksumProgressPayload(payload));
+  assert.equal(backup.progression.version, 3);
+  assert.equal(game.validateProgressPayload(backup.progression.data, 3), true);
+});
+
+test("save backup validation rejects corrupted checksums and incompatible payloads", () => {
+  const game = makeBackupTestGame();
+  const backup = game.createSaveBackupPayload();
+  const corrupted = { ...backup, progression: { ...backup.progression, revision: 999 } };
+  assert.equal(game.validateSaveBackup(corrupted), false);
+  const incompatible = { ...backup, schemaVersion: 99 };
+  const { checksum, ...payload } = incompatible;
+  incompatible.checksum = game.checksumProgressPayload(payload);
+  assert.equal(game.validateSaveBackup(incompatible), false);
+});
+
+test("save backup import replaces canonical progress and active-round copies", () => {
+  const game = makeBackupTestGame();
+  const backup = game.createSaveBackupPayload();
+  backup.progression.data.stats.games = 7;
+  backup.progression.data.stats.bestScore = 4096;
+  backup.progression.checksum = game.checksumProgressPayload(backup.progression.data);
+  const { checksum, ...payload } = backup;
+  backup.checksum = game.checksumProgressPayload(payload);
+  assert.equal(game.validateSaveBackup(backup), true);
+  assert.equal(game.importSaveBackup(backup), true);
+  const primary = game.parseUnifiedProgress(game.storageGet(game.getLocalProgressKey()));
+  const backupEnvelope = game.parseUnifiedProgress(game.storageGet(game.getLocalProgressBackupKey()));
+  assert.equal(primary.data.stats.games, 7);
+  assert.equal(primary.data.stats.bestScore, 4096);
+  assert.equal(primary.revision, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(backupEnvelope)), JSON.parse(JSON.stringify(primary)));
+  assert.equal(game.storageGet(game.getActiveSessionKey()), null);
+  assert.equal(game.storageGet(game.getActiveSessionBackupKey()), null);
+});
+
+test("invalid save backup import leaves all existing canonical saves untouched", () => {
+  const game = makeBackupTestGame(new Map([
+    ["remix2048_active_session_v1", "existing-round"],
+    ["remix2048_progress_v2", "existing-progress"]
+  ]));
+  const before = new Map(sandbox.localStorage.values);
+  const backup = game.createSaveBackupPayload();
+  backup.checksum = "00000000";
+  assert.equal(game.importSaveBackup(backup), false);
+  assert.deepEqual(Array.from(sandbox.localStorage.values.entries()), Array.from(before.entries()));
+});
+
+test("save backup import refuses to overwrite a pending round-completion journal", () => {
+  const game = makeBackupTestGame(new Map([["remix2048_pending_completion_v1", "{}"]]));
+  const backup = game.createSaveBackupPayload();
+  assert.equal(game.importSaveBackup(backup), false);
+  assert.equal(game.refs.saveImportStatus.textContent.includes("recovery"), true);
+});
