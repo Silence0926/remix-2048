@@ -237,3 +237,28 @@ The browser tests inject deterministic Storage API failures in Playwright. They 
 The import transaction now has verified success, verified rollback, and explicitly reported incomplete rollback paths. This closes the current planned browser-coverage gap for the import rollback flow. Further work should focus on broader storage fault injection (read failures during rollback, quota exhaustion, and reload/restart behavior) before treating local persistence as fully fault tolerant.
 
 No production merge or deployment was performed. PR #1 remains open, draft, and unmerged pending explicit user approval.
+
+
+### Additional Phase 93 browser coverage — 2026-12-02
+
+#### Quota exhaustion
+
+A Chromium browser acceptance test now injects a real `DOMException` with name `QuotaExceededError` during portable import. The test verifies that the import fails closed, all four prior canonical slots are restored byte-for-byte, and the UI reports a verified restoration rather than success for the import.
+
+#### Cross-tab import ownership
+
+The application already uses the Web Locks API to establish a single active-game owner and BroadcastChannel for observer previews. Existing browser coverage verifies the second tab is read-only, receives live previews, and can acquire ownership after the owner closes.
+
+New browser coverage additionally verifies that a read-only observer cannot import a portable backup over the owner's data. It opens a second tab, confirms it is an observer, accepts the import confirmation in that tab, attempts import through the actual file input, and verifies the import is refused and all four canonical storage values in the owner tab remain unchanged.
+
+The first test attempt exposed a test-harness confirmation-dialog issue: the browser dismissed the confirmation rather than accepting it, so the expected ownership error was not reached. The test now overrides `window.confirm` in the observer tab deterministically; the corrected test passed. This was a test-harness correction, not an application runtime change.
+
+#### Latest CI — exact head `eadc75aaa3466deefe8c1481c35f395701462b5f`
+
+- Web Game Logic Tests (run [46883382095](https://github.com/Silence0926/remix-2048/actions/runs/46883382095)): **268 passed, 0 failed**.
+- Chromium Browser Acceptance (run [46883382079](https://github.com/Silence0926/remix-2048/actions/runs/46883382079)): **42 passed, 0 failed**. The quota-exhaustion and read-only-observer import tests both passed.
+- Cross-browser Compatibility (run [46883382081](https://github.com/Silence0926/remix-2048/actions/runs/46883382081)): Chromium smoke test passed; Firefox and WebKit were still installing browser/system dependencies at the time of this documentation update. Final compatibility status remains pending.
+
+The new observer test verifies that an import initiated by a read-only tab is refused and does not mutate the owner tab's canonical saves. It does not yet simulate two independent writers racing in the same event loop, simultaneous commits across separate browser processes, or a browser that does not implement Web Locks. Those remain separate concurrency/fallback test targets.
+
+No production merge or deployment was performed. PR #1 remains open, draft, and unmerged pending explicit user approval.
