@@ -5135,9 +5135,9 @@ test("Phase 92: valid canonical progress remains authoritative over stale legacy
   values.set("remix2048_achievements_v1", JSON.stringify(["first-round"]));
   values.set("remix2048_best", "999999");
 
-  assert.deepEqual(JSON.parse(JSON.stringify(game.getLocalStats())), payload.stats);
-  assert.deepEqual(JSON.parse(JSON.stringify(game.getLocalHistory())), payload.history);
-  assert.deepEqual(Array.from(game.getUnlockedAchievements()), payload.achievements);
+  assert.deepEqual(JSON.parse(JSON.stringify(game.getLocalStats())), JSON.parse(JSON.stringify(payload.stats)));
+  assert.deepEqual(JSON.parse(JSON.stringify(game.getLocalHistory())), JSON.parse(JSON.stringify(payload.history)));
+  assert.deepEqual(JSON.parse(JSON.stringify(game.getUnlockedAchievements())), JSON.parse(JSON.stringify(payload.achievements)));
   assert.equal(game.readUnifiedProgressEnvelope().source, "primary");
 });
 
