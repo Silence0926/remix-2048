@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "remix2048-web-";
-const CACHE_NAME = `${CACHE_PREFIX}v43`;
+const CACHE_NAME = `${CACHE_PREFIX}v44`;
 const ASSETS = [
   "./",
   "./index.html",
@@ -26,19 +26,34 @@ self.addEventListener("install", (event) => {
   ]));
 });
 
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    Promise.all([
-      caches.keys().then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
-            .map((key) => caches.delete(key))
-        )
-      ),
-      self.clients.claim()
-    ])
+async function cleanupOldCaches() {
+  let keys;
+  try {
+    keys = await caches.keys();
+  } catch {
+    // Cache cleanup is best-effort. A storage failure must not block the new
+    // worker from activating and serving the current app shell.
+    return;
+  }
+
+  await Promise.all(
+    keys
+      .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+      .map(async (key) => {
+        try {
+          await caches.delete(key);
+        } catch {
+          // Keep an undeletable stale cache; it is safer than failing activation.
+        }
+      })
   );
+}
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(Promise.all([
+    cleanupOldCaches(),
+    self.clients.claim()
+  ]));
 });
 
 self.addEventListener("fetch", (event) => {
