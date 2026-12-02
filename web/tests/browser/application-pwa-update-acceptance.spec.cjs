@@ -1,0 +1,138 @@
+"use strict";
+
+const fs = require("node:fs");
+const path = require("node:path");
+const http = require("node:http");
+const { test, expect } = require("@playwright/test");
+
+const WEB_ROOT = path.resolve(process.cwd(), "web");
+const CONTENT_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
+  ".svg": "image/svg+xml"
+};
+
+function createApplicationUpdateServer() {
+  let workerVersion = 44;
+  const server = http.createServer((request, response) => {
+    const url = new URL(request.url, "http://127.0.0.1");
+    let pathname;
+    try {
+      pathname = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname);
+    } catch {
+      response.writeHead(400).end("Bad request");
+      return;
+    }
+
+    if (pathname === "/service-worker.js") {
+      const workerPath = path.join(WEB_ROOT, "service-worker.js");
+      let source = fs.readFileSync(workerPath, "utf8");
+      source = source.replace(
+        /const CACHE_NAME = \`\$\{CACHE_PREFIX\}v\d+\`;/,
+        "const CACHE_NAME = CACHE_PREFIX + 'v" + workerVersion + "';"
+      );
+      response.writeHead(200, {
+        "Content-Type": CONTENT_TYPES[".js"],
+        "Cache-Control": "no-store, no-cache, must-revalidate"
+      });
+      response.end(source);
+      return;
+    }
+
+    const filePath = path.resolve(WEB_ROOT, "." + pathname);
+    if (filePath !== WEB_ROOT && !filePath.startsWith(WEB_ROOT + path.sep)) {
+      response.writeHead(403).end("Forbidden");
+      return;
+    }
+    fs.readFile(filePath, (error, data) => {
+      if (error) {
+        response.writeHead(error.code === "ENOENT" ? 404 : 500).end("Not found");
+        return;
+      }
+      response.writeHead(200, {
+        "Content-Type": CONTENT_TYPES[path.extname(filePath)] || "application/octet-stream",
+        "Cache-Control": "no-cache"
+      });
+      response.end(data);
+    });
+  });
+
+  return {
+    server,
+    setWorkerVersion(version) { workerVersion = version; }
+  };
+}
+
+test("the actual game reloads after a real v44-to-v45 worker update and restores the active round", async ({ browser }) => {
+  const fixture = createApplicationUpdateServer();
+  await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
+  const address = fixture.server.address();
+  const origin = "http://127.0.0.1:" + address.port;
+  const context = await browser.newContext();
+
+  try {
+    const page = await context.newPage();
+    await page.goto(origin + "/");
+    await expect(page.locator("#pauseBtn")).toBeEnabled();
+
+    const controlled = await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error("Initial Service Worker claim timed out")), 5000);
+          navigator.serviceWorker.addEventListener("controllerchange", () => {
+            clearTimeout(timeout);
+            resolve();
+          }, { once: true });
+        });
+      }
+      return {
+        controlled: Boolean(navigator.serviceWorker.controller),
+        script: registration.active && new URL(registration.active.scriptURL).pathname
+      };
+    });
+    expect(controlled.controlled).toBeTruthy();
+    expect(controlled.script).toBe("/service-worker.js");
+
+    for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
+      await page.keyboard.press(direction);
+      if (await page.locator("#steps").evaluate(node => Number(node.textContent) > 0)) break;
+    }
+    await expect(page.locator("#steps")).toHaveText("1");
+    const before = await page.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
+
+    const beforeStorage = await page.evaluate(() => ({
+      active: JSON.parse(localStorage.getItem("remix2048_active_session_v1")),
+      progress: localStorage.getItem("remix2048_progress_v2")
+    }));
+    expect(beforeStorage.active).not.toBeNull();
+
+    fixture.setWorkerVersion(45);
+    const navigation = page.waitForNavigation({ waitUntil: "domcontentloaded" });
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      if (!registration) throw new Error("Application Service Worker registration missing");
+      await registration.update();
+    });
+    await navigation;
+
+    await expect(page.locator("#toast")).toContainText("Your previous round has been restored.");
+    await expect(page.locator("#steps")).toHaveText("1");
+    await expect(page.locator("#pauseBtn")).toHaveText("Resume");
+    const after = await page.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
+    expect(after).toEqual(before);
+
+    const afterStorage = await page.evaluate(() => ({
+      active: JSON.parse(localStorage.getItem("remix2048_active_session_v1")),
+      progress: localStorage.getItem("remix2048_progress_v2")
+    }));
+    expect(afterStorage.active.state.stepsTaken).toBe(beforeStorage.active.state.stepsTaken);
+    expect(afterStorage.progress).toBe(beforeStorage.progress);
+  } finally {
+    await context.close();
+    await new Promise(resolve => fixture.server.close(resolve));
+  }
+});
