@@ -1458,10 +1458,32 @@ test("pause input cannot overwrite game-over state when the timed deadline has e
 });
 
 
-test("service worker controller changes reload the page only once", () => {
+test("the initial Service Worker claim does not reload a fresh game", () => {
   let controllerChange;
   let reloads = 0;
   const serviceWorker = {
+    controller: null,
+    addEventListener(name, callback) {
+      assert.equal(name, "controllerchange");
+      controllerChange = callback;
+    }
+  };
+  sandbox.__bindServiceWorkerRefresh(serviceWorker, () => { reloads += 1; });
+  controllerChange();
+  assert.equal(reloads, 0);
+  // Once the initial claim has completed, a subsequent controller replacement
+  // is an update and must reload the page exactly once.
+  serviceWorker.controller = {};
+  controllerChange();
+  controllerChange();
+  assert.equal(reloads, 1);
+});
+
+test("an already-controlled page reloads once when its Service Worker changes", () => {
+  let controllerChange;
+  let reloads = 0;
+  const serviceWorker = {
+    controller: {},
     addEventListener(name, callback) {
       assert.equal(name, "controllerchange");
       controllerChange = callback;
