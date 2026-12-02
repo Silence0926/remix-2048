@@ -4849,7 +4849,7 @@ test("save backup export fails closed when any legacy progress key cannot be rea
 });
 
 
-// Phase 90 — legacy progression migration lifecycle.
+// Phase 90 — legacy progression migration lifecycle, including reload-based recovery retries.
 
 test("Phase 90: first completed round migrates legacy progress into a v3 canonical envelope without discarding history", () => {
   const legacyRound = {
