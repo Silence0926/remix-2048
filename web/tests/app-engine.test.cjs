@@ -4481,6 +4481,30 @@ test("invalid save backup import leaves all existing canonical saves untouched",
   assert.deepEqual(Array.from(sandbox.localStorage.values.entries()), Array.from(before.entries()));
 });
 
+test("save backup import fails closed when the local revision cannot be incremented safely", () => {
+  const seedGame = makeBackupTestGame();
+  const incoming = seedGame.createSaveBackupPayload();
+  const currentData = seedGame.createEmptyProgressPayload();
+  const currentEnvelope = {
+    version: 3,
+    revision: Number.MAX_SAFE_INTEGER,
+    checksum: seedGame.checksumProgressPayload(currentData),
+    data: currentData
+  };
+  const currentRaw = JSON.stringify(currentEnvelope);
+  const values = new Map([
+    ["remix2048_progress_v2", currentRaw],
+    ["remix2048_progress_v2_backup", currentRaw],
+    ["remix2048_active_session_v1", null],
+    ["remix2048_active_session_backup_v1", null]
+  ]);
+  const game = makeBackupTestGame(values);
+  const before = new Map(values);
+  assert.equal(game.importSaveBackup(incoming), false);
+  assert.match(game.refs.saveImportStatus.textContent, /revision is exhausted/i);
+  assert.deepEqual(Array.from(values.entries()), Array.from(before.entries()));
+});
+
 test("save backup import refuses to overwrite a pending round-completion journal", () => {
   const game = makeBackupTestGame(new Map([["remix2048_pending_completion_v1", "{}"]]));
   const backup = game.createSaveBackupPayload();
