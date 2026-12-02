@@ -1467,16 +1467,19 @@ class Remix2048Web {
       return;
     }
 
+    // Show the score feedback before renderAll(). Rendering also persists the
+    // active round; if storage fails, its recovery warning must take priority
+    // over the transient score toast rather than being immediately overwritten.
+    if (gainedTotal > 0) {
+      const comboText = comboBonus > 0 ? ` (Combo +${comboBonus})` : "";
+      this.toast(`+${gainedTotal}${comboText}`);
+    }
+
     this.tickFrozenCells();
     const spawned = this.spawnNewTile();
     this.renderAll();
     // A terminal board must not start a fresh move animation behind the results dialog.
     if (!this.gameOver) this.animateMoveFeedback(previousGrid, this.grid, spawned);
-
-    if (gainedTotal > 0) {
-      const comboText = comboBonus > 0 ? ` (Combo +${comboBonus})` : "";
-      this.toast(`+${gainedTotal}${comboText}`);
-    }
   }
 
   move(direction) {
