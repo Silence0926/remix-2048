@@ -759,12 +759,19 @@ class Remix2048Web {
       if (this.lastStorageReadSucceeded === false || actual !== next[key]) { committed = false; break; }
     }
     if (!committed) {
+      let rollbackSucceeded = true;
       for (const key of keys) {
         const restored = previous[key] === null ? this.storageRemove(key) : this.storageSet(key, previous[key]);
-        if (!restored) committed = false;
+        if (!restored) {
+          rollbackSucceeded = false;
+          continue;
+        }
+        const actual = this.storageGet(key);
+        if (this.lastStorageReadSucceeded === false || actual !== previous[key]) rollbackSucceeded = false;
       }
-      if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent =
-        "Import could not be verified. The app attempted to restore the previous saves; check storage availability before continuing.";
+      if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = rollbackSucceeded
+        ? "Import could not be verified. The app restored the previous saves; check storage availability before trying again."
+        : "Import could not be verified, and the app could not fully restore the previous saves. Some local save data may be incomplete. Keep this tab open and restore a validated backup before continuing.";
       return false;
     }
 
