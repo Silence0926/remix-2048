@@ -1994,6 +1994,38 @@ test("unified progression exposes legacy data only as degraded salvage when cano
   assert.deepEqual(Array.from(values.entries()), before);
 });
 
+test("initial canonical backup seed read-back mismatch or read failure does not undo the primary commit", () => {
+  for (const failureMode of ["mismatch", "read-failure"]) {
+    const values = new Map();
+    const game = Object.create(Game.prototype);
+    game.canMutateSession = () => true;
+    game.getAchievementDefinitions = () => [{ id: "first-round" }];
+    game.storageGet = (key) => {
+      if (key === "remix2048_progress_v2_backup" && values.has(key)) {
+        if (failureMode === "mismatch") {
+          game.lastStorageReadSucceeded = true;
+          return "{different-backup-bytes";
+        }
+        game.lastStorageReadSucceeded = false;
+        return null;
+      }
+      game.lastStorageReadSucceeded = true;
+      return values.has(key) ? values.get(key) : null;
+    };
+    game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+    const payload = {
+      stats: { games: 1, totalMoves: 2, bestScore: 8, bestTile: 4, totalScore: 8, bestCombo: 1, totalMerges: 1 },
+      history: [], achievements: ["first-round"], completedRoundIds: []
+    };
+
+    assert.equal(game.commitUnifiedProgress(payload), true, failureMode);
+    const primary = game.parseUnifiedProgress(values.get("remix2048_progress_v2"));
+    assert.ok(primary, failureMode + " leaves a valid primary");
+    assert.equal(primary.revision, 1);
+    assert.ok(values.has("remix2048_progress_v2_backup"), failureMode + " attempted the backup seed");
+  }
+});
+
 test("unified progression primary commit remains authoritative when backup seeding and legacy mirrors fail", () => {
   const values = new Map();
   const game = Object.create(Game.prototype);
