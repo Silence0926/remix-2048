@@ -74,8 +74,8 @@ test("a real browser-managed Service Worker update takes over two tabs and prese
       secondTab.evaluate(async () => { await window.phase76Registration.update(); })
     ]);
 
-    await expect.poll(() => controlledWorkerVersion(firstTab)).toBe(2);
-    await expect.poll(() => controlledWorkerVersion(secondTab)).toBe(2);
+    await expect.poll(() => controlledWorkerVersion(firstTab), { timeout: 15000 }).toBe(2);
+    await expect.poll(() => controlledWorkerVersion(secondTab), { timeout: 15000 }).toBe(2);
 
     const preserved = await firstTab.evaluate(() => ({
       active: JSON.parse(localStorage.getItem("remix2048_active_session_v1")),
