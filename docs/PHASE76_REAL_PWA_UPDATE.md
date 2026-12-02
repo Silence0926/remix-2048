@@ -224,3 +224,13 @@ The first Phase 76-E Chromium run reached the intended observer state, but the t
 
 - Assertion correction commit: `813519be92be6151affb132145aba6d637fd9267`.
 - CI validation: pending.
+
+### Phase 76-E validation and fixture timing adjustment
+
+The actual two-tab game update test passed: both tabs upgraded to v45, exactly one tab reacquired writable ownership, and both tabs retained the same restored board and move count.
+
+The first run also exposed a timing-sensitive message timeout in the independent Worker fixture test; its retry passed. The fixture's worker-version message timeout has been increased from 3s to 10s to avoid false failures under a busy CI runner. This changes only the test timeout, not application behavior.
+
+- Actual multi-tab scenario was green in the 25-test Chromium run: [Run 46813561789](https://github.com/Silence0926/remix-2048/actions/runs/46813561789).
+- Fixture timeout adjustment commit: `602b8f463e0db1e4cd56e1cc6832666e3a9ba3e3`.
+- Final validation after this adjustment: pending.
