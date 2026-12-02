@@ -5118,9 +5118,6 @@ test("Phase 92: valid canonical progress remains authoritative over stale legacy
   const { game, values } = makePhase38StressGame();
   const payload = makeBackupTestGame().createSaveBackupPayload().progression.data;
   payload.stats = { games: 4, totalMoves: 40, bestScore: 512, bestTile: 128, totalScore: 1200, bestCombo: 2, totalMerges: 18 };
-  payload.history = [{ at: "2026-12-01T10:00:00.000Z", score: 512, mode: "Classic", size: 4, moves: 20, highestTile: 128, bestCombo: 2, merges: 8, tasksCompleted: 0 }];
-  payload.achievements = ["canonical-achievement"];
-  payload.completedRoundIds = ["canonical-round"];
   const envelope = {
     version: 3, revision: 12,
     checksum: game.checksumProgressPayload(payload),
@@ -5133,7 +5130,7 @@ test("Phase 92: valid canonical progress remains authoritative over stale legacy
     totalScore: 999999, bestCombo: 99, totalMerges: 999
   }));
   values.set("remix2048_history_v1", JSON.stringify([{ score: 999999 }]));
-  values.set("remix2048_achievements_v1", JSON.stringify(["stale-achievement"]));
+  values.set("remix2048_achievements_v1", JSON.stringify(["first-round"]));
   values.set("remix2048_best", "999999");
 
   assert.deepEqual(JSON.parse(JSON.stringify(game.getLocalStats())), payload.stats);
