@@ -135,3 +135,11 @@ This is a browser network-offline simulation in Chromium, not a claim about ever
 
 - Offline-retry test commit: `e6ab755d574a293c10f558fb0479eb93cc6f3921`.
 - CI validation: pending.
+
+### Offline update-check observation
+
+The first offline-retry browser run showed that Chromium may resolve the `ServiceWorkerRegistration.update()` promise even when the browser is offline and no new worker is installed. Therefore, a resolved update-check promise is not treated as proof that an update activated. The corrected test checks the authoritative runtime state instead: the existing controller remains active, v44 cache remains available, no v45 cache appears, and the cached app shell still restores the round. The test then reconnects and verifies a successful v45 takeover.
+
+- Initial offline assertion was too strict: it assumed an offline update check must reject.
+- Corrected test commit: `409a1226dabb4571aa4dac7f99e54f7118a8894d`.
+- Final CI validation: pending.
