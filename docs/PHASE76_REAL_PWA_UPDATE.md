@@ -178,3 +178,12 @@ The following automated results are confirmed:
 The 24-test Chromium run validates the active worker identity directly via a test-only message added to the ephemeral served Worker. The test proves v44 remains the active controller during the offline scenario, cached gameplay restores, and a later online update upgrades the real app to v45.
 
 These results are automated Chromium CI results. They do not represent physical Android/iOS installation testing or real operating-system background suspension. The latest documentation-only follow-up commit is `e2a66a735216106512decbb5b350acd2b8207fe0`; its own CI rerun was still in progress when this record was prepared.
+
+### Offline retry navigation race correction
+
+A later rerun exposed that the test's explicit offline `page.reload()` could race with the app's own automatic reload if a previously-started Worker update completed at the same time. The browser correctly navigated due to `controllerchange`, causing Playwright's manual reload to be aborted.
+
+The offline update test now checks that the current board remains playable and unchanged while offline, then reconnects and waits for the application's update-triggered navigation. Offline app-shell reload and restoration are already independently covered by the Phase 74 browser acceptance scenario, so duplicating that reload inside this race-sensitive update test was unnecessary.
+
+- Navigation-race correction commit: `5983f42e44e453ed4b67d2a2658eae3869054235`.
+- CI validation: pending.
