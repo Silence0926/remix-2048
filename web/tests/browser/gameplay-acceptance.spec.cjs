@@ -483,3 +483,25 @@ test("Timed mode persists on freeze and reconciles the absolute deadline on resu
   await page.clock.fastForward(1100);
   await expect(page.locator("#modeStatus")).toContainText("Time Left: 112s");
 });
+
+test("BFCache pageshow reacquires session ownership without resetting the active round", async ({ page }) => {
+  for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
+    await page.keyboard.press(direction);
+    if (await page.locator("#steps").evaluate((node) => Number(node.textContent) > 0)) break;
+  }
+  await expect(page.locator("#steps")).toHaveText("1");
+  const boardBefore = await page.locator("#board .cell").evaluateAll((cells) =>
+    cells.map((cell) => cell.textContent)
+  );
+
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+
+  await expect(page.locator("#pauseBtn")).toBeEnabled();
+  await expect(page.locator("#steps")).toHaveText("1");
+  const boardAfter = await page.locator("#board .cell").evaluateAll((cells) =>
+    cells.map((cell) => cell.textContent)
+  );
+  expect(boardAfter).toEqual(boardBefore);
+  await expect(page.locator(".session-ownership-notice")).toHaveCount(0);
+});
