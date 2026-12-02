@@ -1896,6 +1896,22 @@ test("failed primary save preserves the previous known-good backup", () => {
 });
 
 
+test("canonical progression reader distinguishes a genuinely empty store from a damaged partial store", () => {
+  const values = new Map();
+  const game = Object.create(Game.prototype);
+  game.storageGet = (key) => {
+    game.lastStorageReadSucceeded = true;
+    return values.has(key) ? values.get(key) : null;
+  };
+
+  assert.equal(game.readUnifiedProgressEnvelope().source, "empty");
+  values.set("remix2048_progress_v2", "{corrupt-primary");
+  assert.equal(game.readUnifiedProgressEnvelope().source, "invalid");
+  values.delete("remix2048_progress_v2");
+  values.set("remix2048_progress_v2_backup", "{corrupt-backup");
+  assert.equal(game.readUnifiedProgressEnvelope().source, "invalid");
+});
+
 test("unified progression stores a checksummed single-key snapshot and increments revision", () => {
   const values = new Map();
   const game = Object.create(Game.prototype);
