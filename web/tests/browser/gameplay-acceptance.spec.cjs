@@ -570,6 +570,59 @@ test("simulated BFCache pagehide/pageshow events reacquire ownership without res
   await expect(page.locator(".session-ownership-notice")).toHaveCount(0);
 });
 
+test("valid portable backup restores damaged canonical progress and survives reload", async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem("remix2048_stats_v1", JSON.stringify({
+      games: 3, totalMoves: 14, bestScore: 2048, bestTile: 2048,
+      totalScore: 4096, bestCombo: 2, totalMerges: 5
+    }));
+    localStorage.setItem("remix2048_history_v1", JSON.stringify([{
+      at: "2026-12-02T10:00:00.000Z", mode: "Classic", score: 2048,
+      maxTile: 2048, moves: 14, duration: 60
+    }]));
+    localStorage.setItem("remix2048_achievements_v1", "[]");
+    localStorage.removeItem("remix2048_progress_v2");
+    localStorage.removeItem("remix2048_progress_v2_backup");
+  });
+  await page.reload();
+
+  await page.locator("summary").filter({ hasText: "Local save protection" }).click();
+  const exportDownload = page.waitForEvent("download");
+  await page.locator("#saveExportBtn").click();
+  const backupDownload = await exportDownload;
+  const backupPath = await backupDownload.path();
+  expect(backupPath).toBeTruthy();
+
+  await page.evaluate(() => {
+    localStorage.setItem("remix2048_progress_v2", "{damaged-primary");
+    localStorage.setItem("remix2048_progress_v2_backup", "{damaged-backup");
+  });
+  await page.reload();
+  await expect(page.locator("#progressSaveNotice")).toContainText("read-only");
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator("summary").filter({ hasText: "Local save protection" }).click();
+  await page.locator("#saveImportInput").setInputFiles(backupPath);
+
+  await expect(page.locator("#progressSaveNotice")).toContainText("verified local save");
+  await expect(page.locator("#localStats .progress-stat").first()).toContainText("3");
+
+  const restored = await page.evaluate(() => ({
+    primary: JSON.parse(localStorage.getItem("remix2048_progress_v2")),
+    backup: JSON.parse(localStorage.getItem("remix2048_progress_v2_backup"))
+  }));
+  expect(restored.primary).toEqual(restored.backup);
+  expect(restored.primary.data.stats.games).toBe(3);
+  expect(restored.primary.data.stats.bestScore).toBe(2048);
+  expect(restored.primary.data.history).toHaveLength(1);
+
+  await page.reload();
+  await expect(page.locator("#progressSaveNotice")).toContainText("verified local save");
+  await expect(page.locator("#localStats .progress-stat").first()).toContainText("3");
+  const afterReload = await page.evaluate(() => JSON.parse(localStorage.getItem("remix2048_progress_v2")));
+  expect(afterReload).toEqual(restored.primary);
+});
+
 test("damaged canonical progress remains read-only and points to portable backup recovery", async ({ page }) => {
   await page.evaluate(() => {
     localStorage.setItem("remix2048_progress_v2", "{damaged-primary");
