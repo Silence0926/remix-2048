@@ -521,6 +521,43 @@ test("a second tab is read-only, receives live previews, and can acquire ownersh
   await observer.close();
 });
 
+test("a read-only observer cannot import a backup or overwrite the owning tab saves", async ({ page }) => {
+  await page.locator("summary").filter({ hasText: "Local save protection" }).click();
+  const exportDownload = page.waitForEvent("download");
+  await page.locator("#saveExportBtn").click();
+  const backupDownload = await exportDownload;
+  const backupPath = await backupDownload.path();
+  expect(backupPath).toBeTruthy();
+
+  const ownerBefore = await page.evaluate(() => ({
+    active: localStorage.getItem("remix2048_active_session_v1"),
+    activeBackup: localStorage.getItem("remix2048_active_session_backup_v1"),
+    progress: localStorage.getItem("remix2048_progress_v2"),
+    progressBackup: localStorage.getItem("remix2048_progress_v2_backup")
+  }));
+
+  const observerPromise = page.waitForEvent("popup");
+  await page.evaluate(() => window.open(window.location.href, "_blank"));
+  const observer = await observerPromise;
+  await observer.waitForLoadState("domcontentloaded");
+  await expect(observer.locator(".session-ownership-notice")).toContainText("read-only");
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await observer.locator("#saveImportInput").setInputFiles(backupPath);
+  await expect(observer.locator("#saveImportStatus")).toContainText(
+    "This tab does not own the active game"
+  );
+
+  const ownerAfter = await page.evaluate(() => ({
+    active: localStorage.getItem("remix2048_active_session_v1"),
+    activeBackup: localStorage.getItem("remix2048_active_session_backup_v1"),
+    progress: localStorage.getItem("remix2048_progress_v2"),
+    progressBackup: localStorage.getItem("remix2048_progress_v2_backup")
+  }));
+  expect(ownerAfter).toEqual(ownerBefore);
+  await observer.close();
+});
+
 test("Timed mode persists on freeze and reconciles the absolute deadline on resume", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-01T12:00:00Z") });
   await page.getByLabel("Game mode").selectOption("Timed");
