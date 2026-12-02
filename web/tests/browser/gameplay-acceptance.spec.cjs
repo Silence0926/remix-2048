@@ -723,6 +723,51 @@ test("rollback read failure is reported even when prior values are restored in t
   expect(after).toEqual(before);
 });
 
+test("quota exhaustion during portable import restores prior canonical saves in the browser", async ({ page }) => {
+  await page.locator("summary").filter({ hasText: "Local save protection" }).click();
+  const exportDownload = page.waitForEvent("download");
+  await page.locator("#saveExportBtn").click();
+  const backupDownload = await exportDownload;
+  const backupPath = await backupDownload.path();
+  expect(backupPath).toBeTruthy();
+
+  const before = await page.evaluate(() => {
+    localStorage.setItem("remix2048_active_session_v1", "prior-session");
+    localStorage.setItem("remix2048_active_session_backup_v1", "prior-session-backup");
+    return {
+      active: localStorage.getItem("remix2048_active_session_v1"),
+      activeBackup: localStorage.getItem("remix2048_active_session_backup_v1"),
+      progress: localStorage.getItem("remix2048_progress_v2"),
+      progressBackup: localStorage.getItem("remix2048_progress_v2_backup")
+    };
+  });
+  await page.evaluate(() => {
+    const originalSetItem = Storage.prototype.setItem;
+    let quotaThrown = false;
+    Storage.prototype.setItem = function (key, value) {
+      if (!quotaThrown && key === "remix2048_progress_v2_backup") {
+        quotaThrown = true;
+        throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      }
+      return originalSetItem.call(this, key, value);
+    };
+  });
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator("#saveImportInput").setInputFiles(backupPath);
+  await expect(page.locator("#saveImportStatus")).toContainText(
+    "The app restored the previous saves"
+  );
+
+  const after = await page.evaluate(() => ({
+    active: localStorage.getItem("remix2048_active_session_v1"),
+    activeBackup: localStorage.getItem("remix2048_active_session_backup_v1"),
+    progress: localStorage.getItem("remix2048_progress_v2"),
+    progressBackup: localStorage.getItem("remix2048_progress_v2_backup")
+  }));
+  expect(after).toEqual(before);
+});
+
 test("portable export refuses damaged canonical progress without changing either copy", async ({ page }) => {
   await page.evaluate(() => {
     localStorage.setItem("remix2048_progress_v2", "{damaged-primary");
