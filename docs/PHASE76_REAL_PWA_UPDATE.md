@@ -81,3 +81,23 @@ This exercises the application's own reload/recovery code against a browser-mana
 - CI result: pending; do not report as passed until the browser workflow completes.
 
 The existing synthetic controllerchange regression test remains useful for a narrow handler test, but this new test is the stronger end-to-end application update check.
+
+## Phase 76-C — Failed app-shell installation and retry
+
+Extended `web/tests/browser/application-pwa-update-acceptance.spec.cjs` with a second real-application scenario.
+
+The loopback fixture can now deliberately return HTTP 503 for `/app.js` while the new worker runs its real `cache.addAll(ASSETS)` install step. The test verifies:
+
+1. The game starts and saves a real active round under v44.
+2. The server begins serving v45 but deliberately fails one required app-shell asset.
+3. The browser detects and attempts the update; the new worker reaches `redundant` after install failure.
+4. The previous v44 worker remains activated and continues controlling the game.
+5. The v44 cache remains; no v45 cache is activated; the active board remains unchanged and playable.
+6. The fixture restores the app-shell response and a second native update check is issued.
+7. The actual app reloads under v45 and recovers the same active round.
+8. The v45 cache is present and the old v44 cache is eventually removed.
+
+This is a browser-managed failed-install/retry scenario using the actual application Service Worker source and actual app shell. It is not a quota-exhaustion simulation and does not claim to reproduce every browser storage failure mode.
+
+- Test commit: `53d352f675d05bd1765004ae049ab30955b59164`.
+- CI validation: pending.
