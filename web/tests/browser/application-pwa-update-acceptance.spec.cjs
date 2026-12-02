@@ -646,9 +646,10 @@ test("a cleared local origin save starts a clean round without claiming recovery
       Boolean(localStorage.getItem("remix2048_active_session_v1"))
     )).toBe(true);
 
+    // Clear on the next document before app scripts initialize. Clearing
+    // before reload would let the current page's pagehide handler save again.
     await page.evaluate(() => {
       sessionStorage.setItem("__simulate_cleared_origin_save", "1");
-      localStorage.clear();
     });
     await page.reload({ waitUntil: "domcontentloaded" });
 
