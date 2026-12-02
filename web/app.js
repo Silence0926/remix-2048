@@ -168,6 +168,9 @@ class Remix2048Web {
       pauseBtn: document.getElementById("pauseBtn"),
       muteBtn: document.getElementById("muteBtn"),
       installBtn: document.getElementById("installBtn"),
+      storageProtectBtn: document.getElementById("storageProtectBtn"),
+      storageProtectStatus: document.getElementById("storageProtectStatus"),
+      storageEstimateStatus: document.getElementById("storageEstimateStatus"),
       hammerBtn: document.getElementById("hammerBtn"),
       freezeBtn: document.getElementById("freezeBtn"),
       themeBtn: document.getElementById("themeBtn"),
@@ -256,6 +259,7 @@ class Remix2048Web {
 
     this.refs.playerName.value = this.playerName;
     this.bindEvents();
+    this.refreshStorageProtectionStatus();
     this.documentVisibilityHandler = () => this.handleVisibilityChange();
     document.addEventListener("visibilitychange", this.documentVisibilityHandler);
     document.addEventListener("resume", () => this.resumeAfterSuspension());
@@ -788,6 +792,97 @@ class Remix2048Web {
     return true;
   }
 
+  getStorageManager() {
+    try {
+      return typeof navigator !== "undefined" && navigator.storage ? navigator.storage : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async refreshStorageProtectionStatus() {
+    const button = this.refs.storageProtectBtn;
+    const status = this.refs.storageProtectStatus;
+    const estimateStatus = this.refs.storageEstimateStatus;
+    if (!button || !status) return false;
+
+    const manager = this.getStorageManager();
+    if (!manager) {
+      button.disabled = true;
+      status.textContent = "This browser does not expose storage persistence controls. Local saves remain browser-managed.";
+      if (estimateStatus) estimateStatus.textContent = "";
+      return false;
+    }
+
+    let persisted = false;
+    try {
+      if (typeof manager.persisted === "function") persisted = await manager.persisted();
+    } catch {
+      // A failed capability check must not interfere with gameplay or local saves.
+    }
+
+    this.storagePersistenceGranted = persisted === true;
+    if (this.storagePersistenceGranted) {
+      status.textContent = "Browser reports persistent storage for this site. This reduces automatic eviction risk; users can still clear site data.";
+      button.textContent = "Protection active";
+      button.disabled = true;
+    } else {
+      status.textContent = "Best-effort storage: the browser may clear site data. You can request protection.";
+      button.textContent = "Request protection";
+      button.disabled = typeof manager.persist !== "function";
+    }
+
+    if (estimateStatus) {
+      if (typeof manager.estimate === "function") {
+        try {
+          const estimate = await manager.estimate();
+          const usage = Number(estimate && estimate.usage);
+          const quota = Number(estimate && estimate.quota);
+          if (Number.isFinite(usage) && usage >= 0 && Number.isFinite(quota) && quota > 0) {
+            const toMb = (bytes) => (bytes / (1024 * 1024)).toFixed(1);
+            estimateStatus.textContent = `Estimated storage use: ${toMb(usage)} MB / ${toMb(quota)} MB. Figures are approximate.`;
+          } else {
+            estimateStatus.textContent = "Browser storage usage estimate is unavailable.";
+          }
+        } catch {
+          estimateStatus.textContent = "Browser storage usage estimate is unavailable.";
+        }
+      } else {
+        estimateStatus.textContent = "";
+      }
+    }
+    return true;
+  }
+
+  async requestStorageProtection() {
+    const button = this.refs.storageProtectBtn;
+    const status = this.refs.storageProtectStatus;
+    if (!button || !status || button.disabled) return false;
+
+    const manager = this.getStorageManager();
+    if (!manager || typeof manager.persist !== "function") {
+      status.textContent = "This browser cannot request persistent storage protection.";
+      button.disabled = true;
+      return false;
+    }
+
+    button.disabled = true;
+    status.textContent = "Requesting storage protection from your browser…";
+    try {
+      const granted = await manager.persist();
+      if (granted === true) {
+        status.textContent = "Storage protection granted by your browser.";
+      } else {
+        status.textContent = "Protection was not granted. Your local saves remain browser-managed and may be cleared.";
+      }
+    } catch {
+      status.textContent = "The browser could not complete the storage protection request. Your local saves are unchanged.";
+    }
+
+    await this.refreshStorageProtectionStatus();
+    return this.storagePersistenceGranted === true;
+  }
+
   storageGet(key, fallback = null) {
     try {
       const value = localStorage.getItem(key);
@@ -850,6 +945,9 @@ class Remix2048Web {
     this.refs.freezeBtn.addEventListener("click", () => this.activateFreeze());
     this.refs.themeBtn.addEventListener("click", () => this.rotateTheme());
     this.refs.installBtn.addEventListener("click", () => this.installApp());
+    if (this.refs.storageProtectBtn) {
+      this.refs.storageProtectBtn.addEventListener("click", () => this.requestStorageProtection());
+    }
     this.refs.playerName.addEventListener("change", () => this.updatePlayerName());
     this.refs.playerName.addEventListener("blur", () => this.updatePlayerName());
 
