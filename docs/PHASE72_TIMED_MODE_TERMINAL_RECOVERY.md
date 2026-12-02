@@ -96,3 +96,44 @@ Validation on commit `779fae2e6e378b83deac80e72a5fcdad0f92f763`:
 - Node.js regression suite: **231 passed, 0 failed** ([run 46809862836](https://github.com/Silence0926/remix-2048/actions/runs/46809862836)).
 
 This validates cached-shell startup, offline keyboard gameplay, and active-round recovery using local storage while offline. It does not claim that cloud/leaderboard features work offline; network-backed services remain outside the offline gameplay guarantee.
+
+## Phase 75 — Service Worker upgrade and session integrity
+
+### Lifecycle review
+
+The v43 worker uses `skipWaiting()` during installation and `clients.claim()` during activation. Its install step precaches the complete declared app shell before the install event can complete. Old cache generations are only considered for deletion during activation. Game state remains in versioned Local Storage records, separate from Cache Storage; the active-round record includes a checksum and has a verified backup slot.
+
+### Hardening change
+
+The review identified one activation reliability issue: stale-cache deletion was part of a rejecting `Promise.all()`. If Cache Storage rejected a deletion (for example, due to a storage failure), that rejection could fail the activation event even though the new app shell had already been installed.
+
+The worker was updated to v44:
+
+- Old cache enumeration and deletion are now best-effort.
+- A stale cache that cannot be deleted is retained rather than allowing cleanup failure to block activation.
+- The new worker still proceeds to claim clients.
+- Cache Storage cleanup remains restricted to the `remix2048-web-` namespace; unrelated origin caches are never targeted.
+- Cache version v44 is distinct from v43, so the new worker precaches into a fresh cache before activation.
+
+### Automated coverage
+
+New Node.js tests verify:
+
+1. The v42 and v43 caches remain untouched during v44 installation and are only removed during activation.
+2. A failed app-shell precache rejects installation and never reaches activation/client claim.
+3. A stale-cache deletion failure does not block activation or client claim.
+4. Failure to enumerate Cache Storage keys does not block activation.
+5. Unrelated cache namespaces remain untouched.
+
+A Chromium browser test simulates the app's Service Worker `controllerchange` update signal, verifies the page reloads, and checks that the exact board and move count are restored. The recovered round remains paused until the player resumes it.
+
+**Coverage qualification:** the controller-change scenario verifies the app's reload-and-recovery behavior, but does not install a second real Service Worker script or claim a real browser-managed update cycle. A true multi-version PWA update remains suitable for a separate browser/device smoke test.
+
+### Validation
+
+All checks passed on final Phase 75 runtime/test commit `f9af85605fce73cdbc83dbb0b9ac6be5d38cf774`:
+
+- Node.js regression suite: **235 passed, 0 failed** ([run 46810711233](https://github.com/Silence0926/remix-2048/actions/runs/46810711233)).
+- Chromium browser acceptance: **20 passed, 0 failed** ([run 46810711270](https://github.com/Silence0926/remix-2048/actions/runs/46810711270)).
+
+No Local Storage schema migration was required. The active-session v1 format, backup slot, pending-completion journal, unified progression envelope, and compatibility mirrors were not changed. No production merge or deployment was performed.
