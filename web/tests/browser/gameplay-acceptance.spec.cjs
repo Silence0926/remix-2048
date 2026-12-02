@@ -434,7 +434,7 @@ test("a second tab is read-only, receives live previews, and can acquire ownersh
   const observer = await observerPromise;
   await observer.waitForLoadState("domcontentloaded");
   await expect(observer.locator("#board .cell")).toHaveCount(16);
-  await expect(observer.locator(".session-ownership-notice")).toContainText("Another tab owns the active game");
+  await expect(observer.locator(".session-ownership-notice")).toContainText("another tab controls this game. This tab is read-only.");
   await expect(observer.locator("#pauseBtn")).toBeDisabled();
   await expect(observer.locator("#restartBtn")).toBeDisabled();
   await expect(observer.locator("#gridSize")).toBeDisabled();
