@@ -4425,6 +4425,45 @@ function makeBackupTestGame(storageValues = new Map()) {
   return game;
 }
 
+test("save backup export prefers the valid primary active round when both copies are valid", () => {
+  const primary = makeActiveSession("Classic", Date.now());
+  primary.state.score = 128;
+  const backup = makeActiveSession("Classic", Date.now() - 1000);
+  backup.state.score = 64;
+  const values = new Map([
+    ["remix2048_active_session_v1", JSON.stringify(primary)],
+    ["remix2048_active_session_backup_v1", JSON.stringify(backup)]
+  ]);
+  const game = makeBackupTestGame(values);
+  const exported = game.createSaveBackupPayload();
+  assert.equal(exported.activeSession.state.score, 128);
+});
+
+test("save backup export falls back to the valid active-round backup when primary is corrupt", () => {
+  const backup = makeActiveSession("Classic", Date.now() - 1000);
+  backup.state.score = 256;
+  const values = new Map([
+    ["remix2048_active_session_v1", "{corrupt-primary"],
+    ["remix2048_active_session_backup_v1", JSON.stringify(backup)]
+  ]);
+  const game = makeBackupTestGame(values);
+  const exported = game.createSaveBackupPayload();
+  assert.equal(exported.activeSession.state.score, 256);
+  assert.equal(game.validateSaveBackup(exported), true);
+});
+
+test("save backup export refuses to omit an unfinished round when both active copies are invalid", () => {
+  const values = new Map([
+    ["remix2048_active_session_v1", "{corrupt-primary"],
+    ["remix2048_active_session_backup_v1", JSON.stringify({ version: 99 })]
+  ]);
+  const game = makeBackupTestGame(values);
+  assert.throws(
+    () => game.createSaveBackupPayload(),
+    /Both saved-round copies are invalid/
+  );
+});
+
 test("save backup export creates a versioned checksum-protected package", () => {
   const game = makeBackupTestGame();
   const backup = game.createSaveBackupPayload();
