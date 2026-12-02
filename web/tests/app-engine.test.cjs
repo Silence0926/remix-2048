@@ -4914,6 +4914,10 @@ test("Phase 90: first completed round migrates legacy progress into a v3 canonic
 
   assert.equal(game.recordLocalProgress(makePhase38Completion("phase90-first-migrated-round", 900)), true);
   const canonical = game.parseUnifiedProgress(values.get("remix2048_progress_v2"));
+  const migrationBackup = game.parseUnifiedProgress(values.get("remix2048_progress_v2_backup"));
+  assert.equal(migrationBackup.version, 3);
+  assert.equal(migrationBackup.revision, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(migrationBackup.data)), JSON.parse(JSON.stringify(canonical.data)));
   assert.equal(canonical.version, 3);
   assert.equal(canonical.revision, 1);
   assert.equal(canonical.data.stats.games, 5);
