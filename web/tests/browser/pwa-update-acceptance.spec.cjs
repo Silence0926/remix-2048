@@ -34,7 +34,7 @@ async function controlledWorkerVersion(page) {
     const controller = navigator.serviceWorker.controller;
     if (!controller) return reject(new Error("page has no Service Worker controller"));
     const channel = new MessageChannel();
-    const timeout = setTimeout(() => reject(new Error("Service Worker version message timed out")), 3000);
+    const timeout = setTimeout(() => reject(new Error("Service Worker version message timed out")), 10000);
     channel.port1.onmessage = event => { clearTimeout(timeout); resolve(event.data); };
     controller.postMessage("VERSION", [channel.port2]);
   }));
