@@ -431,6 +431,20 @@ test("cached app shell reloads and remains playable while offline", async ({ pag
       if (await page.locator("#steps").evaluate((node) => Number(node.textContent) > 0)) break;
     }
     await expect(page.locator("#steps")).toHaveText("1");
+    const boardBeforeOfflineReload = await page.locator("#board .cell").evaluateAll((cells) =>
+      cells.map((cell) => cell.textContent)
+    );
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.locator("#toast")).toContainText("Your previous round has been restored.");
+    await expect(page.locator("#pauseBtn")).toHaveText("Resume");
+    await expect(page.locator("#steps")).toHaveText("1");
+    const boardAfterOfflineReload = await page.locator("#board .cell").evaluateAll((cells) =>
+      cells.map((cell) => cell.textContent)
+    );
+    expect(boardAfterOfflineReload).toEqual(boardBeforeOfflineReload);
+    await page.locator("#pauseBtn").click();
+    await expect(page.locator("#pauseBtn")).toHaveText("Pause");
   } finally {
     await context.setOffline(false);
   }
