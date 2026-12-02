@@ -171,6 +171,9 @@ class Remix2048Web {
       storageProtectBtn: document.getElementById("storageProtectBtn"),
       storageProtectStatus: document.getElementById("storageProtectStatus"),
       storageEstimateStatus: document.getElementById("storageEstimateStatus"),
+      saveExportBtn: document.getElementById("saveExportBtn"),
+      saveImportInput: document.getElementById("saveImportInput"),
+      saveImportStatus: document.getElementById("saveImportStatus"),
       hammerBtn: document.getElementById("hammerBtn"),
       freezeBtn: document.getElementById("freezeBtn"),
       themeBtn: document.getElementById("themeBtn"),
@@ -573,6 +576,183 @@ class Remix2048Web {
   }
 
 
+  createSaveBackupPayload() {
+    if (!this.canMutateSession()) throw new Error("This tab does not own the active game. Close the other game tab and reload before managing saves.");
+    const primaryRaw = this.storageGet(this.getActiveSessionKey());
+    if (this.lastStorageReadSucceeded === false) throw new Error("The current round save could not be read safely.");
+    const backupRaw = this.storageGet(this.getActiveSessionBackupKey());
+    if (this.lastStorageReadSucceeded === false) throw new Error("The backup round save could not be read safely.");
+
+    const primary = this.parseActiveSession(primaryRaw);
+    const backup = this.parseActiveSession(backupRaw);
+    if ((primaryRaw || backupRaw) && !primary && !backup) {
+      throw new Error("Both saved-round copies are invalid. Export was stopped to avoid creating an incomplete backup.");
+    }
+    const activeSession = primary || backup || null;
+
+    const selected = this.readUnifiedProgressEnvelope();
+    if (selected && selected.source === "unavailable") throw new Error("Personal progress could not be read safely.");
+    let progression = selected && selected.envelope;
+    if (!progression) {
+      const legacy = this.buildLegacyProgressPayload() || {
+        stats: { games: 0, totalMoves: 0, bestScore: 0, bestTile: 0, totalScore: 0, bestCombo: 0, totalMerges: 0 },
+        history: [], achievements: [], completedRoundIds: [], records: this.createEmptyPersonalRecords()
+      };
+      progression = {
+        version: 3,
+        revision: 1,
+        checksum: this.checksumProgressPayload(legacy),
+        data: legacy
+      };
+    }
+    const payload = {
+      format: "remix2048-save-backup",
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      activeSession,
+      progression
+    };
+    payload.checksum = this.checksumProgressPayload(payload);
+    return payload;
+  }
+
+  exportSaveBackup() {
+    try {
+      const backup = this.createSaveBackupPayload();
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "2048-remix-save-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = "Backup exported. Keep the file somewhere separate from this browser.";
+      return true;
+    } catch (error) {
+      if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = error.message || "The save backup could not be exported.";
+      return false;
+    }
+  }
+
+  validateSaveBackup(backup) {
+    if (!backup || typeof backup !== "object" || Array.isArray(backup) ||
+      backup.format !== "remix2048-save-backup" || backup.schemaVersion !== 1 ||
+      typeof backup.exportedAt !== "string" || Number.isNaN(Date.parse(backup.exportedAt)) ||
+      typeof backup.checksum !== "string") return false;
+    const { checksum, ...payload } = backup;
+    if (this.checksumProgressPayload(payload) !== checksum) return false;
+    if (backup.activeSession !== null && !this.validateActiveSession(backup.activeSession)) return false;
+    const envelope = backup.progression;
+    if (!envelope || typeof envelope !== "object" || ![2, 3].includes(envelope.version) ||
+      !Number.isSafeInteger(envelope.revision) || envelope.revision < 1 ||
+      typeof envelope.checksum !== "string" ||
+      !this.validateProgressPayload(envelope.data, envelope.version) ||
+      this.checksumProgressPayload(envelope.data) !== envelope.checksum) return false;
+    return true;
+  }
+
+  async handleSaveImportSelection(event) {
+    const file = event && event.target && event.target.files && event.target.files[0];
+    if (!file) return false;
+    if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = "Checking backup file…";
+    try {
+      if (file.size > 2 * 1024 * 1024) throw new Error("This backup file is larger than the 2 MB safety limit.");
+      const backup = JSON.parse(await file.text());
+      if (!this.validateSaveBackup(backup)) throw new Error("This file is invalid, corrupted, or uses an unsupported backup version.");
+      const stats = backup.progression.data.stats;
+      const active = backup.activeSession ? "An unfinished " + backup.activeSession.modeName + " round is included." : "No unfinished round is included.";
+      const summary = "Import personal progress (" + stats.games + " completed rounds, best score " + stats.bestScore + ")? " + active + " This replaces the current local progress and active round.";
+      if (!window.confirm(summary)) {
+        if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = "Import cancelled. Your current saves were not changed.";
+        return false;
+      }
+      if (!this.importSaveBackup(backup)) return false;
+      if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = "Backup restored. Reloading the game…";
+      window.location.reload();
+      return true;
+    } catch (error) {
+      if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = error.message || "The backup could not be imported.";
+      return false;
+    } finally {
+      if (event && event.target) event.target.value = "";
+    }
+  }
+
+  importSaveBackup(backup) {
+    if (!this.canMutateSession()) {
+      if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = "This tab does not own the active game. Close the other game tab and reload before importing.";
+      return false;
+    }
+    if (!this.validateSaveBackup(backup)) {
+      if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = "The backup failed integrity or compatibility checks. Current saves were not changed.";
+      return false;
+    }
+    const pending = this.storageGet(this.getPendingCompletionKey());
+    if (this.lastStorageReadSucceeded === false || pending !== null) {
+      if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = "A round-completion recovery is pending or browser storage is unavailable. Finish recovery before importing.";
+      return false;
+    }
+
+    const keys = [this.getActiveSessionKey(), this.getActiveSessionBackupKey(),
+      this.getLocalProgressKey(), this.getLocalProgressBackupKey()];
+    const previous = {};
+    for (const key of keys) {
+      previous[key] = this.storageGet(key);
+      if (this.lastStorageReadSucceeded === false) {
+        if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = "Current saves could not be read safely. Nothing was imported.";
+        return false;
+      }
+    }
+    const current = this.readUnifiedProgressEnvelope();
+    if (current && current.source === "unavailable") {
+      if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = "Current progress could not be verified. Nothing was imported.";
+      return false;
+    }
+    const revision = current && current.envelope ? current.envelope.revision + 1 : 1;
+    if (!Number.isSafeInteger(revision)) {
+      if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = "The local progress revision is exhausted. Nothing was imported.";
+      return false;
+    }
+    const source = backup.progression;
+    const envelope = {
+      version: source.version,
+      revision,
+      checksum: this.checksumProgressPayload(source.data),
+      data: source.data
+    };
+    const activeRaw = backup.activeSession ? JSON.stringify(backup.activeSession) : null;
+    const progressRaw = JSON.stringify(envelope);
+    const next = {
+      [this.getActiveSessionKey()]: activeRaw,
+      [this.getActiveSessionBackupKey()]: activeRaw,
+      [this.getLocalProgressKey()]: progressRaw,
+      [this.getLocalProgressBackupKey()]: progressRaw
+    };
+    let committed = true;
+    for (const key of keys) {
+      const ok = next[key] === null ? this.storageRemove(key) : this.storageSet(key, next[key]);
+      if (!ok) { committed = false; break; }
+      const actual = this.storageGet(key);
+      if (this.lastStorageReadSucceeded === false || actual !== next[key]) { committed = false; break; }
+    }
+    if (!committed) {
+      for (const key of keys) {
+        const restored = previous[key] === null ? this.storageRemove(key) : this.storageSet(key, previous[key]);
+        if (!restored) committed = false;
+      }
+      if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent =
+        "Import could not be verified. The app attempted to restore the previous saves; check storage availability before continuing.";
+      return false;
+    }
+
+    // Legacy mirrors are compatibility copies; the validated unified envelope is canonical.
+    this.storageSet("remix2048_stats_v1", JSON.stringify(source.data.stats));
+    this.storageSet("remix2048_history_v1", JSON.stringify(source.data.history));
+    this.storageSet("remix2048_achievements_v1", JSON.stringify(source.data.achievements));
+    this.storageSet("remix2048_best", String(source.data.stats.bestScore));
+    return true;
+  }
+
   getActiveSessionKey() {
     return "remix2048_active_session_v1";
   }
@@ -964,6 +1144,8 @@ class Remix2048Web {
     if (this.refs.storageProtectBtn) {
       this.refs.storageProtectBtn.addEventListener("click", () => this.requestStorageProtection());
     }
+    if (this.refs.saveExportBtn) this.refs.saveExportBtn.addEventListener("click", () => this.exportSaveBackup());
+    if (this.refs.saveImportInput) this.refs.saveImportInput.addEventListener("change", (event) => this.handleSaveImportSelection(event));
     this.refs.playerName.addEventListener("change", () => this.updatePlayerName());
     this.refs.playerName.addEventListener("blur", () => this.updatePlayerName());
 
