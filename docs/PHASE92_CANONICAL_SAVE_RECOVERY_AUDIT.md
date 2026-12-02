@@ -1,0 +1,73 @@
+# Phase 92 — Canonical Save Recovery Boundary Audit
+
+## Scope
+
+This phase audits the current canonical progression read/write paths, legacy compatibility behavior, initial backup seeding, and interactions with save import/export and round-completion recovery. It is an audit record, not a claim that every identified edge case has already been fixed.
+
+## Verified behavior
+
+### Canonical copy selection
+
+The current reader loads both canonical slots and validates each envelope's schema, payload, and checksum.
+
+- If both copies are valid, the higher revision wins; ties prefer Primary.
+- If Primary is invalid or absent and Backup is valid, Backup is selected.
+- If Backup is invalid or absent and Primary is valid, Primary is selected.
+- If either storage read fails, the reader returns an `unavailable` state rather than treating the read as an empty slot.
+
+### Legacy compatibility precedence
+
+When a valid canonical envelope exists, the game reads canonical progression as authoritative. Legacy statistics/history/achievement keys are compatibility mirrors and are not merged into or allowed to replace valid canonical progress. The legacy best-score key is separately read during completion so a higher historical best score is preserved.
+
+The lazy migration path remains intentional: legacy-only profiles are read without eager rewriting; the first successful completed-round commit migrates their data into a v3 canonical envelope.
+
+### First canonical backup seeding
+
+Phase 91 established best-effort seeding of the initial Backup after the first Primary commit. A successful Primary remains the commit point even if Backup seeding or its read-back fails. Later commits preserve the verified prior canonical envelope before replacing Primary.
+
+### Import/export boundaries
+
+Portable export already fails closed when canonical slots exist but neither parses as a valid envelope. Import validates the incoming package and local slots before mutation, increments the local revision, verifies writes, and attempts rollback on failure. Rollback remains best-effort rather than transactional.
+
+## Finding: corrupt canonical copies can be confused with a legacy-only profile
+
+The runtime reader currently returns `null` both when no canonical keys exist and when canonical keys exist but neither copy validates. Some consumers interpret `null` as permission to read legacy mirrors.
+
+This creates a recovery ambiguity:
+
+1. A profile has canonical Primary/Backup data.
+2. Both canonical copies later become invalid (for example, corruption or partial external modification).
+3. Legacy mirrors may be stale because they are best-effort compatibility copies.
+4. Progress-reading or round-completion paths can fall back to those mirrors, and a subsequent commit may treat the profile as a first canonical migration.
+
+The export path already distinguishes this case and refuses to create an incomplete backup, but the gameplay read/commit paths do not consistently enforce the same boundary.
+
+## Required follow-up
+
+The runtime should distinguish at least these states:
+
+- `empty`: both canonical slots are genuinely absent; legacy migration is allowed.
+- `primary` / `backup`: a valid canonical envelope was selected.
+- `invalid`: one or more canonical slots contain data, but no valid canonical envelope exists; legacy fallback and automatic migration must be blocked.
+- `unavailable`: a canonical storage read failed; mutation and fallback must be blocked.
+
+Before changing runtime behavior, add focused regression coverage for:
+
+1. Both canonical copies corrupt while legacy mirrors contain older valid data: reads must not present the legacy values as current canonical progress.
+2. Both canonical copies corrupt with a pending completion journal: recovery must remain blocked and must not overwrite the damaged copies using stale legacy mirrors.
+3. One corrupt canonical slot plus one genuinely absent slot: the result must not be mistaken for a legacy-only profile.
+4. A genuinely empty canonical store with legacy-only data: lazy migration must continue to work.
+5. Initial Backup seed write denial, read-back mismatch, and read failure: the valid Primary remains authoritative; no false claim of redundancy is made.
+6. Valid canonical data with stale or higher-looking legacy mirrors: canonical data remains authoritative, except the explicitly preserved legacy best-score compatibility rule.
+
+## Safety constraints
+
+- Do not delete or rewrite invalid canonical copies automatically; they may be useful for manual diagnosis or future recovery.
+- Do not merge legacy mirrors into damaged canonical state automatically.
+- Preserve valid Primary/Backup selection, revision monotonicity, v2 compatibility, completion-journal idempotency, and portable import/export behavior.
+- No backend, leaderboard, account, or cloud-sync changes.
+- No production merge or deployment. PR #1 remains draft pending user approval.
+
+## Validation status at audit time
+
+The Phase 91 Node.js suite (258 tests) and Chromium browser acceptance suite passed. The Phase 91 cross-browser workflow was still running when this audit was written; its Firefox and WebKit jobs had not both completed. A complete cross-browser pass must not be inferred until the workflow reports success for Chromium, Firefox, and WebKit.
