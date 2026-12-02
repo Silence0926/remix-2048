@@ -195,3 +195,45 @@ Verification for commit `a28cef6d6c61b7e95bace185f1cfcc53979a9d7d`:
 - Cross-browser Compatibility (run [46875970501](https://github.com/Silence0926/remix-2048/actions/runs/46875970501)): **Chromium, Firefox, and WebKit all passed**.
 
 The browser acceptance coverage now verifies valid backup export/import and recovery, rejection of invalid imports, fail-closed export when canonical progress is damaged, preservation of damaged bytes, and persistence after reload. CI browser automation does not replace physical-device, private-browsing, or real storage-eviction testing.
+
+
+## Phase 93 — Import transaction rollback verification (2026-12-02)
+
+### Runtime hardening
+
+Commit `c973252e9f64278a4b1dcf969006630011b2f958` hardens the failure path in `importSaveBackup()`.
+
+Previously, a rollback was considered successful when each `setItem()` or `removeItem()` call returned without throwing. That did not prove that the prior bytes had actually been restored. The rollback path now:
+
+1. Attempts restoration of all four canonical slots (active-session primary/backup and progression primary/backup), even if one restoration fails.
+2. Checks each storage operation's return value.
+3. Reads each slot back after restoration.
+4. Compares the actual value, including `null`, with the exact pre-import value.
+5. Reports a verified rollback separately from an incomplete rollback. The incomplete state explicitly warns that some local save data may be incomplete and directs the user to restore a validated backup.
+
+### Regression coverage
+
+The unit suite now distinguishes:
+- A canonical read-back mismatch during import followed by a fully verified rollback.
+- A persistent rollback write failure that leaves one prior slot unrestored and must be reported as incomplete.
+
+Two browser acceptance tests exercise the actual import file-input and confirmation flow with injected Storage API faults:
+
+- **One-shot import write failure:** the import is rejected, all four prior canonical slots are restored byte-for-byte, and the UI reports that restoration succeeded.
+- **Persistent rollback failure:** an import write fails, a subsequent rollback write also fails, and the UI explicitly reports that the previous saves could not be fully restored. The test confirms that the affected active-session slot remains changed while the other rollback slots are restored.
+
+The browser fixture intentionally includes a non-empty active session so that the rollback test exercises restoration of a real prior session value rather than assuming that the active-session slots are empty.
+
+### CI verification — exact head `50370e6f4175af21aa6227b12de8e1135cd3f046`
+
+- Web Game Logic Tests (run [46878127229](https://github.com/Silence0926/remix-2048/actions/runs/46878127229)): **268 passed, 0 failed**.
+- Chromium Browser Acceptance (run [46878127120](https://github.com/Silence0926/remix-2048/actions/runs/46878127120)): **39 passed, 0 failed**. Both rollback browser scenarios passed.
+- Cross-browser Compatibility (run [46878127108](https://github.com/Silence0926/remix-2048/actions/runs/46878127108)): **Chromium, Firefox, and WebKit all passed**.
+
+The browser tests inject deterministic Storage API failures in Playwright. They validate application behavior when storage operations throw or return mismatched values; they do not simulate physical disk failure, browser-process termination, OS power loss, quota exhaustion on every browser engine, or storage eviction.
+
+### Phase 93 status
+
+The import transaction now has verified success, verified rollback, and explicitly reported incomplete rollback paths. This closes the current planned browser-coverage gap for the import rollback flow. Further work should focus on broader storage fault injection (read failures during rollback, quota exhaustion, and reload/restart behavior) before treating local persistence as fully fault tolerant.
+
+No production merge or deployment was performed. PR #1 remains open, draft, and unmerged pending explicit user approval.
