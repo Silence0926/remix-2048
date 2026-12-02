@@ -42,7 +42,20 @@ This creates a recovery ambiguity:
 
 The export path already distinguishes this case and refuses to create an incomplete backup, but the gameplay read/commit paths do not consistently enforce the same boundary.
 
-## Required follow-up
+## Phase 92 implementation update
+
+The runtime reader now returns explicit `empty` and `invalid` states in addition to the existing valid-source and unavailable states.
+
+- `empty` is returned only when both canonical keys are genuinely absent.
+- `invalid` is returned when at least one canonical key exists but neither copy validates.
+- Normal progression commits refuse both `invalid` and `unavailable` states.
+- Pending round-completion recovery refuses `invalid` and retains its journal rather than migrating stale legacy mirrors.
+- Legacy progress remains readable as degraded salvage through existing read paths, but it is not used for automatic migration when canonical copies are damaged.
+- Explicit user-confirmed portable backup import remains a manual recovery path and may replace damaged local canonical copies after package validation.
+
+Regression coverage now distinguishes empty and damaged stores, confirms legacy salvage remains readable, blocks a pending completion over two corrupt copies, and verifies first-run migration remains supported. Initial backup seed read-back mismatch and read failure are also covered: the valid Primary commit remains authoritative and is not rolled back.
+
+## Remaining audit work
 
 The runtime should distinguish at least these states:
 
@@ -53,14 +66,12 @@ The runtime should distinguish at least these states:
 
 This preserves the existing salvage value of legacy mirrors while preventing them from silently replacing damaged canonical data. The damaged canonical bytes should remain untouched for diagnosis or manual recovery.
 
-Before changing runtime behavior, add focused regression coverage for:
+Continue focused regression coverage for:
 
-1. Both canonical copies corrupt while legacy mirrors contain older valid data: legacy values may be surfaced as degraded salvage, but must not be labelled or treated as current canonical progress.
-2. Both canonical copies corrupt with a pending completion journal: recovery must remain blocked and must not overwrite the damaged copies using stale legacy mirrors.
-3. One corrupt canonical slot plus one genuinely absent slot: the result must not be mistaken for a legacy-only profile.
-4. A genuinely empty canonical store with legacy-only data: lazy migration must continue to work.
-5. Initial Backup seed write denial, read-back mismatch, and read failure: the valid Primary remains authoritative; no false claim of redundancy is made.
-6. Valid canonical data with stale or higher-looking legacy mirrors: canonical data remains authoritative, except the explicitly preserved legacy best-score compatibility rule.
+1. Valid canonical data with stale or higher-looking legacy mirrors: canonical data remains authoritative, except the explicitly preserved legacy best-score compatibility rule.
+2. One corrupt slot plus one valid older backup, and the inverse: valid recovery selection must continue to work.
+3. Manual portable import over invalid canonical copies: the imported validated package should replace both copies consistently.
+4. Repeated migration/import/normal commit sequences: revision monotonicity and backup preservation must remain intact.
 
 ## Safety constraints
 
@@ -70,6 +81,8 @@ Before changing runtime behavior, add focused regression coverage for:
 - No backend, leaderboard, account, or cloud-sync changes.
 - No production merge or deployment. PR #1 remains draft pending user approval.
 
-## Validation status at audit time
+## Validation status
 
-The Phase 91 Node.js suite (258 tests) and Chromium browser acceptance suite passed. The Phase 91 cross-browser workflow was still running when this audit was written; its Firefox and WebKit jobs had not both completed. A complete cross-browser pass must not be inferred until the workflow reports success for Chromium, Firefox, and WebKit.
+- Phase 91: Node.js 258/258 passed; Chromium Acceptance passed; Chromium, Firefox, and WebKit compatibility jobs all passed.
+- Phase 92 current runtime/test commit before the latest seed-failure test addition: Node.js 260/260 passed; Chromium Acceptance passed.
+- The latest added seed-failure test is awaiting its own CI run. The latest Phase 92 cross-browser workflow is also pending; no Phase 92 Firefox/WebKit pass is claimed until all three browser jobs complete successfully.
