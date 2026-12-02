@@ -434,6 +434,10 @@ class Remix2048Web {
 
   persistBeforeSuspension() {
     if (this.sessionOwnership !== "owner") return false;
+    if (this.isImportingSaveBackup) {
+      this.stopTimer();
+      return true;
+    }
     if (this.modeName === "Timed" && !this.isPaused && !this.gameOver) this.syncTimedClock();
     if (!this.gameOver) this.saveActiveSession();
     this.stopTimer();
@@ -442,7 +446,10 @@ class Remix2048Web {
 
   handlePageHide() {
     if (this.sessionOwnership !== "owner") return false;
-    this.persistBeforeSuspension();
+    // A confirmed import has already replaced the canonical storage slots.
+    // Do not let the outgoing in-memory round overwrite that imported state.
+    if (this.isImportingSaveBackup) this.stopTimer();
+    else this.persistBeforeSuspension();
     if (this.sessionOwnershipChannel && this.sessionOwnerId) {
       this.postSessionMessage({
         type: "owner-releasing", protocol: 1, ownerId: this.sessionOwnerId, sentAt: Date.now()
@@ -481,7 +488,7 @@ class Remix2048Web {
     // Objects created by isolated engine tests predate browser ownership setup.
     // Real app instances always initialize this field to "pending" in the constructor.
     const ownsSession = this.sessionOwnership === "owner" || this.sessionOwnership === undefined;
-    return ownsSession && this.sessionRecoveryBlocked !== true;
+    return ownsSession && this.sessionRecoveryBlocked !== true && this.isImportingSaveBackup !== true;
   }
 
   publishSessionPreview() {
@@ -667,6 +674,8 @@ class Remix2048Web {
         return false;
       }
       if (!this.importSaveBackup(backup)) return false;
+      this.isImportingSaveBackup = true;
+      this.showSessionOwnershipNotice("Backup restored. Reloading the game to activate the imported save…");
       if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = "Backup restored. Reloading the game…";
       window.location.reload();
       return true;
