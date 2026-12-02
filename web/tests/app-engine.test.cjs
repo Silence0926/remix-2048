@@ -5112,6 +5112,68 @@ test("Phase 90: failed canonical migration write preserves legacy data and keeps
   assert.equal(retry.values.has("remix2048_pending_completion_v1"), false);
 });
 
+
+test("Phase 92: progress UI labels damaged canonical legacy values as recovery-only references", () => {
+  const game = Object.create(Game.prototype);
+  const notice = { hidden: true, textContent: "", className: "" };
+  Object.assign(game, {
+    refs: {
+      progressSaveNotice: notice,
+      localStats: { innerHTML: "", appendChild() {} },
+      achievementList: { innerHTML: "", appendChild() {} },
+      gameHistory: { innerHTML: "", appendChild() {} },
+      personalRecords: { innerHTML: "", appendChild() {} }
+    },
+    readUnifiedProgressEnvelope: () => ({ envelope: null, source: "invalid" }),
+    buildLegacyProgressPayload: () => ({
+      stats: { games: 3, totalMoves: 30, bestScore: 512, bestTile: 128, totalScore: 900, bestCombo: 2, totalMerges: 10 },
+      history: [], achievements: []
+    }),
+    getLocalStats: () => ({ games: 3, totalMoves: 30, bestScore: 512, bestTile: 128, totalScore: 900, bestCombo: 2, totalMerges: 10 }),
+    getLocalPersonalRecords: () => ({ byModeSize: {}, dailyByDate: [] }),
+    getUnlockedAchievements: () => [],
+    getAchievementDefinitions: () => [],
+    getLocalHistory: () => []
+  });
+  game.renderProgressSaveNotice();
+  assert.equal(notice.hidden, false);
+  assert.match(notice.className, /progress-save-notice-recovery/);
+  assert.match(notice.textContent, /Recovery reference only/i);
+  assert.match(notice.textContent, /read-only/i);
+});
+
+test("Phase 92: progress UI distinguishes unavailable storage from damaged-save salvage", () => {
+  const game = Object.create(Game.prototype);
+  const notice = { hidden: true, textContent: "", className: "" };
+  game.refs = { progressSaveNotice: notice };
+  game.readUnifiedProgressEnvelope = () => ({ envelope: null, source: "unavailable" });
+  game.renderProgressSaveNotice();
+  assert.equal(notice.hidden, false);
+  assert.match(notice.className, /progress-save-notice-unavailable/);
+  assert.match(notice.textContent, /Storage unavailable/i);
+});
+
+test("Phase 92: empty profiles hide the recovery notice, while legacy-only profiles are identified", () => {
+  const game = Object.create(Game.prototype);
+  const notice = { hidden: true, textContent: "", className: "" };
+  game.refs = { progressSaveNotice: notice };
+  game.readUnifiedProgressEnvelope = () => ({ envelope: null, source: "empty" });
+  game.buildLegacyProgressPayload = () => ({
+    stats: { games: 0, totalMoves: 0, bestScore: 0, bestTile: 0 },
+    history: [], achievements: []
+  });
+  game.renderProgressSaveNotice();
+  assert.equal(notice.hidden, true);
+  game.buildLegacyProgressPayload = () => ({
+    stats: { games: 2, totalMoves: 10, bestScore: 128, bestTile: 64 },
+    history: [], achievements: []
+  });
+  game.renderProgressSaveNotice();
+  assert.equal(notice.hidden, false);
+  assert.match(notice.className, /progress-save-notice-legacy/);
+  assert.match(notice.textContent, /not yet been migrated/i);
+});
+
 // Phase 92 follow-up — canonical precedence, explicit damaged-save import, and revision continuity.
 
 test("Phase 92: valid canonical progress remains authoritative over stale legacy mirrors", () => {
