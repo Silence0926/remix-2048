@@ -78,3 +78,10 @@ Repeated pushes to the redesign branch and PR synchronization were producing dup
 - CI validation: pending.
 
 The concurrency key was tightened once more to use the pull request head branch name (or `github.ref_name` on push events), so the same branch's push and PR workflows share one cancellation group rather than running duplicate suites.
+
+### Cleared-save recovery boundary test
+
+Added a browser test that creates a round, clears the local save records, reloads, and verifies the app starts a clean round without falsely claiming that the previous round was restored. This simulates loss of the app's localStorage records only; it is not a full browser origin-bucket eviction test. A full origin wipe also removes Service Worker/Cache Storage data and cannot be reliably forced through standard cross-browser automation.
+
+- Cleared-save test commit: `06f74dc54ddd81985898807cb9d478d7de4df921`.
+- CI validation: pending.
