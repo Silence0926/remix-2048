@@ -17,6 +17,7 @@ const CONTENT_TYPES = {
 
 function createApplicationUpdateServer() {
   let workerVersion = 44;
+  let failAppShellAsset = false;
   const server = http.createServer((request, response) => {
     const url = new URL(request.url, "http://127.0.0.1");
     let pathname;
@@ -42,6 +43,11 @@ function createApplicationUpdateServer() {
       return;
     }
 
+    if (failAppShellAsset && pathname === "/app.js") {
+      response.writeHead(503, { "Cache-Control": "no-store" }).end("Simulated app-shell precache failure");
+      return;
+    }
+
     const filePath = path.resolve(WEB_ROOT, "." + pathname);
     if (filePath !== WEB_ROOT && !filePath.startsWith(WEB_ROOT + path.sep)) {
       response.writeHead(403).end("Forbidden");
@@ -62,7 +68,8 @@ function createApplicationUpdateServer() {
 
   return {
     server,
-    setWorkerVersion(version) { workerVersion = version; }
+    setWorkerVersion(version) { workerVersion = version; },
+    setFailAppShellAsset(value) { failAppShellAsset = value; }
   };
 }
 
@@ -132,6 +139,94 @@ test("the actual game reloads after a real v44-to-v45 worker update and restores
     expect(afterStorage.active.state.stepsTaken).toBe(beforeStorage.active.state.stepsTaken);
     expect(afterStorage.progress).toBe(beforeStorage.progress);
 
+    await expect.poll(async () => {
+      const names = await page.evaluate(() => caches.keys());
+      return names.includes("remix2048-web-v45") && !names.includes("remix2048-web-v44");
+    }).toBe(true);
+  } finally {
+    await context.close();
+    await new Promise(resolve => fixture.server.close(resolve));
+  }
+});
+
+
+test("a failed application update keeps v44 active and retries cleanly when the app shell recovers", async ({ browser }) => {
+  const fixture = createApplicationUpdateServer();
+  await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
+  const address = fixture.server.address();
+  const origin = "http://127.0.0.1:" + address.port;
+  const context = await browser.newContext();
+
+  try {
+    const page = await context.newPage();
+    await page.goto(origin + "/");
+    await expect(page.locator("#pauseBtn")).toBeEnabled();
+
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise(resolve => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
+      }
+    });
+
+    for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
+      await page.keyboard.press(direction);
+      if (await page.locator("#steps").evaluate(node => Number(node.textContent) > 0)) break;
+    }
+    await expect(page.locator("#steps")).toHaveText("1");
+    const boardBefore = await page.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
+
+    fixture.setWorkerVersion(45);
+    fixture.setFailAppShellAsset(true);
+
+    const failedInstall = await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      if (!registration) throw new Error("Application Service Worker registration missing");
+      const installingState = new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error("Failed update did not reach a terminal worker state")), 5000);
+        registration.addEventListener("updatefound", () => {
+          const worker = registration.installing;
+          if (!worker) return;
+          const finish = () => {
+            if (worker.state === "redundant") {
+              clearTimeout(timeout);
+              resolve(worker.state);
+            }
+          };
+          worker.addEventListener("statechange", finish);
+          finish();
+        }, { once: true });
+      });
+      await registration.update();
+      return await installingState;
+    });
+    expect(failedInstall).toBe("redundant");
+
+    const afterFailure = await page.evaluate(async () => ({
+      controller: Boolean(navigator.serviceWorker.controller),
+      activeState: (await navigator.serviceWorker.getRegistration()).active.state,
+      cacheNames: await caches.keys()
+    }));
+    expect(afterFailure.controller).toBeTruthy();
+    expect(afterFailure.activeState).toBe("activated");
+    expect(afterFailure.cacheNames).toContain("remix2048-web-v44");
+    expect(afterFailure.cacheNames).not.toContain("remix2048-web-v45");
+    await expect(page.locator("#steps")).toHaveText("1");
+    const boardAfterFailure = await page.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
+    expect(boardAfterFailure).toEqual(boardBefore);
+
+    fixture.setFailAppShellAsset(false);
+    const navigation = page.waitForNavigation({ waitUntil: "domcontentloaded" });
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      await registration.update();
+    });
+    await navigation;
+
+    await expect(page.locator("#toast")).toContainText("Your previous round has been restored.");
+    await expect(page.locator("#steps")).toHaveText("1");
+    const boardAfterRecovery = await page.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
+    expect(boardAfterRecovery).toEqual(boardBefore);
     await expect.poll(async () => {
       const names = await page.evaluate(() => caches.keys());
       return names.includes("remix2048-web-v45") && !names.includes("remix2048-web-v44");
