@@ -124,3 +124,14 @@ Updated Node tests verify both successful candidate cleanup and best-effort clea
 - Runtime fix commit: `f0c0749f82c2d17b62eb1e345c7d5c2b28da8eb1`.
 - Node regression test commit: `5690584c3c573b2e094eb5cd0931840c0cff3f51`.
 - Final browser/Node validation: pending.
+
+## Phase 76-D — Offline update check and online retry
+
+Added a third real-application scenario to `web/tests/browser/application-pwa-update-acceptance.spec.cjs`.
+
+The scenario saves a live game round under v44, changes the server-served worker to v45, then takes the browser offline before calling the native update check. It verifies that the failed update check does not replace the active v44 controller or remove its cache. The page is reloaded while offline to prove that the cached app shell still starts and restores the saved round. Once connectivity returns, the test retries the update, verifies the application's own reload/recovery path again, and confirms eventual v45 cache activation and v44 cleanup.
+
+This is a browser network-offline simulation in Chromium, not a claim about every mobile operating system's PWA background behavior.
+
+- Offline-retry test commit: `e6ab755d574a293c10f558fb0479eb93cc6f3921`.
+- CI validation: pending.
