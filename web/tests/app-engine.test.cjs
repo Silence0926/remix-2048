@@ -4872,6 +4872,7 @@ test("Phase 90: first completed round migrates legacy progress into a v3 canonic
     ["remix2048_history_v1", JSON.stringify([legacyRound])],
     ["remix2048_achievements_v1", JSON.stringify(["first-round"])]
   ]);
+  game.getAchievementDefinitions = () => [{ id: "first-round", unlocked: (stats) => stats.games >= 1 }];
 
   assert.equal(game.readUnifiedProgressEnvelope(), null, "legacy-only profile has not been eagerly rewritten");
   assert.equal(game.getLocalStats().games, 4, "legacy statistics remain readable before migration");
