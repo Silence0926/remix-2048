@@ -425,3 +425,34 @@ test("cached app shell reloads and remains playable while offline", async ({ pag
   }
 });
 
+test("a second tab is read-only, receives live previews, and can acquire ownership after the owner closes", async ({ page }) => {
+  await expect(page.locator("#pauseBtn")).toBeEnabled();
+  await expect(page.locator(".session-ownership-notice")).toHaveCount(0);
+
+  const observerPromise = page.waitForEvent("popup");
+  await page.evaluate(() => window.open(window.location.href, "_blank"));
+  const observer = await observerPromise;
+  await observer.waitForLoadState("domcontentloaded");
+  await expect(observer.locator("#board .cell")).toHaveCount(16);
+  await expect(observer.locator(".session-ownership-notice")).toContainText("Another tab owns the active game");
+  await expect(observer.locator("#pauseBtn")).toBeDisabled();
+  await expect(observer.locator("#restartBtn")).toBeDisabled();
+  await expect(observer.locator("#gridSize")).toBeDisabled();
+
+  const initialObserverSteps = await observer.locator("#steps").textContent();
+  for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
+    await page.keyboard.press(direction);
+    if (await page.locator("#steps").textContent() !== "0") break;
+  }
+  await expect(page.locator("#steps")).toHaveText("1");
+  await expect.poll(() => observer.locator("#steps").textContent()).toBe("1");
+  expect(initialObserverSteps).toBe("0");
+
+  await page.close();
+  await observer.reload();
+  await expect(observer.locator(".session-ownership-notice")).toHaveCount(0);
+  await expect(observer.locator("#pauseBtn")).toBeEnabled();
+  await expect(observer.locator("#restartBtn")).toBeEnabled();
+  await expect(observer.locator("#steps")).toHaveText("1");
+  await observer.close();
+});
