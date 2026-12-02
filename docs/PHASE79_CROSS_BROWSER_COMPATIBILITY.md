@@ -41,3 +41,17 @@ The new smoke suite tests a smaller, engine-neutral contract:
 
 - Initial test/config/workflow commits: \`7229810a6df6794c7964113bddcba90794ef1b4a\`, \`82772d7257ea9e2a2575163121370c9771a11eb9\`, \`49af1936363f1dacc8de0ba9952701a4808a6361\`.
 - CI validation: pending.
+
+## Validation result
+
+The initial three-engine smoke matrix passed:
+
+| Engine | Result |
+|---|---:|
+| Chromium | 1 passed |
+| Firefox | 1 passed |
+| WebKit | 1 passed |
+
+Workflow: https://github.com/Silence0926/remix-2048/actions/runs/46814786205
+
+This confirms the basic gameplay and active-round recovery smoke path works in all three Playwright browser engines in CI. It does not certify installed PWA updates on physical Safari/iOS or Firefox mobile.
