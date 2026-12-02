@@ -35,6 +35,7 @@ function createApplicationUpdateServer() {
         /const CACHE_NAME = \`\$\{CACHE_PREFIX\}v\d+\`;/,
         "const CACHE_NAME = CACHE_PREFIX + 'v" + workerVersion + "';"
       );
+      source += "\\nself.addEventListener('message', event => { if (event.data === 'PHASE76_GET_CACHE_NAME' && event.ports[0]) event.ports[0].postMessage(CACHE_NAME); });\\n";
       response.writeHead(200, {
         "Content-Type": CONTENT_TYPES[".js"],
         "Cache-Control": "no-store, no-cache, must-revalidate"
@@ -279,15 +280,30 @@ test("an offline update check keeps v44 playable and a later online retry upgrad
     // The authoritative check is whether the active worker/controller actually changed.
     expect(typeof offlineUpdateCheck).toBe("string");
 
-    const oldWorkerStillActive = await page.evaluate(async () => ({
-      active: (await navigator.serviceWorker.getRegistration()).active.state,
-      controller: Boolean(navigator.serviceWorker.controller),
-      caches: await caches.keys()
-    }));
+    const oldWorkerStillActive = await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      const controller = navigator.serviceWorker.controller;
+      const controllerCacheName = await new Promise((resolve, reject) => {
+        if (!controller) return reject(new Error("No active Service Worker controller"));
+        const channel = new MessageChannel();
+        const timeout = setTimeout(() => reject(new Error("Active worker version query timed out")), 3000);
+        channel.port1.onmessage = event => {
+          clearTimeout(timeout);
+          resolve(event.data);
+        };
+        controller.postMessage("PHASE76_GET_CACHE_NAME", [channel.port2]);
+      });
+      return {
+        active: registration.active.state,
+        controller: Boolean(controller),
+        controllerCacheName,
+        caches: await caches.keys()
+      };
+    });
     expect(oldWorkerStillActive.active).toBe("activated");
     expect(oldWorkerStillActive.controller).toBeTruthy();
+    expect(oldWorkerStillActive.controllerCacheName).toBe("remix2048-web-v44");
     expect(oldWorkerStillActive.caches).toContain("remix2048-web-v44");
-    expect(oldWorkerStillActive.caches).not.toContain("remix2048-web-v45");
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.locator("#toast")).toContainText("Your previous round has been restored.");
