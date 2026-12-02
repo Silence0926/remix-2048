@@ -4706,3 +4706,29 @@ test("save backup export refuses to hide damaged canonical progress behind an em
   assert.equal(values.get("remix2048_progress_v2"), "{broken-primary");
   assert.equal(values.get("remix2048_progress_v2_backup"), "{broken-backup");
 });
+
+test("save backup export fails closed when any legacy progress key cannot be read", () => {
+  const legacyKeys = [
+    "remix2048_best",
+    "remix2048_stats_v1",
+    "remix2048_history_v1",
+    "remix2048_achievements_v1"
+  ];
+  for (const deniedKey of legacyKeys) {
+    const values = new Map([[deniedKey, "preserve-me"]]);
+    const game = makeBackupTestGame(values);
+    const originalStorageGet = game.storageGet.bind(game);
+    game.storageGet = (key) => {
+      if (key === deniedKey) {
+        game.lastStorageReadSucceeded = false;
+        return null;
+      }
+      return originalStorageGet(key);
+    };
+    assert.throws(
+      () => game.createSaveBackupPayload(),
+      /Legacy personal progress could not be read safely/
+    );
+    assert.equal(values.get(deniedKey), "preserve-me");
+  }
+});
