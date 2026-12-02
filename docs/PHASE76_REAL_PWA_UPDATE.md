@@ -162,3 +162,19 @@ The fixture now adds a test-only message response to the served worker source so
 This instrumentation exists only in the ephemeral test server response; the repository's production Service Worker does not gain a diagnostic message API.
 - Test instrumentation update commits: `b83f7586339540423da09a012394792e3e5d4771`, `206e583890a22f4bb1e9661673c7336504cba898`.
 - CI validation: pending.
+
+## Phase 76 validation record
+
+The following automated results are confirmed:
+
+| Coverage | Result | Workflow |
+|---|---:|---|
+| Browser-managed fixture update, two tabs and storage preservation | 22/22 passed | [Run 46811952868](https://github.com/Silence0926/remix-2048/actions/runs/46811952868) |
+| Actual application v44→v45 update and failed-install recovery | 23/23 passed | [Run 46812258165](https://github.com/Silence0926/remix-2048/actions/runs/46812258165) |
+| Node.js regression suite after install-cache cleanup | 236/236 passed | [Run 46812428745](https://github.com/Silence0926/remix-2048/actions/runs/46812428745) |
+| Offline update attempt, offline reload and online retry | 24/24 passed | [Run 46812930316](https://github.com/Silence0926/remix-2048/actions/runs/46812930316) |
+| Node.js regression suite including offline-test follow-up | 236/236 passed | [Run 46812920943](https://github.com/Silence0926/remix-2048/actions/runs/46812920943) |
+
+The 24-test Chromium run validates the active worker identity directly via a test-only message added to the ephemeral served Worker. The test proves v44 remains the active controller during the offline scenario, cached gameplay restores, and a later online update upgrades the real app to v45.
+
+These results are automated Chromium CI results. They do not represent physical Android/iOS installation testing or real operating-system background suspension. The latest documentation-only follow-up commit is `e2a66a735216106512decbb5b350acd2b8207fe0`; its own CI rerun was still in progress when this record was prepared.
