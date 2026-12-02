@@ -263,8 +263,10 @@ test("an offline update check keeps v44 playable and a later online retry upgrad
     await expect(page.locator("#steps")).toHaveText("1");
     const boardBefore = await page.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
 
-    fixture.setWorkerVersion(45);
+    // Go offline before changing the served script so Chromium's automatic
+    // update check cannot race ahead of the explicit offline scenario.
     await context.setOffline(true);
+    fixture.setWorkerVersion(45);
     const offlineUpdateCheck = await page.evaluate(async () => {
       try {
         await (await navigator.serviceWorker.getRegistration()).update();
