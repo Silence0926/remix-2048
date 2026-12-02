@@ -187,3 +187,13 @@ The offline update test now checks that the current board remains playable and u
 
 - Navigation-race correction commit: `5983f42e44e453ed4b67d2a2658eae3869054235`.
 - CI validation: pending.
+
+### Final Phase 76-D rerun
+
+After removing the manual offline reload that could collide with an application-triggered controller takeover, the latest complete run passed:
+
+- Chromium browser acceptance: **24 passed, 0 failed** — [Run 46813181051](https://github.com/Silence0926/remix-2048/actions/runs/46813181051).
+- Node.js regression suite: **236 passed, 0 failed** — [Run 46813181175](https://github.com/Silence0926/remix-2048/actions/runs/46813181175).
+- Validated source/documentation commit: `f111296d8fc6075858f6196140fa30b582f2b49c`.
+
+The offline update scenario now confirms the v44 controller remains authoritative during the offline check, the current game board remains unchanged, and a later online update completes the real v45 application takeover and session restoration. Offline app-shell reload remains covered by the separate Phase 74 acceptance test.
