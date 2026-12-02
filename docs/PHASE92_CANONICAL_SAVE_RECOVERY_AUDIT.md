@@ -87,6 +87,11 @@ The recovery-state UI implementation and tests were verified on commit `c85fa3cd
 - All steps in the three workflows completed successfully, including report uploads.
 - These results establish automated regression and smoke-test coverage. They do not claim manual testing on physical devices or a full production deployment.
 
+
+### Backup-state presentation correction
+
+The verified Backup selection now receives its own `progress-save-notice-backup` visual state rather than inheriting the default Primary/verified style. The displayed text already identified the backup copy; the class correction makes the visual state consistent with that semantic distinction. A dedicated unit regression test verifies the backup class and message.
+
 ### Progress UI recovery-state disclosure
 
 The Progress & keepsakes panel now presents the persistence state alongside the values it displays:
@@ -111,4 +116,4 @@ The notice is rendered from the canonical envelope selection result, not inferre
 
 - Phase 91: Node.js 258/258 passed; Chromium Acceptance passed; Chromium, Firefox, and WebKit compatibility jobs all passed.
 - Phase 92 baseline runtime/test commit: Node.js 261/261 passed; Chromium Acceptance passed; Chromium, Firefox, and WebKit compatibility jobs all passed.
-- Follow-up tests now cover canonical precedence, explicit import over damaged copies, revision continuity, and UI disclosure of damaged-save salvage / unavailable storage / legacy-only migration. On final test commit `2b06d45c664356eca871a8651943c603b877979a`, Node.js passed **267/267** and JavaScript syntax checks passed. Browser Acceptance and Cross-browser Compatibility workflows were still running at the time of this update; their results are not yet claimed.
+- Follow-up tests cover canonical precedence, explicit import over damaged copies, revision continuity, and UI disclosure of damaged-save salvage / unavailable storage / legacy-only migration. The subsequent backup-state styling fix is covered by a dedicated regression test. On commit `89159ade6e67aef51019dc2597f3b22b2a533f3c`, Node.js passed **268/268**, Chromium Acceptance passed **34/34**, and Chromium + WebKit compatibility smoke tests passed. Firefox's job remains in dependency installation and its smoke test has not started; no Firefox result is claimed for this commit. The preceding commit `c85fa3cd6ce5c54b8fa197532d5de984a0fcfc40` had all three browser smoke jobs pass.
