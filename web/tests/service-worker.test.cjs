@@ -94,8 +94,21 @@ test("a failed app-shell precache rejects installation and leaves old caches unt
   const waits = [];
   await harness.dispatch("install", { waitUntil(promise) { waits.push(promise); } });
   await assert.rejects(Promise.all(waits), /precache failed/);
-  assert.deepEqual(harness.calls.deleted, []);
+  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v44"], "failed install removes only its incomplete candidate cache");
   assert.equal(harness.calls.claimed, 0, "a failed install must never reach activation/client claim");
+});
+
+test("failed precache cleanup is best-effort and preserves the original install error", async () => {
+  const harness = createWorkerHarness({
+    cacheNames: ["remix2048-web-v43", "unrelated-cache"],
+    addAllError: new Error("precache failed"),
+    deleteError: new Error("candidate cache deletion blocked")
+  });
+  const waits = [];
+  await harness.dispatch("install", { waitUntil(promise) { waits.push(promise); } });
+  await assert.rejects(Promise.all(waits), /precache failed/);
+  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v44"]);
+  assert.equal(harness.calls.claimed, 0);
 });
 
 test("Service Worker activation removes only stale caches in its own namespace", async () => {
