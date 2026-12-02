@@ -236,3 +236,79 @@ test("a failed application update keeps v44 active and retries cleanly when the 
     await new Promise(resolve => fixture.server.close(resolve));
   }
 });
+
+
+test("an offline update check keeps v44 playable and a later online retry upgrades the recovered round", async ({ browser }) => {
+  const fixture = createApplicationUpdateServer();
+  await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
+  const address = fixture.server.address();
+  const origin = "http://127.0.0.1:" + address.port;
+  const context = await browser.newContext();
+
+  try {
+    const page = await context.newPage();
+    await page.goto(origin + "/");
+    await expect(page.locator("#pauseBtn")).toBeEnabled();
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise(resolve => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
+      }
+    });
+
+    for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
+      await page.keyboard.press(direction);
+      if (await page.locator("#steps").evaluate(node => Number(node.textContent) > 0)) break;
+    }
+    await expect(page.locator("#steps")).toHaveText("1");
+    const boardBefore = await page.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
+
+    fixture.setWorkerVersion(45);
+    await context.setOffline(true);
+    const updateFailure = await page.evaluate(async () => {
+      try {
+        await (await navigator.serviceWorker.getRegistration()).update();
+        return "resolved";
+      } catch (error) {
+        return error.name;
+      }
+    });
+    expect(updateFailure).not.toBe("resolved");
+
+    const oldWorkerStillActive = await page.evaluate(async () => ({
+      active: (await navigator.serviceWorker.getRegistration()).active.state,
+      controller: Boolean(navigator.serviceWorker.controller),
+      caches: await caches.keys()
+    }));
+    expect(oldWorkerStillActive.active).toBe("activated");
+    expect(oldWorkerStillActive.controller).toBeTruthy();
+    expect(oldWorkerStillActive.caches).toContain("remix2048-web-v44");
+    expect(oldWorkerStillActive.caches).not.toContain("remix2048-web-v45");
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.locator("#toast")).toContainText("Your previous round has been restored.");
+    await expect(page.locator("#steps")).toHaveText("1");
+    const offlineBoard = await page.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
+    expect(offlineBoard).toEqual(boardBefore);
+
+    await context.setOffline(false);
+    const navigation = page.waitForNavigation({ waitUntil: "domcontentloaded" });
+    await page.evaluate(async () => {
+      await (await navigator.serviceWorker.getRegistration()).update();
+    });
+    await navigation;
+
+    await expect(page.locator("#toast")).toContainText("Your previous round has been restored.");
+    await expect(page.locator("#steps")).toHaveText("1");
+    const onlineBoard = await page.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
+    expect(onlineBoard).toEqual(boardBefore);
+    await expect.poll(async () => {
+      const names = await page.evaluate(() => caches.keys());
+      return names.includes("remix2048-web-v45") && !names.includes("remix2048-web-v44");
+    }).toBe(true);
+  } finally {
+    await context.setOffline(false);
+    await context.close();
+    await new Promise(resolve => fixture.server.close(resolve));
+  }
+});
