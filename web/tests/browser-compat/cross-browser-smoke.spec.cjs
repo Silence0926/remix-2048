@@ -7,6 +7,9 @@ test("gameplay and active-round recovery work in this browser engine", async ({ 
   await expect(page.locator("#board .cell")).toHaveCount(16);
   await expect(page.locator("#pauseBtn")).toBeEnabled();
   await expect(page.locator(".session-ownership-notice")).toHaveCount(0);
+  await page.locator(".storage-protection summary").click();
+  await expect(page.locator("#storageProtectStatus")).not.toBeEmpty();
+  await expect(page.locator("#storageProtectBtn")).toBeVisible();
 
   for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
     await page.keyboard.press(direction);
