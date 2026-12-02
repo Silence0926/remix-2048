@@ -234,3 +234,13 @@ The first run also exposed a timing-sensitive message timeout in the independent
 - Actual multi-tab scenario was green in the 25-test Chromium run: [Run 46813561789](https://github.com/Silence0926/remix-2048/actions/runs/46813561789).
 - Fixture timeout adjustment commit: `602b8f463e0db1e4cd56e1cc6832666e3a9ba3e3`.
 - Final validation after this adjustment: pending.
+
+### Final Phase 76-E validation
+
+The final simultaneous real-application update scenario is green:
+
+- Chromium browser acceptance: **25 passed, 0 failed** — [Run 46813730202](https://github.com/Silence0926/remix-2048/actions/runs/46813730202).
+- Node.js regression suite: **236 passed, 0 failed** — [Run 46813730178](https://github.com/Silence0926/remix-2048/actions/runs/46813730178).
+- Validated commit: `6980ea5177738bc1526c86c13bf4091fa59657ee`.
+
+The real application test verifies both tabs are controlled by v45 after simultaneous update, exactly one tab owns the writable game session, the other remains read-only, and both display the same restored board and move count.
