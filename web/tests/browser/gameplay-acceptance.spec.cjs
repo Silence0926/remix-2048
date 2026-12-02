@@ -403,6 +403,45 @@ test("PWA manifest and Service Worker register under a secure local origin", asy
   expect(registration.script).toContain("service-worker.js");
   expect(registration.scope).toContain("/");
 });
+test("a Service Worker controller replacement reload preserves the active round", async ({ page }) => {
+  const controlled = await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise((resolve) => {
+        navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true });
+      });
+    }
+    return Boolean(navigator.serviceWorker.controller);
+  });
+  expect(controlled).toBeTruthy();
+
+  for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
+    await page.keyboard.press(direction);
+    if (await page.locator("#steps").evaluate((node) => Number(node.textContent) > 0)) break;
+  }
+  await expect(page.locator("#steps")).toHaveText("1");
+  const boardBeforeUpdate = await page.locator("#board .cell").evaluateAll((cells) =>
+    cells.map((cell) => cell.textContent)
+  );
+
+  const navigation = page.waitForNavigation({ waitUntil: "domcontentloaded" });
+  await page.evaluate(() => {
+    navigator.serviceWorker.dispatchEvent(new Event("controllerchange"));
+  });
+  await navigation;
+
+  await expect(page.locator("#toast")).toContainText("Your previous round has been restored.");
+  await expect(page.locator("#steps")).toHaveText("1");
+  await expect(page.locator("#pauseBtn")).toHaveText("Resume");
+  const boardAfterUpdate = await page.locator("#board .cell").evaluateAll((cells) =>
+    cells.map((cell) => cell.textContent)
+  );
+  expect(boardAfterUpdate).toEqual(boardBeforeUpdate);
+
+  await page.locator("#pauseBtn").click();
+  await expect(page.locator("#pauseBtn")).toHaveText("Pause");
+});
+
 test("cached app shell reloads and remains playable while offline", async ({ page, context }) => {
   const controlled = await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
