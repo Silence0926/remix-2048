@@ -332,3 +332,79 @@ test("an offline update check keeps v44 playable and a later online retry upgrad
     await new Promise(resolve => fixture.server.close(resolve));
   }
 });
+
+
+test("the actual game preserves one writable owner when two tabs update to v45 simultaneously", async ({ browser }) => {
+  const fixture = createApplicationUpdateServer();
+  await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
+  const address = fixture.server.address();
+  const origin = "http://127.0.0.1:" + address.port;
+  const context = await browser.newContext();
+
+  try {
+    const owner = await context.newPage();
+    await owner.goto(origin + "/");
+    await expect(owner.locator("#pauseBtn")).toBeEnabled();
+    await owner.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise(resolve => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
+      }
+    });
+
+    const observer = await context.newPage();
+    await observer.goto(origin + "/");
+    await expect(observer.locator(".session-ownership-notice")).toContainText("Another tab owns the active game");
+    await expect(observer.locator("#pauseBtn")).toBeDisabled();
+
+    for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
+      await owner.keyboard.press(direction);
+      if (await owner.locator("#steps").evaluate(node => Number(node.textContent) > 0)) break;
+    }
+    await expect(owner.locator("#steps")).toHaveText("1");
+    await expect(observer.locator("#steps")).toHaveText("1");
+    const boardBefore = await owner.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
+
+    fixture.setWorkerVersion(45);
+    const ownerNavigation = owner.waitForNavigation({ waitUntil: "domcontentloaded" });
+    const observerNavigation = observer.waitForNavigation({ waitUntil: "domcontentloaded" });
+    await Promise.all([
+      owner.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update()).catch(() => null),
+      observer.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update()).catch(() => null)
+    ]);
+    await Promise.all([ownerNavigation, observerNavigation]);
+
+    await expect.poll(async () => {
+      const ownerEnabled = await owner.locator("#pauseBtn").isEnabled();
+      const observerEnabled = await observer.locator("#pauseBtn").isEnabled();
+      return Number(ownerEnabled) + Number(observerEnabled);
+    }).toBe(1);
+
+    const ownerSteps = await owner.locator("#steps").textContent();
+    const observerSteps = await observer.locator("#steps").textContent();
+    expect(ownerSteps).toBe("1");
+    expect(observerSteps).toBe("1");
+    const ownerBoard = await owner.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
+    const observerBoard = await observer.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
+    expect(ownerBoard).toEqual(boardBefore);
+    expect(observerBoard).toEqual(boardBefore);
+
+    const controllerVersions = await Promise.all([owner, observer].map(page => page.evaluate(() =>
+      new Promise((resolve, reject) => {
+        const controller = navigator.serviceWorker.controller;
+        if (!controller) return reject(new Error("Updated tab has no Service Worker controller"));
+        const channel = new MessageChannel();
+        const timeout = setTimeout(() => reject(new Error("Updated worker version query timed out")), 3000);
+        channel.port1.onmessage = event => {
+          clearTimeout(timeout);
+          resolve(event.data);
+        };
+        controller.postMessage("PHASE76_GET_CACHE_NAME", [channel.port2]);
+      })
+    )));
+    expect(controllerVersions).toEqual(["remix2048-web-v45", "remix2048-web-v45"]);
+  } finally {
+    await context.close();
+    await new Promise(resolve => fixture.server.close(resolve));
+  }
+});
