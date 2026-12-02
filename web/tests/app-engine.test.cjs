@@ -5116,13 +5116,11 @@ test("Phase 90: failed canonical migration write preserves legacy data and keeps
 
 test("Phase 92: valid canonical progress remains authoritative over stale legacy mirrors", () => {
   const { game, values } = makePhase38StressGame();
-  const payload = {
-    stats: { games: 4, totalMoves: 40, bestScore: 512, bestTile: 128, totalScore: 1200, bestCombo: 2, totalMerges: 18 },
-    history: [{ at: "2026-12-01T10:00:00.000Z", score: 512, mode: "Classic", size: 4, moves: 20, highestTile: 128, bestCombo: 2, merges: 8, tasksCompleted: 0 }],
-    achievements: ["canonical-achievement"],
-    completedRoundIds: ["canonical-round"],
-    records: game.createEmptyPersonalRecords()
-  };
+  const payload = makeBackupTestGame().createSaveBackupPayload().progression.data;
+  payload.stats = { games: 4, totalMoves: 40, bestScore: 512, bestTile: 128, totalScore: 1200, bestCombo: 2, totalMerges: 18 };
+  payload.history = [{ at: "2026-12-01T10:00:00.000Z", score: 512, mode: "Classic", size: 4, moves: 20, highestTile: 128, bestCombo: 2, merges: 8, tasksCompleted: 0 }];
+  payload.achievements = ["canonical-achievement"];
+  payload.completedRoundIds = ["canonical-round"];
   const envelope = {
     version: 3, revision: 12,
     checksum: game.checksumProgressPayload(payload),
