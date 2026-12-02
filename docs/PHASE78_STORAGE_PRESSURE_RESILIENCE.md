@@ -1,0 +1,38 @@
+# Phase 78 — Browser Storage Pressure Resilience
+
+**Status:** Initial browser-level quota-failure scenario added; CI validation pending.
+
+## Objective
+
+Verify that an actual browser \`QuotaExceededError\` during active-session backup does not overwrite the last verified game save, crash the current round, or prevent later recovery.
+
+## Scenario added
+
+Added \`web/tests/browser/application-pwa-update-acceptance.spec.cjs\` test:
+
+\`a browser storage quota failure preserves the last verified round and recovers when writes resume\`
+
+The test uses a test-only Storage API wrapper to throw a real \`DOMException\` with name \`QuotaExceededError\` for writes to the active-session backup key after one valid round snapshot has already been saved.
+
+It verifies:
+
+1. The game creates a valid active round and saves a verified snapshot.
+2. The next move encounters the simulated quota failure while preserving the existing primary save.
+3. The game remains interactive and advances in memory.
+4. The UI warns that the previous save could not be backed up.
+5. Reload restores the last verified board and move count, paused for explicit resume.
+6. After storage writes are re-enabled, gameplay resumes and the next active-session save succeeds.
+
+This is a browser-level API failure simulation, not a claim that the test exhausts the physical disk quota. Existing Node tests continue to cover wrapper exceptions, quota errors, blocked reads/removals, and best-effort Cache Storage failures.
+
+## Safety boundary
+
+- No storage schema or progression envelope was changed.
+- No primary save is overwritten when its backup cannot be preserved and verified.
+- The test uses an ephemeral loopback server and isolated browser context.
+- PR #1 remains Draft; production is unchanged.
+
+## Validation
+
+- Test commit: \`08bb5a29c28a1eca1bf12a3be401f86a9e72b93b\`.
+- CI validation: pending.
