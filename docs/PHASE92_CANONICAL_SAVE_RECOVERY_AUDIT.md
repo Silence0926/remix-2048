@@ -75,6 +75,19 @@ Follow-up regression coverage added on the Phase 92 branch:
 
 These follow-up tests were committed separately and their CI result is tracked below.
 
+
+### Progress UI recovery-state disclosure
+
+The Progress & keepsakes panel now presents the persistence state alongside the values it displays:
+
+- A validated Primary envelope is labelled as a verified local save.
+- A validated Backup envelope is labelled as a verified recovery copy.
+- A legacy-only profile is identified as awaiting its first successful canonical migration.
+- If canonical copies are invalid, any legacy values shown are explicitly labelled as recovery references that may be incomplete or stale; the notice states that they are read-only and directs the player to import a validated backup.
+- If storage reads are unavailable, the interface states that progress cannot be verified or updated.
+
+The notice is rendered from the canonical envelope selection result, not inferred from the displayed statistics. This prevents a non-zero legacy salvage value from being mistaken for a verified canonical save. Regression tests cover damaged-save salvage, unavailable storage, empty first-run profiles, and legacy-only migration state.
+
 ## Safety constraints
 
 - Do not delete or rewrite invalid canonical copies automatically; they may be useful for manual diagnosis or future recovery.
@@ -87,4 +100,4 @@ These follow-up tests were committed separately and their CI result is tracked b
 
 - Phase 91: Node.js 258/258 passed; Chromium Acceptance passed; Chromium, Firefox, and WebKit compatibility jobs all passed.
 - Phase 92 baseline runtime/test commit: Node.js 261/261 passed; Chromium Acceptance passed; Chromium, Firefox, and WebKit compatibility jobs all passed.
-- Follow-up audit tests (canonical precedence, manual import over damaged copies, and revision continuity) were added in commit `643de194657aa8521b529412ab0401be9169bb64`. Their CI is pending; no pass is claimed until the new workflow results are checked.
+- Follow-up tests now cover canonical precedence, explicit import over damaged copies, revision continuity, and UI disclosure of damaged-save salvage / unavailable storage / legacy-only migration. On final test commit `2b06d45c664356eca871a8651943c603b877979a`, Node.js passed **267/267** and JavaScript syntax checks passed. Browser Acceptance and Cross-browser Compatibility workflows were still running at the time of this update; their results are not yet claimed.
