@@ -815,8 +815,12 @@ class Remix2048Web {
     }
 
     let persisted = false;
+    let persistenceStatusKnown = false;
     try {
-      if (typeof manager.persisted === "function") persisted = await manager.persisted();
+      if (typeof manager.persisted === "function") {
+        persisted = await manager.persisted();
+        persistenceStatusKnown = true;
+      }
     } catch {
       // A failed capability check must not interfere with gameplay or local saves.
     }
@@ -827,7 +831,9 @@ class Remix2048Web {
       button.textContent = "Protection active";
       button.disabled = true;
     } else {
-      status.textContent = "Best-effort storage: the browser may clear site data. You can request protection.";
+      status.textContent = persistenceStatusKnown
+        ? "Best-effort storage: the browser may clear site data. You can request protection."
+        : "Could not verify storage protection status. You can still request protection if your browser supports it.";
       button.textContent = "Request protection";
       button.disabled = typeof manager.persist !== "function";
     }
@@ -868,19 +874,29 @@ class Remix2048Web {
 
     button.disabled = true;
     status.textContent = "Requesting storage protection from your browser…";
+    let granted = false;
+    let requestFailed = false;
     try {
-      const granted = await manager.persist();
-      if (granted === true) {
-        status.textContent = "Storage protection granted by your browser.";
-      } else {
-        status.textContent = "Protection was not granted. Your local saves remain browser-managed and may be cleared.";
-      }
+      granted = await manager.persist() === true;
     } catch {
-      status.textContent = "The browser could not complete the storage protection request. Your local saves are unchanged.";
+      requestFailed = true;
     }
 
     await this.refreshStorageProtectionStatus();
-    return this.storagePersistenceGranted === true;
+    if (requestFailed) {
+      status.textContent = "The browser could not complete the storage protection request. Your local saves are unchanged.";
+      return false;
+    }
+    if (!granted) {
+      status.textContent = "Protection was not granted. Your local saves remain browser-managed and may be cleared.";
+      return false;
+    }
+    if (!this.storagePersistenceGranted) {
+      status.textContent = "The browser accepted the request, but persistent storage could not be confirmed. Your saves may still be cleared.";
+      return false;
+    }
+    status.textContent = "Storage protection granted by your browser. Users can still clear site data.";
+    return true;
   }
 
   storageGet(key, fallback = null) {
