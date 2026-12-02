@@ -244,3 +244,10 @@ The final simultaneous real-application update scenario is green:
 - Validated commit: `6980ea5177738bc1526c86c13bf4091fa59657ee`.
 
 The real application test verifies both tabs are controlled by v45 after simultaneous update, exactly one tab owns the writable game session, the other remains read-only, and both display the same restored board and move count.
+
+### Offline update observation hardening
+
+A later full-suite run showed that the application may receive `controllerchange` from an update job already in flight, causing a page navigation during a DOM assertion in the offline test. The test now starts observing main-frame navigation before entering the offline window and verifies the persisted active-session snapshot directly during the offline check. It no longer performs DOM reads or a manual reload while an update-triggered navigation may be pending.
+
+- Test hardening commit: `11ec28f26edef10230b0ea816556258d0d3422d0`.
+- CI validation: pending.
