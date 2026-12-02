@@ -456,3 +456,30 @@ test("a second tab is read-only, receives live previews, and can acquire ownersh
   await expect(observer.locator("#steps")).toHaveText("1");
   await observer.close();
 });
+
+test("Timed mode persists on freeze and reconciles the absolute deadline on resume", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-01T12:00:00Z") });
+  await page.getByLabel("Game mode").selectOption("Timed");
+  await page.clock.fastForward(2100);
+  await expect(page.locator("#modeStatus")).toContainText("Time Left: 118s");
+
+  await page.evaluate(() => document.dispatchEvent(new Event("freeze")));
+  const frozenSnapshot = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("remix2048_active_session_v1"))
+  );
+  expect(frozenSnapshot.modeName).toBe("Timed");
+  expect(frozenSnapshot.state.remainingTime).toBe(118);
+
+  await page.clock.fastForward(5000);
+  await expect(page.locator("#modeStatus")).toContainText("Time Left: 118s");
+
+  await page.evaluate(() => document.dispatchEvent(new Event("resume")));
+  await expect(page.locator("#modeStatus")).toContainText("Time Left: 113s");
+  const resumedSnapshot = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("remix2048_active_session_v1"))
+  );
+  expect(resumedSnapshot.state.remainingTime).toBe(113);
+
+  await page.clock.fastForward(1100);
+  await expect(page.locator("#modeStatus")).toContainText("Time Left: 112s");
+});
