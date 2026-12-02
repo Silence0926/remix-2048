@@ -5113,6 +5113,17 @@ test("Phase 90: failed canonical migration write preserves legacy data and keeps
 });
 
 
+test("Phase 92: verified backup recovery has its own visible UI state", () => {
+  const game = Object.create(Game.prototype);
+  const notice = { hidden: true, textContent: "", className: "" };
+  game.refs = { progressSaveNotice: notice };
+  game.readUnifiedProgressEnvelope = () => ({ envelope: { revision: 7 }, source: "backup" });
+  game.renderProgressSaveNotice();
+  assert.equal(notice.hidden, false);
+  assert.match(notice.className, /progress-save-notice-backup/);
+  assert.match(notice.textContent, /Verified recovery copy active/i);
+});
+
 test("Phase 92: progress UI labels damaged canonical legacy values as recovery-only references", () => {
   const game = Object.create(Game.prototype);
   const notice = { hidden: true, textContent: "", className: "" };
