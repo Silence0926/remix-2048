@@ -24,7 +24,7 @@ The new observer regression test verifies the mutation guard runs before any leg
 
 ## Interruption and retry model
 
-The pending completion journal is written before progression is finalized. If canonical migration fails, the journal remains available for retry. If canonical commit succeeds but later cleanup fails, the completed-round ID ledger makes retry idempotent: the already committed completion is recognized and is not counted again.
+The pending completion journal is written before progression is finalized. If canonical migration fails or later cleanup fails, the current page enters a recovery-blocked state and asks the player to reload after storage becomes available. The pending journal remains available. A fresh page instance retries recovery. If canonical commit succeeded before the interruption, the completed-round ID ledger makes retry idempotent: the already committed completion is recognized and is not counted again.
 
 The new tests cover:
 - Legacy-only profile remains readable without eager canonical rewrite.
