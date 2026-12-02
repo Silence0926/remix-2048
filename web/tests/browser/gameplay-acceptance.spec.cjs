@@ -577,8 +577,8 @@ test("valid portable backup restores damaged canonical progress and survives rel
       totalScore: 4096, bestCombo: 2, totalMerges: 5
     }));
     localStorage.setItem("remix2048_history_v1", JSON.stringify([{
-      at: "2026-12-02T10:00:00.000Z", mode: "Classic", score: 2048,
-      maxTile: 2048, moves: 14, duration: 60
+      at: "2026-12-02T10:00:00.000Z", mode: "Classic", size: 4, score: 2048,
+      highestTile: 2048, moves: 14, bestCombo: 2, merges: 5, tasksCompleted: 0
     }]));
     localStorage.setItem("remix2048_achievements_v1", "[]");
     localStorage.removeItem("remix2048_progress_v2");
