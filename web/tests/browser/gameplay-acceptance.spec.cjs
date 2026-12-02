@@ -484,7 +484,7 @@ test("Timed mode persists on freeze and reconciles the absolute deadline on resu
   await expect(page.locator("#modeStatus")).toContainText("Time Left: 112s");
 });
 
-test("BFCache pageshow reacquires session ownership without resetting the active round", async ({ page }) => {
+test("simulated BFCache pagehide/pageshow events reacquire ownership without resetting the active round", async ({ page }) => {
   for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
     await page.keyboard.press(direction);
     if (await page.locator("#steps").evaluate((node) => Number(node.textContent) > 0)) break;
