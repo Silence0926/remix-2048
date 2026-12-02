@@ -76,6 +76,17 @@ Follow-up regression coverage added on the Phase 92 branch:
 These follow-up tests were committed separately and their CI result is tracked below.
 
 
+
+### Verification results — 2026-12-02
+
+The recovery-state UI implementation and tests were verified on commit `c85fa3cd6ce5c54b8fa197532d5de984a0fcfc40`:
+
+- Web game logic regression workflow: **267 passed, 0 failed**.
+- Chromium browser acceptance workflow: **34 passed**.
+- Cross-browser smoke workflow: **Chromium passed, Firefox passed, WebKit passed**.
+- All steps in the three workflows completed successfully, including report uploads.
+- These results establish automated regression and smoke-test coverage. They do not claim manual testing on physical devices or a full production deployment.
+
 ### Progress UI recovery-state disclosure
 
 The Progress & keepsakes panel now presents the persistence state alongside the values it displays:
