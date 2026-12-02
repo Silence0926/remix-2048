@@ -4877,7 +4877,7 @@ test("save backup import rolls back after a canonical read-back mismatch", () =>
 
   assert.equal(game.importSaveBackup(source), false);
   for (const [key, value] of before) assert.equal(sandbox.localStorage.values.get(key), value, key);
-  assert.match(game.refs.saveImportStatus.textContent, /could not fully restore/i);
+  assert.match(game.refs.saveImportStatus.textContent, /restored the previous saves/i);
 });
 
 test("save backup import reports when a persistent rollback write failure prevents full restoration", () => {
@@ -4929,7 +4929,7 @@ test("save backup import reports when a persistent rollback write failure preven
   assert.equal(sandbox.localStorage.values.get(keys[0]), initial.get(keys[0]));
   assert.equal(sandbox.localStorage.values.get(keys[1]), initial.get(keys[1]));
   assert.equal(sandbox.localStorage.values.get(keys[3]), initial.get(keys[3]));
-  assert.match(game.refs.saveImportStatus.textContent, /attempted to restore/i);
+  assert.match(game.refs.saveImportStatus.textContent, /could not fully restore/i);
 });
 
 
