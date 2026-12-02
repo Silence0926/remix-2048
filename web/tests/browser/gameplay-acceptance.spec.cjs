@@ -669,6 +669,60 @@ test("incomplete portable import rollback is explicitly reported in the browser"
 });
 
 
+test("rollback read failure is reported even when prior values are restored in the browser", async ({ page }) => {
+  await page.locator("summary").filter({ hasText: "Local save protection" }).click();
+  const exportDownload = page.waitForEvent("download");
+  await page.locator("#saveExportBtn").click();
+  const backupDownload = await exportDownload;
+  const backupPath = await backupDownload.path();
+  expect(backupPath).toBeTruthy();
+
+  const before = await page.evaluate(() => {
+    localStorage.setItem("remix2048_active_session_v1", "previous-active-primary");
+    localStorage.setItem("remix2048_active_session_backup_v1", "previous-active-backup");
+    return {
+      active: localStorage.getItem("remix2048_active_session_v1"),
+      activeBackup: localStorage.getItem("remix2048_active_session_backup_v1"),
+      progress: localStorage.getItem("remix2048_progress_v2"),
+      progressBackup: localStorage.getItem("remix2048_progress_v2_backup")
+    };
+  });
+  await page.evaluate(() => {
+    const originalGetItem = Storage.prototype.getItem;
+    const originalSetItem = Storage.prototype.setItem;
+    let importWriteFailed = false;
+    let rollbackReadFailed = false;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "remix2048_progress_v2_backup" && !importWriteFailed) {
+        importWriteFailed = true;
+        throw new Error("Injected import write failure");
+      }
+      return originalSetItem.call(this, key, value);
+    };
+    Storage.prototype.getItem = function (key) {
+      if (key === "remix2048_active_session_v1" && importWriteFailed && !rollbackReadFailed) {
+        rollbackReadFailed = true;
+        throw new Error("Injected rollback read failure");
+      }
+      return originalGetItem.call(this, key);
+    };
+  });
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator("#saveImportInput").setInputFiles(backupPath);
+  await expect(page.locator("#saveImportStatus")).toContainText(
+    "could not fully restore the previous saves"
+  );
+
+  const after = await page.evaluate(() => ({
+    active: localStorage.getItem("remix2048_active_session_v1"),
+    activeBackup: localStorage.getItem("remix2048_active_session_backup_v1"),
+    progress: localStorage.getItem("remix2048_progress_v2"),
+    progressBackup: localStorage.getItem("remix2048_progress_v2_backup")
+  }));
+  expect(after).toEqual(before);
+});
+
 test("portable export refuses damaged canonical progress without changing either copy", async ({ page }) => {
   await page.evaluate(() => {
     localStorage.setItem("remix2048_progress_v2", "{damaged-primary");
