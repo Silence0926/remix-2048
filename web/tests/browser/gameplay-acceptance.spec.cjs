@@ -570,6 +570,35 @@ test("simulated BFCache pagehide/pageshow events reacquire ownership without res
   await expect(page.locator(".session-ownership-notice")).toHaveCount(0);
 });
 
+test("portable export refuses damaged canonical progress without changing either copy", async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem("remix2048_progress_v2", "{damaged-primary");
+    localStorage.setItem("remix2048_progress_v2_backup", "{damaged-backup");
+    localStorage.setItem("remix2048_stats_v1", JSON.stringify({
+      games: 3, totalMoves: 14, bestScore: 2048, bestTile: 2048,
+      totalScore: 4096, bestCombo: 2, totalMerges: 5
+    }));
+    localStorage.setItem("remix2048_history_v1", "[]");
+    localStorage.setItem("remix2048_achievements_v1", "[]");
+  });
+  await page.reload();
+  await page.locator("summary").filter({ hasText: "Local save protection" }).click();
+
+  await page.locator("#saveExportBtn").click();
+  await expect(page.locator("#saveImportStatus")).toContainText(
+    "Existing personal progress copies are invalid. Export was stopped to avoid creating an incomplete backup."
+  );
+
+  const copies = await page.evaluate(() => ({
+    primary: localStorage.getItem("remix2048_progress_v2"),
+    backup: localStorage.getItem("remix2048_progress_v2_backup")
+  }));
+  expect(copies).toEqual({
+    primary: "{damaged-primary",
+    backup: "{damaged-backup"
+  });
+});
+
 test("valid portable backup restores damaged canonical progress and survives reload", async ({ page }) => {
   await page.evaluate(() => {
     localStorage.setItem("remix2048_stats_v1", JSON.stringify({
