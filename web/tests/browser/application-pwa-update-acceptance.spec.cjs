@@ -448,6 +448,8 @@ test("a browser storage quota failure preserves the last verified round and reco
     const verifiedBoard = await page.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
     const verifiedSession = await page.evaluate(() => localStorage.getItem("remix2048_active_session_v1"));
     expect(verifiedSession).toBeTruthy();
+    // Let the first move's visual lock finish before attempting the quota-failing move.
+    await page.waitForTimeout(300);
 
     await page.evaluate(() => sessionStorage.setItem("__phase78_simulate_quota", "true"));
     for (const direction of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"]) {
