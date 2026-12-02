@@ -9,7 +9,7 @@ function createPwaFixtureServer() {
     const url = new URL(request.url, "http://127.0.0.1");
     if (url.pathname === "/phase76/") {
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-      response.end("<!doctype html><html><head><meta charset='utf-8'><title>Phase 76 PWA fixture</title></head><body><main id='status'>starting</main><script>(async () => { const registration = await navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }); await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true })); window.phase76Registration = registration; document.querySelector('#status').textContent = 'controlled'; })();</script></body></html>");
+      response.end("<!doctype html><html><head><meta charset='utf-8'><title>Phase 76 PWA fixture</title></head><body><main id='status'>starting</main><script>(async () => { const registration = await navigator.serviceWorker.getRegistration('./') || await navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }); await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true })); window.phase76Registration = registration; document.querySelector('#status').textContent = 'controlled'; })();</script></body></html>");
       return;
     }
     if (url.pathname === "/phase76/sw.js") {
