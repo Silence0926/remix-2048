@@ -197,3 +197,23 @@ After removing the manual offline reload that could collide with an application-
 - Validated source/documentation commit: `f111296d8fc6075858f6196140fa30b582f2b49c`.
 
 The offline update scenario now confirms the v44 controller remains authoritative during the offline check, the current game board remains unchanged, and a later online update completes the real v45 application takeover and session restoration. Offline app-shell reload remains covered by the separate Phase 74 acceptance test.
+
+## Phase 76-E — Simultaneous update of the actual game in two tabs
+
+Added a further browser acceptance scenario to `web/tests/browser/application-pwa-update-acceptance.spec.cjs`.
+
+This extends the earlier isolated two-tab fixture to the actual game application:
+
+1. Open the real game in an owner tab and a second read-only observer tab.
+2. Make a real game move and verify the observer receives the live board preview.
+3. Change the actual app's served Worker from v44 to v45.
+4. Invoke native update checks from both tabs concurrently.
+5. Verify both pages reload after the real controller replacement.
+6. Verify exactly one tab reacquires writable Web Locks ownership and the other remains read-only.
+7. Verify both tabs display the same restored board and move count.
+8. Query both active controllers through test-only instrumentation and verify both are controlled by v45.
+
+This test is specifically intended to detect multi-tab ownership races or duplicate writable sessions during simultaneous application upgrades.
+
+- Test commit: `c439b7efbd225aa11162406522bf8a4f7e7c3e09`.
+- CI validation: pending.
