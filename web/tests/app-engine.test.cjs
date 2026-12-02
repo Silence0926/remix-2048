@@ -4944,12 +4944,13 @@ test("Phase 90: interrupted legacy migration retries from its journal without du
   assert.equal(values.has("remix2048_active_session_v1"), false);
   assert.equal(values.has("remix2048_active_session_backup_v1"), false);
 
-  denyJournalRemoval = false;
-  assert.equal(game.recoverPendingRoundCompletion(), true, "retry completes cleanup");
-  const afterRetry = game.readUnifiedProgress();
+  // Recovery is retried by a fresh page instance after the blocked page is reloaded.
+  const retry = makePhase38StressGame(Array.from(values.entries()));
+  assert.equal(retry.game.recoverPendingRoundCompletion(), true, "reload retry completes cleanup");
+  const afterRetry = retry.game.readUnifiedProgress();
   assert.equal(afterRetry.stats.games, 5, "the same completion is not counted twice");
   assert.equal(afterRetry.completedRoundIds.filter((id) => id === completion.id).length, 1);
-  assert.equal(values.has("remix2048_pending_completion_v1"), false);
+  assert.equal(retry.values.has("remix2048_pending_completion_v1"), false);
 });
 
 test("Phase 90: failed canonical migration write preserves legacy data and keeps the completion journal retryable", () => {
@@ -4974,9 +4975,10 @@ test("Phase 90: failed canonical migration write preserves legacy data and keeps
   assert.equal(values.has("remix2048_progress_v2"), false);
   assert.equal(values.has("remix2048_pending_completion_v1"), true);
 
-  game.storageSet = originalSet;
-  assert.equal(game.recoverPendingRoundCompletion(), true);
-  assert.equal(game.readUnifiedProgress().stats.games, 4);
-  assert.equal(game.readUnifiedProgress().completedRoundIds.includes(completion.id), true);
-  assert.equal(values.has("remix2048_pending_completion_v1"), false);
+  // A fresh page instance clears the recovery-blocked in-memory flag on reload.
+  const retry = makePhase38StressGame(Array.from(values.entries()));
+  assert.equal(retry.game.recoverPendingRoundCompletion(), true);
+  assert.equal(retry.game.readUnifiedProgress().stats.games, 4);
+  assert.equal(retry.game.readUnifiedProgress().completedRoundIds.includes(completion.id), true);
+  assert.equal(retry.values.has("remix2048_pending_completion_v1"), false);
 });
