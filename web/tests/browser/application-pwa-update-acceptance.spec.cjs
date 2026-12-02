@@ -35,7 +35,7 @@ function createApplicationUpdateServer() {
         /const CACHE_NAME = \`\$\{CACHE_PREFIX\}v\d+\`;/,
         "const CACHE_NAME = CACHE_PREFIX + 'v" + workerVersion + "';"
       );
-      source += "\\nself.addEventListener('message', event => { if (event.data === 'PHASE76_GET_CACHE_NAME' && event.ports[0]) event.ports[0].postMessage(CACHE_NAME); });\\n";
+      source += "\nself.addEventListener('message', event => { if (event.data === 'PHASE76_GET_CACHE_NAME' && event.ports[0]) event.ports[0].postMessage(CACHE_NAME); });\n";
       response.writeHead(200, {
         "Content-Type": CONTENT_TYPES[".js"],
         "Cache-Control": "no-store, no-cache, must-revalidate"
