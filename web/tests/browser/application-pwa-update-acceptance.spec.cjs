@@ -354,7 +354,7 @@ test("the actual game preserves one writable owner when two tabs update to v45 s
 
     const observer = await context.newPage();
     await observer.goto(origin + "/");
-    await expect(observer.locator(".session-ownership-notice")).toContainText("Another tab owns the active game");
+    await expect(observer.locator(".session-ownership-notice")).toContainText("another tab controls this game. This tab is read-only.");
     await expect(observer.locator("#pauseBtn")).toBeDisabled();
 
     for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
