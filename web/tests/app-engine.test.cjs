@@ -4597,3 +4597,97 @@ test("save backup import advances the local progression revision instead of reus
   const restored = game.parseUnifiedProgress(game.storageGet(game.getLocalProgressKey()));
   assert.equal(restored.revision, 18);
 });
+
+
+test("save backup import rolls back after a canonical read-back mismatch", () => {
+  const source = makeBackupTestGame().createSaveBackupPayload();
+  const game = makeBackupTestGame();
+  const currentEnvelope = game.createSaveBackupPayload().progression;
+  currentEnvelope.revision = 11;
+  currentEnvelope.checksum = game.checksumProgressPayload(currentEnvelope.data);
+  const keys = [
+    game.getActiveSessionKey(),
+    game.getActiveSessionBackupKey(),
+    game.getLocalProgressKey(),
+    game.getLocalProgressBackupKey()
+  ];
+  const initial = new Map([
+    [keys[0], "old-active-primary"],
+    [keys[1], "old-active-backup"],
+    [keys[2], JSON.stringify(currentEnvelope)],
+    [keys[3], JSON.stringify(currentEnvelope)]
+  ]);
+  let mismatchArmed = false;
+  sandbox.localStorage = {
+    values: new Map(initial),
+    getItem(key) {
+      if (key === keys[2] && mismatchArmed) {
+        mismatchArmed = false;
+        return "read-back-mismatch";
+      }
+      return this.values.has(key) ? this.values.get(key) : null;
+    },
+    setItem(key, value) {
+      this.values.set(key, String(value));
+      if (key === keys[2] && String(value) !== initial.get(keys[2])) mismatchArmed = true;
+    },
+    removeItem(key) { this.values.delete(key); }
+  };
+  const before = new Map(initial);
+
+  assert.equal(game.importSaveBackup(source), false);
+  for (const [key, value] of before) assert.equal(sandbox.localStorage.values.get(key), value, key);
+  assert.match(game.refs.saveImportStatus.textContent, /attempted to restore/i);
+});
+
+test("save backup import reports when a persistent rollback write failure prevents full restoration", () => {
+  const source = makeBackupTestGame().createSaveBackupPayload();
+  const game = makeBackupTestGame();
+  const currentEnvelope = game.createSaveBackupPayload().progression;
+  currentEnvelope.revision = 12;
+  currentEnvelope.checksum = game.checksumProgressPayload(currentEnvelope.data);
+  const keys = [
+    game.getActiveSessionKey(),
+    game.getActiveSessionBackupKey(),
+    game.getLocalProgressKey(),
+    game.getLocalProgressBackupKey()
+  ];
+  const initial = new Map([
+    [keys[0], "old-active-primary"],
+    [keys[1], "old-active-backup"],
+    [keys[2], JSON.stringify(currentEnvelope)],
+    [keys[3], JSON.stringify(currentEnvelope)]
+  ]);
+  let readBackMismatch = false;
+  let primaryProgressWrites = 0;
+  sandbox.localStorage = {
+    values: new Map(initial),
+    getItem(key) {
+      if (key === keys[2] && readBackMismatch) {
+        readBackMismatch = false;
+        return "read-back-mismatch";
+      }
+      return this.values.has(key) ? this.values.get(key) : null;
+    },
+    setItem(key, value) {
+      if (key === keys[2]) {
+        primaryProgressWrites += 1;
+        if (primaryProgressWrites === 1) {
+          this.values.set(key, String(value));
+          readBackMismatch = true;
+          return;
+        }
+        if (primaryProgressWrites === 2) throw new Error("Persistent rollback write failure");
+      }
+      this.values.set(key, String(value));
+    },
+    removeItem(key) { this.values.delete(key); }
+  };
+
+  assert.equal(game.importSaveBackup(source), false);
+  assert.notEqual(sandbox.localStorage.values.get(keys[2]), initial.get(keys[2]));
+  assert.equal(sandbox.localStorage.values.get(keys[0]), initial.get(keys[0]));
+  assert.equal(sandbox.localStorage.values.get(keys[1]), initial.get(keys[1]));
+  assert.equal(sandbox.localStorage.values.get(keys[3]), initial.get(keys[3]));
+  assert.match(game.refs.saveImportStatus.textContent, /attempted to restore/i);
+});
