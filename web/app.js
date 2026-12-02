@@ -2375,23 +2375,32 @@ class Remix2048Web {
   }
 
   getLocalStats() {
-    const unified = this.readUnifiedProgress();
-    const legacy = unified ? null : this.buildLegacyProgressPayload();
-    return unified ? unified.stats : (legacy ? legacy.stats : {
+    const selected = this.readUnifiedProgressEnvelope();
+    if (selected && selected.envelope) return selected.envelope.data.stats;
+    const legacy = selected && selected.source !== "unavailable"
+      ? this.buildLegacyProgressPayload()
+      : null;
+    return legacy ? legacy.stats : {
       games: 0, totalMoves: 0, bestScore: 0, bestTile: 0, totalScore: 0, bestCombo: 0, totalMerges: 0
-    });
+    };
   }
 
   getLocalHistory() {
-    const unified = this.readUnifiedProgress();
-    const legacy = unified ? null : this.buildLegacyProgressPayload();
-    return unified ? unified.history : (legacy ? legacy.history : []);
+    const selected = this.readUnifiedProgressEnvelope();
+    if (selected && selected.envelope) return selected.envelope.data.history;
+    const legacy = selected && selected.source !== "unavailable"
+      ? this.buildLegacyProgressPayload()
+      : null;
+    return legacy ? legacy.history : [];
   }
 
   getUnlockedAchievements() {
-    const unified = this.readUnifiedProgress();
-    const legacy = unified ? null : this.buildLegacyProgressPayload();
-    return unified ? unified.achievements : (legacy ? legacy.achievements : []);
+    const selected = this.readUnifiedProgressEnvelope();
+    if (selected && selected.envelope) return selected.envelope.data.achievements;
+    const legacy = selected && selected.source !== "unavailable"
+      ? this.buildLegacyProgressPayload()
+      : null;
+    return legacy ? legacy.achievements : [];
   }
 
   getAchievementDefinitions() {
