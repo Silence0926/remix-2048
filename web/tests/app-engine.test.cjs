@@ -4488,6 +4488,49 @@ test("save backup validation rejects corrupted checksums and incompatible payloa
   assert.equal(game.validateSaveBackup(incompatible), false);
 });
 
+test("Version 2 portable backups import intact and upgrade to Version 3 without losing the verified v2 backup", () => {
+  const sourceGame = makeBackupTestGame();
+  const source = sourceGame.createSaveBackupPayload();
+  const legacyData = { ...source.progression.data };
+  delete legacyData.records;
+  legacyData.stats.games = 12;
+  legacyData.stats.bestScore = 8192;
+  const legacyEnvelope = {
+    version: 2,
+    revision: 7,
+    checksum: sourceGame.checksumProgressPayload(legacyData),
+    data: legacyData
+  };
+  source.progression = legacyEnvelope;
+  const { checksum, ...packagePayload } = source;
+  source.checksum = sourceGame.checksumProgressPayload(packagePayload);
+  assert.equal(sourceGame.validateSaveBackup(source), true);
+
+  const game = makeBackupTestGame();
+  assert.equal(game.importSaveBackup(source), true);
+  const imported = game.parseUnifiedProgress(game.storageGet(game.getLocalProgressKey()));
+  const importedBackup = game.parseUnifiedProgress(game.storageGet(game.getLocalProgressBackupKey()));
+  assert.equal(imported.version, 2);
+  assert.equal(imported.revision, 1);
+  assert.equal(imported.data.stats.games, 12);
+  assert.equal(imported.data.stats.bestScore, 8192);
+  assert.equal(importedBackup.version, 2);
+  assert.deepEqual(imported.data, legacyData);
+  assert.deepEqual(game.getLocalPersonalRecords(), game.createEmptyPersonalRecords());
+
+  const upgradedData = { ...imported.data, records: game.createEmptyPersonalRecords() };
+  assert.equal(game.commitUnifiedProgress(upgradedData), true);
+  const upgraded = game.parseUnifiedProgress(game.storageGet(game.getLocalProgressKey()));
+  const preservedV2 = game.parseUnifiedProgress(game.storageGet(game.getLocalProgressBackupKey()));
+  assert.equal(upgraded.version, 3);
+  assert.equal(upgraded.revision, 2);
+  assert.equal(upgraded.data.stats.games, 12);
+  assert.equal(upgraded.data.stats.bestScore, 8192);
+  assert.equal(preservedV2.version, 2);
+  assert.equal(preservedV2.revision, 1);
+  assert.deepEqual(preservedV2.data, legacyData);
+});
+
 test("save backup import replaces canonical progress and active-round copies", () => {
   const game = makeBackupTestGame();
   const backup = game.createSaveBackupPayload();
