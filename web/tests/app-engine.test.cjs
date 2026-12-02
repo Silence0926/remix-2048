@@ -1952,17 +1952,30 @@ test("first canonical progression commit seeds a verified backup for primary-cor
   );
 });
 
-test("unified progression rejects a checksum mismatch and falls back to legacy data", () => {
+test("unified progression exposes legacy data only as degraded salvage when canonical data is corrupt", () => {
   const legacy = { games: 3, totalMoves: 8, bestScore: 64, bestTile: 16, totalScore: 120, bestCombo: 2, totalMerges: 4 };
   const values = new Map([
     ["remix2048_progress_v2", JSON.stringify({ version: 2, revision: 2, checksum: "00000000", data: { stats: {}, history: [], achievements: [], completedRoundIds: [] } })],
     ["remix2048_stats_v1", JSON.stringify(legacy)]
   ]);
   const game = Object.create(Game.prototype);
-  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.canMutateSession = () => true;
+  game.storageGet = (key) => {
+    game.lastStorageReadSucceeded = true;
+    return values.has(key) ? values.get(key) : null;
+  };
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  assert.equal(game.readUnifiedProgressEnvelope().source, "invalid");
   assert.equal(game.readUnifiedProgress(), null);
   assert.equal(game.getLocalStats().games, 3);
   assert.equal(game.getLocalStats().bestScore, 64);
+  const before = Array.from(values.entries());
+  const payload = {
+    stats: { games: 4, totalMoves: 10, bestScore: 100, bestTile: 32, totalScore: 200, bestCombo: 2, totalMerges: 8 },
+    history: [], achievements: [], completedRoundIds: []
+  };
+  assert.equal(game.commitUnifiedProgress(payload), false);
+  assert.deepEqual(Array.from(values.entries()), before);
 });
 
 test("unified progression primary commit remains authoritative when backup seeding and legacy mirrors fail", () => {
