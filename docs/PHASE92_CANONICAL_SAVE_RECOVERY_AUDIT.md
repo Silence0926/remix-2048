@@ -131,3 +131,18 @@ The new browser acceptance case seeds malformed Primary and Backup canonical slo
 The PWA update acceptance test now initiates one origin-wide Service Worker update check and continues to verify that both controlled tabs receive the updated worker. This removes redundant concurrent update checks while retaining the two-tab coverage.
 
 These results are automated CI evidence for the exact commit above. They do not constitute physical-device testing, manual accessibility review, or production deployment.
+
+### Follow-up recovery UI rejection verification — 2026-12-02 (commit 750a21f86ad6748b397c580a897ff130c673b3e3)
+
+A further browser-level negative test was added after the previous verification. In the damaged-canonical-save scenario, it submits a syntactically valid JSON file with an invalid backup payload through the actual file input and verifies that:
+
+- The UI reports that the file is invalid, corrupted, or unsupported.
+- Both damaged canonical save slots remain byte-for-byte unchanged after rejection.
+
+CI for this exact commit completed successfully:
+
+- Web Game Logic Tests (run [46864481517](https://github.com/Silence0926/remix-2048/actions/runs/46864481517)): **268 passed, 0 failed**.
+- Chromium Browser Acceptance (run [46864481566](https://github.com/Silence0926/remix-2048/actions/runs/46864481566)): **35 passed, 0 failed**.
+- Cross-browser Compatibility (run [46864481545](https://github.com/Silence0926/remix-2048/actions/runs/46864481545)): **Chromium, Firefox, and WebKit all passed**.
+
+The browser acceptance suite now exercises both recovery affordance visibility and rejection of an invalid backup through the real file-input event path. It does not claim a full manual end-to-end recovery with a user-generated valid backup on physical devices.
