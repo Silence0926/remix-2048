@@ -131,6 +131,11 @@ test("the actual game reloads after a real v44-to-v45 worker update and restores
     }));
     expect(afterStorage.active.state.stepsTaken).toBe(beforeStorage.active.state.stepsTaken);
     expect(afterStorage.progress).toBe(beforeStorage.progress);
+
+    await expect.poll(async () => {
+      const names = await page.evaluate(() => caches.keys());
+      return names.includes("remix2048-web-v45") && !names.includes("remix2048-web-v44");
+    }).toBe(true);
   } finally {
     await context.close();
     await new Promise(resolve => fixture.server.close(resolve));
