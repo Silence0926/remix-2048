@@ -509,9 +509,18 @@ test("a real same-origin back navigation restores the round from BFCache and rea
   await page.goBack();
   await expect(page.locator("#pauseBtn")).toBeVisible();
 
-  await expect.poll(() => page.evaluate(() =>
-    window.__remixLifecycleEvents?.pageshow.at(-1)?.persisted === true
-  )).toBe(true);
+  const restorationDiagnostics = await page.evaluate(() => {
+    const navigation = performance.getEntriesByType("navigation")[0];
+    return {
+      navigationType: navigation?.type ?? null,
+      notRestoredReasons: navigation?.notRestoredReasons ?? null,
+      lifecycleEvents: window.__remixLifecycleEvents ?? null
+    };
+  });
+  expect(
+    restorationDiagnostics.lifecycleEvents?.pageshow.at(-1)?.persisted,
+    `BFCache restoration diagnostics: ${JSON.stringify(restorationDiagnostics)}`
+  ).toBe(true);
   await expect.poll(() => page.locator("#pauseBtn").isEnabled()).toBe(true);
   await expect(page.locator("#steps")).toHaveText("1");
   const boardAfter = await page.locator("#board .cell").evaluateAll((cells) =>
