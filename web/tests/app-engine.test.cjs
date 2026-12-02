@@ -5116,7 +5116,9 @@ test("Phase 90: failed canonical migration write preserves legacy data and keeps
 
 test("Phase 92: valid canonical progress remains authoritative over stale legacy mirrors", () => {
   const { game, values } = makePhase38StressGame();
-  const payload = makeBackupTestGame().createSaveBackupPayload().progression.data;
+  const schemaGame = makeBackupTestGame();
+  game.getAchievementDefinitions = () => schemaGame.getAchievementDefinitions();
+  const payload = schemaGame.createSaveBackupPayload().progression.data;
   payload.stats = { games: 4, totalMoves: 40, bestScore: 512, bestTile: 128, totalScore: 1200, bestCombo: 2, totalMerges: 18 };
   const envelope = {
     version: 3, revision: 12,
