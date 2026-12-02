@@ -2494,11 +2494,11 @@ class Remix2048Web {
       return false;
     }
     const legacy = !selected || selected.source === "empty" ? this.buildLegacyProgressPayload() : null;
-    if (!selected && !legacy) {
+    if ((!selected || selected.source === "empty") && !legacy) {
       this.toast("Legacy progress could not be read. The pending round was kept for recovery.");
       return false;
     }
-    const current = selected ? selected.envelope.data : legacy;
+    const current = selected && selected.envelope ? selected.envelope.data : legacy;
     // The legacy best-score key remains a compatibility record. During a v2/v3
     // canonical session it should never be overwritten by a stale lower mirror.
     let preservedLegacyBest = 0;
