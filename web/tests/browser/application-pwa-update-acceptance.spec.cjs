@@ -16,7 +16,7 @@ const CONTENT_TYPES = {
 };
 
 function createApplicationUpdateServer() {
-  let workerVersion = 45;
+  let workerVersion = 46;
   let failAppShellAsset = false;
   const server = http.createServer((request, response) => {
     const url = new URL(request.url, "http://127.0.0.1");
