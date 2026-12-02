@@ -101,3 +101,26 @@ This is a browser-managed failed-install/retry scenario using the actual applica
 
 - Test commit: `53d352f675d05bd1765004ae049ab30955b59164`.
 - CI validation: pending.
+
+### Failed-install finding: incomplete candidate cache
+
+The first browser run of the failed-install scenario correctly confirmed that v44 remained active, but it found that a cache named v45 could remain after the new worker's `cache.addAll(ASSETS)` failed. Cache Storage creates the named cache before all assets have been successfully precached; the failed install can therefore leave a partial candidate cache even though that worker never activates.
+
+This is not an active-data-loss defect: v44 remains the controller and its cache remains available. It is nevertheless undesirable cache hygiene and can waste storage.
+
+### Runtime hardening
+
+Updated `web/service-worker.js` so installation now:
+
+1. Opens the candidate cache and precaches all app-shell assets.
+2. If precaching fails, attempts to delete only the candidate cache name.
+3. Preserves and rethrows the original install error even if candidate cleanup itself fails.
+4. Calls `skipWaiting()` only after the full app shell has been precached successfully.
+
+The previous active cache is never deleted during install. Stale-version cleanup remains activation-only.
+
+Updated Node tests verify both successful candidate cleanup and best-effort cleanup failure without masking the original precache error. The real-browser failed-install scenario continues to assert that v44 remains active, the v45 candidate cache is absent after failed install, and a later successful retry updates the actual app and restores the round.
+
+- Runtime fix commit: `f0c0749f82c2d17b62eb1e345c7d5c2b28da8eb1`.
+- Node regression test commit: `5690584c3c573b2e094eb5cd0931840c0cff3f51`.
+- Final browser/Node validation: pending.
