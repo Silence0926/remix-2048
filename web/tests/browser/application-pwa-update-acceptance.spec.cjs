@@ -685,6 +685,7 @@ test("a portable save backup exports the active round and can restore it after c
     }
     await expect(page.locator("#steps")).toHaveText("1");
 
+    await page.locator(".storage-protection summary").click();
     const downloadPromise = page.waitForEvent("download");
     await page.locator("#saveExportBtn").click();
     const download = await downloadPromise;
@@ -736,6 +737,7 @@ test("a corrupt portable backup is rejected without replacing the current round"
       active: localStorage.getItem("remix2048_active_session_v1"),
       progress: localStorage.getItem("remix2048_progress_v2")
     }));
+    await page.locator(".storage-protection summary").click();
     const corrupt = JSON.stringify({
       format: "remix2048-save-backup",
       schemaVersion: 1,
