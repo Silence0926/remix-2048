@@ -176,3 +176,22 @@ This closes the previously documented gap between unit-level valid-import covera
 The critical recovery-state distinctions, read-only salvage behavior, invalid-import rejection, and successful valid-backup restoration are now covered by automated regression and browser acceptance tests. The test suite verifies persistence across reload after recovery. The audit remains limited to local browser storage behavior and does not imply cloud backup, cross-device synchronization, or transactional guarantees beyond the documented best-effort rollback behavior.
 
 No production merge or deployment was performed. PR #1 remains open and draft pending explicit user approval.
+
+
+### Fail-closed portable export — browser verification (2026-12-02)
+
+A browser acceptance test was added on commit `a28cef6d6c61b7e95bace185f1cfcc53979a9d7d` to cover the export side of the damaged-canonical boundary. With both canonical progress slots malformed and legacy mirrors present, the test clicks the actual Export backup control and verifies that:
+
+- The UI reports that existing personal progress copies are invalid and export was stopped.
+- Neither damaged canonical slot is changed.
+- No incomplete backup is treated as a successful export.
+
+The initial browser workflow attempt encountered an unrelated intermittent timeout in the pre-existing two-tab Service Worker update test. The failed job was rerun; the rerun completed successfully with all 37 browser acceptance tests passing, including both new Phase 92 browser scenarios. This is recorded as a transient CI flake, not as a product-code failure.
+
+Verification for commit `a28cef6d6c61b7e95bace185f1cfcc53979a9d7d`:
+
+- Web Game Logic Tests (run [46875970601](https://github.com/Silence0926/remix-2048/actions/runs/46875970601)): **268 passed, 0 failed**.
+- Chromium Browser Acceptance (run [46875970492](https://github.com/Silence0926/remix-2048/actions/runs/46875970492), successful rerun attempt 2): **37 passed, 0 failed**.
+- Cross-browser Compatibility (run [46875970501](https://github.com/Silence0926/remix-2048/actions/runs/46875970501)): **Chromium, Firefox, and WebKit all passed**.
+
+The browser acceptance coverage now verifies valid backup export/import and recovery, rejection of invalid imports, fail-closed export when canonical progress is damaged, preservation of damaged bytes, and persistence after reload. CI browser automation does not replace physical-device, private-browsing, or real storage-eviction testing.
