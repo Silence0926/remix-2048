@@ -44,3 +44,15 @@ This is a real browser-managed update lifecycle test, not a synthetic event disp
 - The fixture server binds only to loopback on an ephemeral port and is closed after the test.
 - No production endpoint, production cache, production Service Worker, or production Pages deployment is changed.
 - PR #1 remains draft and unmerged; no release or production deployment is authorized by this phase.
+
+## First CI finding and test correction
+
+The first Chromium run completed with 20 passing tests and this new test failing only at the immediate old-cache-absence assertion. Both tabs had already switched to Worker v2 and origin-local active-round/progression data remained intact. The old v1 cache was still visible at the instant of the assertion.
+
+Cause: the fixture activation handler intentionally starts stale-cache cleanup and `clients.claim()` concurrently. A page can observe the new controller before the independent cache-cleanup promise has finished. The test was asserting cleanup completion at the controller-takeover boundary, which is not a valid ordering assumption for this implementation.
+
+Correction: the cache assertion now polls until v2 exists and v1 is absent. This preserves the actual requirement (eventual cleanup) without changing production runtime code or weakening storage assertions.
+
+- Initial Chromium run: 20 passed, 1 failed; failure was the immediate cache-cleanup timing assertion.
+- Corrected test commit: `9b2f88ae5211a1c2196d2844bb4b0b5fcf926e8b`.
+- Rerun status: pending; no pass claim until GitHub Actions completes.
