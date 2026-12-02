@@ -5151,6 +5151,7 @@ test("Phase 92: progress UI labels damaged canonical legacy values as recovery-o
   assert.match(notice.className, /progress-save-notice-recovery/);
   assert.match(notice.textContent, /Recovery reference only/i);
   assert.match(notice.textContent, /read-only/i);
+  assert.match(notice.textContent, /Local save protection below/i);
 });
 
 test("Phase 92: progress UI distinguishes unavailable storage from damaged-save salvage", () => {
