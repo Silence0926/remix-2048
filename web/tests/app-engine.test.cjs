@@ -4577,6 +4577,7 @@ test("save backup import fails closed when a pre-import canonical slot cannot be
 });
 
 test("save backup import advances the local progression revision instead of reusing the file revision", () => {
+  const incoming = makeBackupTestGame().createSaveBackupPayload();
   const game = makeBackupTestGame();
   const existing = game.createSaveBackupPayload().progression;
   existing.revision = 17;
@@ -4584,7 +4585,6 @@ test("save backup import advances the local progression revision instead of reus
   sandbox.localStorage.setItem(game.getLocalProgressKey(), JSON.stringify(existing));
   sandbox.localStorage.setItem(game.getLocalProgressBackupKey(), JSON.stringify(existing));
 
-  const incoming = makeBackupTestGame().createSaveBackupPayload();
   incoming.progression.revision = 3;
   incoming.progression.checksum = game.checksumProgressPayload(incoming.progression.data);
   const { checksum, ...payload } = incoming;
