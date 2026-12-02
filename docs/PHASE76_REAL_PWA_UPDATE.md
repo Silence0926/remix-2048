@@ -251,3 +251,10 @@ A later full-suite run showed that the application may receive `controllerchange
 
 - Test hardening commit: `11ec28f26edef10230b0ea816556258d0d3422d0`.
 - CI validation: pending.
+
+### Fixture update-poll timing adjustment
+
+A later full-suite run showed that the independent two-tab Worker fixture can occasionally take longer than Playwright's default 5-second polling window to deliver both controller version messages under concurrent CI load. The fixture test's version polling allowance is now 15 seconds; the message-level timeout remains 10 seconds. The application code is unchanged.
+
+- Polling adjustment commit: `e7047dda6b3805ee9f4b10458990ef20a6ed7122`.
+- CI validation: pending.
