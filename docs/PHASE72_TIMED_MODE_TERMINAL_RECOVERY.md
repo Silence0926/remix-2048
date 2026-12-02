@@ -66,9 +66,15 @@ A browser acceptance test dispatches persisted `pagehide` and `pageshow` lifecyc
 
 **Coverage qualification:** this is a deterministic simulation of the persisted lifecycle events. It does not navigate away and back through a browser-managed back/forward cache, so it must not be interpreted as proof of an actual BFCache hit or cross-browser BFCache behavior.
 
-Validation on commit `dcf52bbfdb0dd329386948fd10c40cff986d23b6`:
+Validation on commit `d2ca6d700654054d316865146df76bc37472edf6`:
 
-- Chromium browser acceptance: **19 passed, 0 failed** ([run 46808710635](https://github.com/Silence0926/remix-2048/actions/runs/46808710635)).
-- Node.js regression suite: successful ([run 46808710535](https://github.com/Silence0926/remix-2048/actions/runs/46808710535)).
+- Chromium browser acceptance: **19 passed, 0 failed** ([run 46809391219](https://github.com/Silence0926/remix-2048/actions/runs/46809391219)).
+- Node.js regression suite: successful ([run 46809391245](https://github.com/Silence0926/remix-2048/actions/runs/46809391245)).
 
 The tests cover app-level timer persistence and recovery, plus the ownership lifecycle handlers. Real browser BFCache navigation and physical-device/PWA QA remain separate validation tasks.
+
+### Why real BFCache navigation is not a Playwright CI assertion
+
+An experimental same-origin back-navigation test was attempted. Chromium's DevTools Protocol reported `BackForwardCacheDisabled`, `BackForwardCacheDisabledByCommandLine`, and `BackForwardCacheDisabledForDelegate`. This is consistent with Playwright's documented behavior: Playwright disables BFCache by default, and explicitly enabling it still does not make BFCache restoration supported through `page.goBack()` / `page.goForward()` because those restores bypass the network navigation events on which Playwright's page state depends ([Playwright Page API — goBack](https://playwright.dev/docs/api/class-page)).
+
+Accordingly, the unsupported real-navigation assertion and its fixture were removed. The deterministic lifecycle-handler simulation remains in CI, clearly labeled as a simulation. A genuine BFCache hit should be checked in a normal browser outside Playwright's navigation harness; it is not marked as passed by CI.
