@@ -11,7 +11,7 @@ const workerSource = fs.readFileSync(workerPath, "utf8");
 
 function createWorkerHarness(options = {}) {
   const handlers = new Map();
-  const cacheNames = options.cacheNames || ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29", "remix2048-web-v30", "remix2048-web-v31", "remix2048-web-v32", "remix2048-web-v33", "remix2048-web-v34", "remix2048-web-v35", "remix2048-web-v36", "remix2048-web-v37", "remix2048-web-v38", "remix2048-web-v39", "remix2048-web-v40", "remix2048-web-v41", "remix2048-web-v42", "remix2048-web-v43", "unrelated-cache"];
+  const cacheNames = options.cacheNames || ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29", "remix2048-web-v30", "remix2048-web-v31", "remix2048-web-v32", "remix2048-web-v33", "remix2048-web-v34", "remix2048-web-v35", "remix2048-web-v36", "remix2048-web-v37", "remix2048-web-v38", "remix2048-web-v39", "remix2048-web-v40", "remix2048-web-v41", "remix2048-web-v42", "remix2048-web-v43", "remix2048-web-v44", "remix2048-web-v45", "unrelated-cache"];
   const cacheValues = new Map();
   const calls = { opened: [], deleted: [], added: [], claimed: 0, skipped: 0, puts: [] };
   const cache = {
@@ -61,7 +61,7 @@ test("Service Worker install precaches the declared app shell and requests activ
   const waiting = [];
   await harness.dispatch("install", { waitUntil(promise) { waiting.push(promise); } });
   await Promise.all(waiting);
-  assert.equal(harness.calls.opened[0], "remix2048-web-v45");
+  assert.equal(harness.calls.opened[0], "remix2048-web-v46");
   assert.deepEqual(harness.calls.added[0], [
     "./", "./index.html", "./styles.css", "./app.js", "./config.js",
     "./manifest.webmanifest", "./icons/icon-192.svg", "./icons/icon-512.svg"
@@ -78,12 +78,12 @@ test("Service Worker keeps the previous cache intact until the new worker activa
   await Promise.all(installWaits);
 
   assert.deepEqual(harness.calls.deleted, [], "install must not delete the active worker's cache");
-  assert.ok(harness.calls.opened.includes("remix2048-web-v45"));
+  assert.ok(harness.calls.opened.includes("remix2048-web-v46"));
 
   const activateWaits = [];
   await harness.dispatch("activate", { waitUntil(promise) { activateWaits.push(promise); } });
   await Promise.all(activateWaits);
-  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v42", "remix2048-web-v43"]);
+  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v42", "remix2048-web-v43", "remix2048-web-v44", "remix2048-web-v45"]);
 });
 
 test("a failed app-shell precache rejects installation and leaves old caches untouched", async () => {
@@ -94,7 +94,7 @@ test("a failed app-shell precache rejects installation and leaves old caches unt
   const waits = [];
   await harness.dispatch("install", { waitUntil(promise) { waits.push(promise); } });
   await assert.rejects(Promise.all(waits), /precache failed/);
-  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v45"], "failed install removes only its incomplete candidate cache");
+  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v46"], "failed install removes only its incomplete candidate cache");
   assert.equal(harness.calls.claimed, 0, "a failed install must never reach activation/client claim");
 });
 
@@ -107,7 +107,7 @@ test("failed precache cleanup is best-effort and preserves the original install 
   const waits = [];
   await harness.dispatch("install", { waitUntil(promise) { waits.push(promise); } });
   await assert.rejects(Promise.all(waits), /precache failed/);
-  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v45"]);
+  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v46"]);
   assert.equal(harness.calls.claimed, 0);
 });
 
