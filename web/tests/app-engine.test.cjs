@@ -4484,7 +4484,7 @@ test("invalid save backup import leaves all existing canonical saves untouched",
 test("save backup import fails closed when the local revision cannot be incremented safely", () => {
   const seedGame = makeBackupTestGame();
   const incoming = seedGame.createSaveBackupPayload();
-  const currentData = seedGame.createEmptyProgressPayload();
+  const currentData = incoming.progression.data;
   const currentEnvelope = {
     version: 3,
     revision: Number.MAX_SAFE_INTEGER,
