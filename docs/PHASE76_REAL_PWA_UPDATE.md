@@ -18,7 +18,7 @@ The scenario:
 2. Open a second tab under the same origin and scope; verify both tabs are controlled by v1.
 3. Write representative active-round and progression records to origin-local `localStorage`.
 4. Change the server-served Worker script to v2.
-5. Call the browser's native `ServiceWorkerRegistration.update()`.
+5. Call the browser's native `ServiceWorkerRegistration.update()` concurrently from both tabs, exercising simultaneous update checks against the same registration.
 6. Verify both existing tabs are controlled by v2 after `skipWaiting()` and `clients.claim()`.
 7. Verify the active-round and progression records remain unchanged in both tabs.
 8. Verify v2's cache exists and v1's scoped cache has been removed during activation.
