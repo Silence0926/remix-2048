@@ -68,3 +68,11 @@ Added explicit coverage for a browser with no `StorageManager` support.
 - Feedback hardening commit: `746e41c1229d2628e3a6cfe0d463abe98c9a6a01`.
 - Missing-capability test commit: `902ea0aa8415d8df0b62b18c330120c4bd35b756`.
 - CI validation: pending.
+
+### CI queue management
+
+Repeated pushes to the redesign branch and PR synchronization were producing duplicate workflow runs. Added branch/PR-aware concurrency groups to the three non-production test workflows. Newer commits supersede older test runs for the same PR, and push/PR events share the same group. This keeps CI capacity focused on the latest source rather than stale commits.
+
+- Workflow concurrency commits: `508e3e33a6d4a0acc932d9608f0e250b12915ea9`, `d39c3c90523e812b11873fdc8b4fa5e689a90126`, `d5b77928b2d533a2eb8f6b33e85095a1c1151cf4`, `0f1b43dc907fe3ef9c3266d0eed7b8b64b388f1f`, `7718c9ea1dd6afc27474365fd51cdf3c72c6b327`, `9b096cacfc8149aaaaf16f0df70fee9e248cc986`.
+- Superseded run cancellations are intentional, not test failures.
+- CI validation: pending.
