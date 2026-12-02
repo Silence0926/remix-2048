@@ -598,4 +598,19 @@ test("damaged canonical progress remains read-only and points to portable backup
     primary: "{damaged-primary",
     backup: "{damaged-backup"
   });
+
+  await page.locator("#saveImportInput").setInputFiles({
+    name: "invalid-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{}")
+  });
+  await expect(page.locator("#saveImportStatus")).toContainText(
+    "This file is invalid, corrupted, or uses an unsupported backup version."
+  );
+
+  const copiesAfterRejectedImport = await page.evaluate(() => ({
+    primary: localStorage.getItem("remix2048_progress_v2"),
+    backup: localStorage.getItem("remix2048_progress_v2_backup")
+  }));
+  expect(copiesAfterRejectedImport).toEqual(canonicalCopies);
 });
