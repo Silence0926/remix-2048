@@ -633,30 +633,19 @@ test("incomplete portable import rollback is explicitly reported in the browser"
     return { progress, progressBackup };
   });
   await page.evaluate(() => {
-    const originalGetItem = Storage.prototype.getItem;
     const originalSetItem = Storage.prototype.setItem;
-    let mismatchNextProgressRead = false;
-    let primaryProgressWrites = 0;
+    let importWriteFailed = false;
+    let rollbackWriteFailed = false;
     Storage.prototype.setItem = function (key, value) {
-      if (key === "remix2048_progress_v2") {
-        primaryProgressWrites += 1;
-        if (primaryProgressWrites === 1) {
-          originalSetItem.call(this, key, value);
-          mismatchNextProgressRead = true;
-          return;
-        }
-        if (primaryProgressWrites === 2) {
-          throw new Error("Injected persistent rollback write failure");
-        }
+      if (key === "remix2048_progress_v2_backup" && !importWriteFailed) {
+        importWriteFailed = true;
+        throw new Error("Injected import write failure");
+      }
+      if (key === "remix2048_active_session_v1" && importWriteFailed && !rollbackWriteFailed) {
+        rollbackWriteFailed = true;
+        throw new Error("Injected persistent rollback write failure");
       }
       return originalSetItem.call(this, key, value);
-    };
-    Storage.prototype.getItem = function (key) {
-      if (key === "remix2048_progress_v2" && mismatchNextProgressRead) {
-        mismatchNextProgressRead = false;
-        return "injected-read-back-mismatch";
-      }
-      return originalGetItem.call(this, key);
     };
   });
 
@@ -672,11 +661,12 @@ test("incomplete portable import rollback is explicitly reported in the browser"
     progress: localStorage.getItem("remix2048_progress_v2"),
     progressBackup: localStorage.getItem("remix2048_progress_v2_backup")
   }));
-  expect(after.active).toBe("previous-active-primary");
+  expect(after.active).toBeNull();
   expect(after.activeBackup).toBe("previous-active-backup");
-  expect(after.progress).not.toBe(before.progress);
+  expect(after.progress).toBe(before.progress);
   expect(after.progressBackup).toBe(before.progressBackup);
 });
+
 
 test("portable export refuses damaged canonical progress without changing either copy", async ({ page }) => {
   await page.evaluate(() => {
