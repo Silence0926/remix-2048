@@ -4487,3 +4487,110 @@ test("save backup import refuses to overwrite a pending round-completion journal
   assert.equal(game.importSaveBackup(backup), false);
   assert.equal(game.refs.saveImportStatus.textContent.includes("recovery"), true);
 });
+
+
+test("save backup import rolls back all four canonical slots when any individual write fails", () => {
+  const source = makeBackupTestGame().createSaveBackupPayload();
+  const keys = [
+    "remix2048_active_session_v1",
+    "remix2048_active_session_backup_v1",
+    "remix2048_progress_v2",
+    "remix2048_progress_v2_backup"
+  ];
+
+  for (const failedKey of keys) {
+    const current = makeBackupTestGame();
+    const currentEnvelope = {
+      version: 3,
+      revision: 9,
+      data: current.createSaveBackupPayload().progression.data
+    };
+    currentEnvelope.checksum = current.checksumProgressPayload(currentEnvelope.data);
+    const initial = new Map([
+      [keys[0], "previous-active-primary"],
+      [keys[1], "previous-active-backup"],
+      [keys[2], JSON.stringify(currentEnvelope)],
+      [keys[3], JSON.stringify(currentEnvelope)]
+    ]);
+    let failed = false;
+    sandbox.localStorage = {
+      values: initial,
+      getItem(key) { return this.values.has(key) ? this.values.get(key) : null; },
+      setItem(key, value) {
+        if (!failed && key === failedKey) {
+          failed = true;
+          throw new Error("Injected one-shot write failure");
+        }
+        this.values.set(key, String(value));
+      },
+      removeItem(key) {
+        if (!failed && key === failedKey) {
+          failed = true;
+          throw new Error("Injected one-shot removal failure");
+        }
+        this.values.delete(key);
+      }
+    };
+    const game = Object.create(Game.prototype);
+    game.sessionOwnership = "owner";
+    game.sessionRecoveryBlocked = false;
+    game.refs = { saveImportStatus: { textContent: "" } };
+    const before = new Map(initial);
+
+    assert.equal(game.importSaveBackup(source), false, failedKey);
+    assert.equal(failed, true, failedKey);
+    assert.deepEqual(Array.from(sandbox.localStorage.values.entries()), Array.from(before.entries()), failedKey);
+  }
+});
+
+test("save backup import fails closed when a pre-import canonical slot cannot be read", () => {
+  const source = makeBackupTestGame().createSaveBackupPayload();
+  const initial = new Map([
+    ["remix2048_active_session_v1", "previous-active"],
+    ["remix2048_active_session_backup_v1", "previous-active-backup"],
+    ["remix2048_progress_v2", "previous-progress"],
+    ["remix2048_progress_v2_backup", "previous-progress-backup"]
+  ]);
+  let failed = false;
+  sandbox.localStorage = {
+    values: initial,
+    getItem(key) {
+      if (!failed && key === "remix2048_progress_v2_backup") {
+        failed = true;
+        throw new Error("Injected read failure");
+      }
+      return this.values.has(key) ? this.values.get(key) : null;
+    },
+    setItem(key, value) { this.values.set(key, String(value)); },
+    removeItem(key) { this.values.delete(key); }
+  };
+  const game = Object.create(Game.prototype);
+  game.sessionOwnership = "owner";
+  game.sessionRecoveryBlocked = false;
+  game.refs = { saveImportStatus: { textContent: "" } };
+  const before = new Map(initial);
+
+  assert.equal(game.importSaveBackup(source), false);
+  assert.equal(failed, true);
+  assert.deepEqual(Array.from(sandbox.localStorage.values.entries()), Array.from(before.entries()));
+  assert.match(game.refs.saveImportStatus.textContent, /could not be read safely/i);
+});
+
+test("save backup import advances the local progression revision instead of reusing the file revision", () => {
+  const game = makeBackupTestGame();
+  const existing = game.createSaveBackupPayload().progression;
+  existing.revision = 17;
+  existing.checksum = game.checksumProgressPayload(existing.data);
+  sandbox.localStorage.setItem(game.getLocalProgressKey(), JSON.stringify(existing));
+  sandbox.localStorage.setItem(game.getLocalProgressBackupKey(), JSON.stringify(existing));
+
+  const incoming = makeBackupTestGame().createSaveBackupPayload();
+  incoming.progression.revision = 3;
+  incoming.progression.checksum = game.checksumProgressPayload(incoming.progression.data);
+  const { checksum, ...payload } = incoming;
+  incoming.checksum = game.checksumProgressPayload(payload);
+
+  assert.equal(game.importSaveBackup(incoming), true);
+  const restored = game.parseUnifiedProgress(game.storageGet(game.getLocalProgressKey()));
+  assert.equal(restored.revision, 18);
+});
