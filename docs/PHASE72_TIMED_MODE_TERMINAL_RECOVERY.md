@@ -93,6 +93,6 @@ The offline app-shell browser scenario now verifies the full local-play path:
 Validation on commit `779fae2e6e378b83deac80e72a5fcdad0f92f763`:
 
 - Chromium browser acceptance: **19 passed, 0 failed** ([run 46809862838](https://github.com/Silence0926/remix-2048/actions/runs/46809862838)).
-- Node.js regression suite: successful ([run 46809862836](https://github.com/Silence0926/remix-2048/actions/runs/46809862836)); the preceding full Node suite contained **231 passed, 0 failed**.
+- Node.js regression suite: **231 passed, 0 failed** ([run 46809862836](https://github.com/Silence0926/remix-2048/actions/runs/46809862836)).
 
 This validates cached-shell startup, offline keyboard gameplay, and active-round recovery using local storage while offline. It does not claim that cloud/leaderboard features work offline; network-backed services remain outside the offline gameplay guarantee.
