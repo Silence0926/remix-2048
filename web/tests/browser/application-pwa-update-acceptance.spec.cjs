@@ -80,14 +80,6 @@ test("the actual game reloads after a real v44-to-v45 worker update and restores
   const address = fixture.server.address();
   const origin = "http://127.0.0.1:" + address.port;
   const context = await browser.newContext();
-  await context.addInitScript(() => {
-    // Clear after the previous document's pagehide handler has run, but before
-    // the application initializes in the next document.
-    if (sessionStorage.getItem("__simulate_cleared_origin_save") === "1") {
-      localStorage.clear();
-      sessionStorage.removeItem("__simulate_cleared_origin_save");
-    }
-  });
 
   try {
     const page = await context.newPage();
@@ -632,6 +624,14 @@ test("a cleared local origin save starts a clean round without claiming recovery
   await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
   const origin = "http://127.0.0.1:" + fixture.server.address().port;
   const context = await browser.newContext();
+  await context.addInitScript(() => {
+    // Clear after pagehide has saved the outgoing document, but before the
+    // application initializes in the next document.
+    if (sessionStorage.getItem("__simulate_cleared_origin_save") === "1") {
+      localStorage.clear();
+      sessionStorage.removeItem("__simulate_cleared_origin_save");
+    }
+  });
 
   try {
     const page = await context.newPage();
