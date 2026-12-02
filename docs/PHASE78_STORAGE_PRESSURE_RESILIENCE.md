@@ -51,3 +51,13 @@ The first Chromium run reached the quota-failure scenario but did not register t
 - Validated commit: `3e99597429e45a271f9b53d579f5c6070b0b7663`
 
 The browser test confirms the last verified primary session remains byte-for-byte intact when the backup write throws `QuotaExceededError`, the active game can continue in memory, reload recovers the prior saved board, and normal saving resumes after the injected failure is removed.
+
+### User-visible warning priority correction
+
+A later full-suite run exposed a real presentation issue: a successful merge's transient score toast could overwrite the storage-recovery warning emitted during `renderAll()`. The game and primary-save protection were correct, but the user-facing warning was not reliably visible.
+
+Updated `applyMoveResults()` to show score feedback before rendering/persisting the new state. If active-session persistence then fails, the recovery warning is the final visible toast for that move.
+
+- Runtime fix commit: `cb454765fdb01b72e839d363fa7318bb4231e062`.
+- The browser quota test retains its assertion that the backup failure warning is visible.
+- CI validation: pending.
