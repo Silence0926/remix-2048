@@ -2121,6 +2121,36 @@ test("combined recovery: corrupt primary plus valid backup commits pending compl
   assert.equal(values.has("remix2048_pending_completion_v1"), false);
 });
 
+test("combined recovery: both corrupt canonical copies block stale legacy migration and preserve pending journal", () => {
+  const values = new Map([
+    ["remix2048_progress_v2", "{corrupt-primary"],
+    ["remix2048_progress_v2_backup", "{corrupt-backup"],
+    ["remix2048_stats_v1", JSON.stringify({ games: 3, totalMoves: 8, bestScore: 64, bestTile: 16, totalScore: 120, bestCombo: 2, totalMerges: 4 })],
+    ["remix2048_pending_completion_v1", JSON.stringify(makePendingCompletionForTest("matrix-both-corrupt"))]
+  ]);
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [];
+  game.canMutateSession = () => true;
+  game.storageGet = (key) => {
+    game.lastStorageReadSucceeded = true;
+    return values.has(key) ? values.get(key) : null;
+  };
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  game.storageRemove = (key) => { values.delete(key); return true; };
+  game.toast = () => {};
+  game.playSound = () => {};
+  const originalPrimary = values.get("remix2048_progress_v2");
+  const originalBackup = values.get("remix2048_progress_v2_backup");
+  const originalJournal = values.get("remix2048_pending_completion_v1");
+
+  assert.equal(game.readUnifiedProgressEnvelope().source, "invalid");
+  assert.equal(game.getLocalStats().games, 3, "legacy stats remain available as degraded salvage");
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(values.get("remix2048_progress_v2"), originalPrimary);
+  assert.equal(values.get("remix2048_progress_v2_backup"), originalBackup);
+  assert.equal(values.get("remix2048_pending_completion_v1"), originalJournal);
+});
+
 test("combined recovery: denied backup write leaves valid primary and pending journal untouched", () => {
   const values = new Map();
   const game = Object.create(Game.prototype);
