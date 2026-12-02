@@ -4847,3 +4847,135 @@ test("save backup export fails closed when any legacy progress key cannot be rea
     assert.equal(values.get(deniedKey), "preserve-me");
   }
 });
+
+
+// Phase 90 — legacy progression migration lifecycle.
+
+test("Phase 90: first completed round migrates legacy progress into a v3 canonical envelope without discarding history", () => {
+  const legacyRound = {
+    at: "2026-11-28T10:00:00.000Z",
+    score: 512,
+    mode: "Classic",
+    size: 4,
+    moves: 40,
+    highestTile: 128,
+    bestCombo: 2,
+    merges: 18,
+    tasksCompleted: 1
+  };
+  const { game, values } = makePhase38StressGame([
+    ["remix2048_best", "700"],
+    ["remix2048_stats_v1", JSON.stringify({
+      games: 4, totalMoves: 100, bestScore: 512, bestTile: 128,
+      totalScore: 1600, bestCombo: 2, totalMerges: 40
+    })],
+    ["remix2048_history_v1", JSON.stringify([legacyRound])],
+    ["remix2048_achievements_v1", JSON.stringify(["first-round"])]
+  ]);
+
+  assert.equal(game.readUnifiedProgressEnvelope(), null, "legacy-only profile has not been eagerly rewritten");
+  assert.equal(game.getLocalStats().games, 4, "legacy statistics remain readable before migration");
+  assert.equal(values.has("remix2048_progress_v2"), false);
+
+  assert.equal(game.recordLocalProgress(makePhase38Completion("phase90-first-migrated-round", 900)), true);
+  const canonical = game.parseUnifiedProgress(values.get("remix2048_progress_v2"));
+  assert.equal(canonical.version, 3);
+  assert.equal(canonical.revision, 1);
+  assert.equal(canonical.data.stats.games, 5);
+  assert.equal(canonical.data.stats.totalMoves, 103);
+  assert.equal(canonical.data.stats.bestScore, 900);
+  assert.equal(canonical.data.stats.bestTile, 128);
+  assert.equal(canonical.data.history.length, 2);
+  assert.equal(canonical.data.history[1].score, 512);
+  assert.deepEqual(JSON.parse(JSON.stringify(canonical.data.achievements)), ["first-round"]);
+  assert.equal(canonical.data.completedRoundIds.includes("phase90-first-migrated-round"), true);
+  assert.equal(canonical.data.records.byModeSize["Classic:4"].score, 900);
+  for (const key of ["remix2048_best", "remix2048_stats_v1", "remix2048_history_v1", "remix2048_achievements_v1"]) {
+    assert.equal(values.has(key), true, key + " remains available as a compatibility mirror");
+  }
+});
+
+test("Phase 90: observer tabs cannot read or write legacy data to perform a competing migration", () => {
+  const { game } = makePhase38StressGame([
+    ["remix2048_stats_v1", JSON.stringify({ games: 2 })]
+  ]);
+  game.sessionOwnership = "observer";
+  let reads = 0;
+  let writes = 0;
+  const originalGet = game.storageGet;
+  const originalSet = game.storageSet;
+  game.storageGet = (key) => { reads += 1; return originalGet(key); };
+  game.storageSet = (key, value) => { writes += 1; return originalSet(key, value); };
+
+  assert.equal(game.recordLocalProgress(makePhase38Completion("phase90-observer-must-not-migrate")), false);
+  assert.equal(reads, 0, "ownership guard runs before reading legacy or canonical storage");
+  assert.equal(writes, 0, "observer cannot create canonical migration data");
+});
+
+test("Phase 90: interrupted legacy migration retries from its journal without duplicating the round", () => {
+  const completion = makePhase38Completion("phase90-interrupted-migration", 700);
+  const { game, values } = makePhase38StressGame([
+    ["remix2048_best", "600"],
+    ["remix2048_stats_v1", JSON.stringify({
+      games: 4, totalMoves: 40, bestScore: 600, bestTile: 128,
+      totalScore: 1800, bestCombo: 2, totalMerges: 20
+    })],
+    ["remix2048_history_v1", "[]"],
+    ["remix2048_achievements_v1", "[]"],
+    ["remix2048_pending_completion_v1", JSON.stringify(completion)],
+    ["remix2048_active_session_v1", "old-active-primary"],
+    ["remix2048_active_session_backup_v1", "old-active-backup"]
+  ]);
+  let denyJournalRemoval = true;
+  const originalRemove = game.storageRemove;
+  game.storageRemove = (key) => {
+    if (key === game.getPendingCompletionKey() && denyJournalRemoval) return false;
+    return originalRemove(key);
+  };
+
+  assert.equal(game.recoverPendingRoundCompletion(), false, "first attempt stops when journal cleanup is denied");
+  assert.equal(game.sessionRecoveryBlocked, true);
+  const migrated = game.parseUnifiedProgress(values.get("remix2048_progress_v2"));
+  assert.equal(migrated.version, 3);
+  assert.equal(migrated.data.stats.games, 5);
+  assert.equal(migrated.data.completedRoundIds.includes(completion.id), true);
+  assert.equal(values.has("remix2048_pending_completion_v1"), true, "journal remains for retry");
+  assert.equal(values.has("remix2048_active_session_v1"), false);
+  assert.equal(values.has("remix2048_active_session_backup_v1"), false);
+
+  denyJournalRemoval = false;
+  assert.equal(game.recoverPendingRoundCompletion(), true, "retry completes cleanup");
+  const afterRetry = game.readUnifiedProgress();
+  assert.equal(afterRetry.stats.games, 5, "the same completion is not counted twice");
+  assert.equal(afterRetry.completedRoundIds.filter((id) => id === completion.id).length, 1);
+  assert.equal(values.has("remix2048_pending_completion_v1"), false);
+});
+
+test("Phase 90: failed canonical migration write preserves legacy data and keeps the completion journal retryable", () => {
+  const completion = makePhase38Completion("phase90-failed-canonical-write", 300);
+  const legacyStats = JSON.stringify({
+    games: 3, totalMoves: 30, bestScore: 256, bestTile: 64,
+    totalScore: 700, bestCombo: 1, totalMerges: 10
+  });
+  const { game, values } = makePhase38StressGame([
+    ["remix2048_stats_v1", legacyStats],
+    ["remix2048_history_v1", "[]"],
+    ["remix2048_achievements_v1", "[]"],
+    ["remix2048_pending_completion_v1", JSON.stringify(completion)]
+  ]);
+  const originalSet = game.storageSet;
+  game.storageSet = (key, value) => key === game.getLocalProgressKey()
+    ? false
+    : originalSet(key, value);
+
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(values.get("remix2048_stats_v1"), legacyStats);
+  assert.equal(values.has("remix2048_progress_v2"), false);
+  assert.equal(values.has("remix2048_pending_completion_v1"), true);
+
+  game.storageSet = originalSet;
+  assert.equal(game.recoverPendingRoundCompletion(), true);
+  assert.equal(game.readUnifiedProgress().stats.games, 4);
+  assert.equal(game.readUnifiedProgress().completedRoundIds.includes(completion.id), true);
+  assert.equal(values.has("remix2048_pending_completion_v1"), false);
+});
