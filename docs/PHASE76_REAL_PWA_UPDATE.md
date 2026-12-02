@@ -143,3 +143,12 @@ The first offline-retry browser run showed that Chromium may resolve the `Servic
 - Initial offline assertion was too strict: it assumed an offline update check must reject.
 - Corrected test commit: `409a1226dabb4571aa4dac7f99e54f7118a8894d`.
 - Final CI validation: pending.
+
+### Offline test race correction
+
+The first offline scenario still observed a v45 candidate cache because the test changed the server's worker response immediately before switching the browser offline. Chromium's automatic background update check could begin in that narrow interval, independently of the explicit `registration.update()` call.
+
+The scenario now switches the browser offline first and only then changes the server-served script. This isolates the intended condition: no network is available at the moment the new worker version becomes available from the server. The assertion continues to verify active controller/cache state rather than interpreting the `update()` promise result as an activation signal.
+
+- Race correction commit: `3929f3514b26c8d8629fd58c3e4c1d63a6d16a88`.
+- Final CI validation: pending.
