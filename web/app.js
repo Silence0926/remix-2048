@@ -2246,8 +2246,15 @@ class Remix2048Web {
 
     const primary = this.parseUnifiedProgress(primaryRaw);
     const backup = this.parseUnifiedProgress(backupRaw);
-    if (!primary) return backup ? { envelope: backup, source: "backup" } : null;
-    if (!backup) return { envelope: primary, source: "primary" };
+    if (!primary) {
+      if (backup) return { envelope: backup, source: "backup" };
+      return primaryRaw !== null || backupRaw !== null
+        ? { envelope: null, source: "invalid" }
+        : { envelope: null, source: "empty" };
+    }
+    if (!backup) {
+      return { envelope: primary, source: "primary" };
+    }
     if (backup.revision > primary.revision) return { envelope: backup, source: "backup" };
     return { envelope: primary, source: "primary" };
   }
@@ -2321,8 +2328,8 @@ class Remix2048Web {
     const envelopeVersion = payload && Object.prototype.hasOwnProperty.call(payload, "records") ? 3 : 2;
     if (!this.canMutateSession() || !this.validateProgressPayload(payload, envelopeVersion)) return false;
     const selected = this.readUnifiedProgressEnvelope();
-    if (selected && selected.source === "unavailable") return false;
-    const previous = selected ? selected.envelope : null;
+    if (selected && ["unavailable", "invalid"].includes(selected.source)) return false;
+    const previous = selected && selected.envelope ? selected.envelope : null;
     if (previous && previous.revision >= Number.MAX_SAFE_INTEGER) {
       // Do not wrap a monotonic revision counter and make new data appear older.
       return false;
@@ -2482,7 +2489,11 @@ class Remix2048Web {
       this.toast("Progress storage could not be read. The pending round was kept for recovery.");
       return false;
     }
-    const legacy = selected ? null : this.buildLegacyProgressPayload();
+    if (selected && selected.source === "invalid") {
+      this.toast("Both canonical progress copies are invalid. Legacy data is available only for manual recovery; the pending round was kept unchanged.");
+      return false;
+    }
+    const legacy = !selected || selected.source === "empty" ? this.buildLegacyProgressPayload() : null;
     if (!selected && !legacy) {
       this.toast("Legacy progress could not be read. The pending round was kept for recovery.");
       return false;
