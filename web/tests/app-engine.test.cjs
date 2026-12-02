@@ -4691,3 +4691,18 @@ test("save backup import reports when a persistent rollback write failure preven
   assert.equal(sandbox.localStorage.values.get(keys[3]), initial.get(keys[3]));
   assert.match(game.refs.saveImportStatus.textContent, /attempted to restore/i);
 });
+
+
+test("save backup export refuses to hide damaged canonical progress behind an empty legacy fallback", () => {
+  const values = new Map([
+    ["remix2048_progress_v2", "{broken-primary"],
+    ["remix2048_progress_v2_backup", "{broken-backup"]
+  ]);
+  const game = makeBackupTestGame(values);
+  assert.throws(
+    () => game.createSaveBackupPayload(),
+    /Existing personal progress copies are invalid/
+  );
+  assert.equal(values.get("remix2048_progress_v2"), "{broken-primary");
+  assert.equal(values.get("remix2048_progress_v2_backup"), "{broken-backup");
+});
