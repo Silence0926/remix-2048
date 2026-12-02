@@ -1919,6 +1919,39 @@ test("unified progression stores a checksummed single-key snapshot and increment
   assert.equal(envelope.revision, 2);
 });
 
+test("first canonical progression commit seeds a verified backup for primary-corruption recovery", () => {
+  const values = new Map();
+  const game = Object.create(Game.prototype);
+  game.getAchievementDefinitions = () => [{ id: "first-round" }];
+  game.storageGet = (key) => {
+    game.lastStorageReadSucceeded = true;
+    return values.has(key) ? values.get(key) : null;
+  };
+  game.storageSet = (key, value) => { values.set(key, String(value)); return true; };
+  const payload = {
+    stats: { games: 1, totalMoves: 3, bestScore: 64, bestTile: 8, totalScore: 64, bestCombo: 1, totalMerges: 2 },
+    history: [],
+    achievements: ["first-round"],
+    completedRoundIds: ["first-commit-round"]
+  };
+
+  assert.equal(game.commitUnifiedProgress(payload), true);
+  const primaryRaw = values.get("remix2048_progress_v2");
+  assert.ok(primaryRaw);
+  assert.equal(values.get("remix2048_progress_v2_backup"), primaryRaw);
+  assert.equal(game.parseUnifiedProgress(primaryRaw).revision, 1);
+
+  values.set("remix2048_progress_v2", "{corrupt-primary");
+  const selected = game.readUnifiedProgressEnvelope();
+  assert.equal(selected.source, "backup");
+  assert.equal(selected.envelope.revision, 1);
+  assert.equal(game.readUnifiedProgress().stats.games, 1);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(game.readUnifiedProgress().completedRoundIds)),
+    ["first-commit-round"]
+  );
+});
+
 test("unified progression rejects a checksum mismatch and falls back to legacy data", () => {
   const legacy = { games: 3, totalMoves: 8, bestScore: 64, bestTile: 16, totalScore: 120, bestCombo: 2, totalMerges: 4 };
   const values = new Map([
@@ -1932,7 +1965,7 @@ test("unified progression rejects a checksum mismatch and falls back to legacy d
   assert.equal(game.getLocalStats().bestScore, 64);
 });
 
-test("unified progression primary commit remains authoritative when legacy mirrors fail", () => {
+test("unified progression primary commit remains authoritative when backup seeding and legacy mirrors fail", () => {
   const values = new Map();
   const game = Object.create(Game.prototype);
   game.storageGet = (key) => values.has(key) ? values.get(key) : null;
@@ -1949,6 +1982,7 @@ test("unified progression primary commit remains authoritative when legacy mirro
     completedRoundIds: []
   };
   assert.equal(game.commitUnifiedProgress(payload), true);
+  assert.equal(values.has("remix2048_progress_v2_backup"), false, "backup failure does not invalidate the primary commit");
   assert.equal(game.readUnifiedProgress().stats.games, 1);
 });
 
