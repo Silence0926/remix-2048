@@ -36,3 +36,10 @@ This is a browser-level API failure simulation, not a claim that the test exhaus
 
 - Test commit: \`08bb5a29c28a1eca1bf12a3be401f86a9e72b93b\`.
 - CI validation: pending.
+
+### First browser run: animation timing correction
+
+The first Chromium run reached the quota-failure scenario but did not register the second move because the test attempted input while the first move's animation lock was still active. The failure was in test sequencing, not storage handling. The test now waits for the first move animation window to finish before enabling the simulated quota failure and issuing the next move.
+
+- Timing correction commit: `f463708a00418da7453125a4632e9ee9dcbff346`.
+- CI validation: pending.
