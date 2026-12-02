@@ -74,7 +74,7 @@ function createApplicationUpdateServer() {
   };
 }
 
-test("the actual game reloads after a real v44-to-v45 worker update and restores the active round", async ({ browser }) => {
+test("the actual game reloads after a real v46-to-v46 worker update and restores the active round", async ({ browser }) => {
   const fixture = createApplicationUpdateServer();
   await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
   const address = fixture.server.address();
@@ -142,7 +142,7 @@ test("the actual game reloads after a real v44-to-v45 worker update and restores
 
     await expect.poll(async () => {
       const names = await page.evaluate(() => caches.keys());
-      return names.includes("remix2048-web-v45") && !names.includes("remix2048-web-v44");
+      return names.includes("remix2048-web-v46") && !names.includes("remix2048-web-v46");
     }).toBe(true);
   } finally {
     await context.close();
@@ -151,7 +151,7 @@ test("the actual game reloads after a real v44-to-v45 worker update and restores
 });
 
 
-test("a failed application update keeps v44 active and retries cleanly when the app shell recovers", async ({ browser }) => {
+test("a failed application update keeps v46 active and retries cleanly when the app shell recovers", async ({ browser }) => {
   const fixture = createApplicationUpdateServer();
   await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
   const address = fixture.server.address();
@@ -210,8 +210,8 @@ test("a failed application update keeps v44 active and retries cleanly when the 
     }));
     expect(afterFailure.controller).toBeTruthy();
     expect(afterFailure.activeState).toBe("activated");
-    expect(afterFailure.cacheNames).toContain("remix2048-web-v44");
-    expect(afterFailure.cacheNames).not.toContain("remix2048-web-v45");
+    expect(afterFailure.cacheNames).toContain("remix2048-web-v46");
+    expect(afterFailure.cacheNames).not.toContain("remix2048-web-v46");
     await expect(page.locator("#steps")).toHaveText("1");
     const boardAfterFailure = await page.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
     expect(boardAfterFailure).toEqual(boardBefore);
@@ -230,7 +230,7 @@ test("a failed application update keeps v44 active and retries cleanly when the 
     expect(boardAfterRecovery).toEqual(boardBefore);
     await expect.poll(async () => {
       const names = await page.evaluate(() => caches.keys());
-      return names.includes("remix2048-web-v45") && !names.includes("remix2048-web-v44");
+      return names.includes("remix2048-web-v46") && !names.includes("remix2048-web-v46");
     }).toBe(true);
   } finally {
     await context.close();
@@ -239,7 +239,7 @@ test("a failed application update keeps v44 active and retries cleanly when the 
 });
 
 
-test("an offline update check keeps v44 playable and a later online retry upgrades the recovered round", async ({ browser }) => {
+test("an offline update check keeps v46 playable and a later online retry upgrades the recovered round", async ({ browser }) => {
   const fixture = createApplicationUpdateServer();
   await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
   const address = fixture.server.address();
@@ -313,8 +313,8 @@ test("an offline update check keeps v44 playable and a later online retry upgrad
     });
     expect(oldWorkerStillActive.active).toBe("activated");
     expect(oldWorkerStillActive.controller).toBeTruthy();
-    expect(oldWorkerStillActive.controllerCacheName).toBe("remix2048-web-v44");
-    expect(oldWorkerStillActive.caches).toContain("remix2048-web-v44");
+    expect(oldWorkerStillActive.controllerCacheName).toBe("remix2048-web-v46");
+    expect(oldWorkerStillActive.caches).toContain("remix2048-web-v46");
     expect(oldWorkerStillActive.activeSession.state.stepsTaken).toBe(savedSessionBeforeOffline.state.stepsTaken);
     expect(oldWorkerStillActive.activeSession.state.grid).toEqual(savedSessionBeforeOffline.state.grid);
 
@@ -332,7 +332,7 @@ test("an offline update check keeps v44 playable and a later online retry upgrad
     expect(onlineBoard).toEqual(boardBefore);
     await expect.poll(async () => {
       const names = await page.evaluate(() => caches.keys());
-      return names.includes("remix2048-web-v45") && !names.includes("remix2048-web-v44");
+      return names.includes("remix2048-web-v46") && !names.includes("remix2048-web-v46");
     }).toBe(true);
   } finally {
     await context.setOffline(false);
@@ -342,7 +342,7 @@ test("an offline update check keeps v44 playable and a later online retry upgrad
 });
 
 
-test("the actual game preserves one writable owner when two tabs update to v45 simultaneously", async ({ browser }) => {
+test("the actual game preserves one writable owner when two tabs update to v46 simultaneously", async ({ browser }) => {
   const fixture = createApplicationUpdateServer();
   await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
   const address = fixture.server.address();
@@ -410,7 +410,7 @@ test("the actual game preserves one writable owner when two tabs update to v45 s
         controller.postMessage("PHASE76_GET_CACHE_NAME", [channel.port2]);
       })
     )));
-    expect(controllerVersions).toEqual(["remix2048-web-v45", "remix2048-web-v45"]);
+    expect(controllerVersions).toEqual(["remix2048-web-v46", "remix2048-web-v46"]);
   } finally {
     await context.close();
     await new Promise(resolve => fixture.server.close(resolve));
@@ -662,6 +662,100 @@ test("a cleared local origin save starts a clean round without claiming recovery
     });
     expect(newSession).not.toBeNull();
     expect(newSession.state.stepsTaken).toBe(0);
+  } finally {
+    await context.close();
+    await new Promise(resolve => fixture.server.close(resolve));
+  }
+});
+
+
+test("a portable save backup exports the active round and can restore it after confirmation", async ({ browser }) => {
+  const fixture = createApplicationUpdateServer();
+  await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
+  const origin = "http://127.0.0.1:" + fixture.server.address().port;
+  const context = await browser.newContext({ acceptDownloads: true });
+
+  try {
+    const page = await context.newPage();
+    await page.goto(origin + "/");
+    await expect(page.locator("#pauseBtn")).toBeEnabled();
+    for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
+      await page.keyboard.press(direction);
+      if (await page.locator("#steps").evaluate(node => Number(node.textContent) > 0)) break;
+    }
+    await expect(page.locator("#steps")).toHaveText("1");
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.locator("#saveExportBtn").click();
+    const download = await downloadPromise;
+    const backupText = fs.readFileSync(await download.path(), "utf8");
+    const backup = JSON.parse(backupText);
+    expect(backup.format).toBe("remix2048-save-backup");
+    expect(backup.schemaVersion).toBe(1);
+    expect(backup.activeSession.state.stepsTaken).toBe(1);
+    expect(backup.progression.data.stats).toBeTruthy();
+
+    for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
+      await page.keyboard.press(direction);
+      if (await page.locator("#steps").evaluate(node => Number(node.textContent) > 1)) break;
+    }
+    await expect(page.locator("#steps")).toHaveText("2");
+    page.once("dialog", dialog => dialog.accept());
+    const navigation = page.waitForNavigation({ waitUntil: "domcontentloaded" });
+    await page.locator("#saveImportInput").setInputFiles({
+      name: "portable-save.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(backupText)
+    });
+    await navigation;
+    await expect(page.locator("#steps")).toHaveText("1");
+    await expect(page.locator("#pauseBtn")).toHaveText("Resume");
+    await expect(page.locator("#toast")).toContainText("previous round has been restored");
+  } finally {
+    await context.close();
+    await new Promise(resolve => fixture.server.close(resolve));
+  }
+});
+
+test("a corrupt portable backup is rejected without replacing the current round", async ({ browser }) => {
+  const fixture = createApplicationUpdateServer();
+  await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
+  const origin = "http://127.0.0.1:" + fixture.server.address().port;
+  const context = await browser.newContext();
+
+  try {
+    const page = await context.newPage();
+    await page.goto(origin + "/");
+    await expect(page.locator("#pauseBtn")).toBeEnabled();
+    for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
+      await page.keyboard.press(direction);
+      if (await page.locator("#steps").evaluate(node => Number(node.textContent) > 0)) break;
+    }
+    await expect(page.locator("#steps")).toHaveText("1");
+    const before = await page.evaluate(() => ({
+      active: localStorage.getItem("remix2048_active_session_v1"),
+      progress: localStorage.getItem("remix2048_progress_v2")
+    }));
+    const corrupt = JSON.stringify({
+      format: "remix2048-save-backup",
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      activeSession: null,
+      progression: {},
+      checksum: "00000000"
+    });
+    await page.locator("#saveImportInput").setInputFiles({
+      name: "corrupt-save.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(corrupt)
+    });
+    await expect(page.locator("#saveImportStatus")).toContainText("invalid, corrupted");
+    await expect(page.locator("#steps")).toHaveText("1");
+    const after = await page.evaluate(() => ({
+      active: localStorage.getItem("remix2048_active_session_v1"),
+      progress: localStorage.getItem("remix2048_progress_v2")
+    }));
+    expect(after).toEqual(before);
   } finally {
     await context.close();
     await new Promise(resolve => fixture.server.close(resolve));
