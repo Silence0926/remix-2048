@@ -2635,8 +2635,8 @@ class Remix2048Web {
         legacy.stats.bestTile || legacy.history.length || legacy.achievements.length
       ));
       message = hasLegacyReference
-        ? "Recovery reference only: the canonical save copies are damaged. The progress shown below comes from older compatibility data and may be incomplete or out of date. It is read-only; import a validated backup to restore a trusted save."
-        : "Save recovery needed: the canonical save copies are damaged and no older progress reference was found. Current progress cannot be verified. Import a validated backup to recover.";
+        ? "Recovery reference only: the canonical save copies are damaged. The progress shown below comes from older compatibility data and may be incomplete or out of date. It is read-only. Open Local save protection below to import a validated backup and restore a trusted save."
+        : "Save recovery needed: the canonical save copies are damaged and no older progress reference was found. Current progress cannot be verified. Open Local save protection below to import a validated backup.";
     } else if (selected.source === "unavailable") {
       state = "unavailable";
       message = "Storage unavailable: the browser could not read the local save safely. Progress cannot be verified or updated until storage access is restored.";
