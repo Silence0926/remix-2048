@@ -617,3 +617,41 @@ test("missing StorageManager support is disclosed without blocking the game", as
     await new Promise(resolve => fixture.server.close(resolve));
   }
 });
+
+
+test("a cleared local origin save starts a clean round without claiming recovery", async ({ browser }) => {
+  const fixture = createApplicationUpdateServer();
+  await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
+  const origin = "http://127.0.0.1:" + fixture.server.address().port;
+  const context = await browser.newContext();
+
+  try {
+    const page = await context.newPage();
+    await page.goto(origin + "/");
+    await expect(page.locator("#pauseBtn")).toBeEnabled();
+    for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
+      await page.keyboard.press(direction);
+      if (await page.locator("#steps").evaluate(node => Number(node.textContent) > 0)) break;
+    }
+    await expect(page.locator("#steps")).toHaveText("1");
+    await expect.poll(() => page.evaluate(() =>
+      Boolean(localStorage.getItem("remix2048_active_session_v1"))
+    )).toBe(true);
+
+    await page.evaluate(() => localStorage.clear());
+    await page.reload({ waitUntil: "domcontentloaded" });
+
+    await expect(page.locator("#steps")).toHaveText("0");
+    await expect(page.locator("#pauseBtn")).toBeEnabled();
+    await expect(page.locator("#toast")).not.toContainText("restored");
+    const newSession = await page.evaluate(() => {
+      const raw = localStorage.getItem("remix2048_active_session_v1");
+      return raw ? JSON.parse(raw) : null;
+    });
+    expect(newSession).not.toBeNull();
+    expect(newSession.state.stepsTaken).toBe(0);
+  } finally {
+    await context.close();
+    await new Promise(resolve => fixture.server.close(resolve));
+  }
+});
