@@ -1,6 +1,6 @@
 # Phase 81 — Local Save Export and Import
 
-**Status:** Implementation committed; automated validation in progress.
+**Status:** Implemented and validated by the latest branch CI checks.
 
 ## Objective
 
@@ -40,6 +40,14 @@ The inner active-session and progression checksums remain intact. Export selects
 - Legacy statistics/history/achievement/best-score keys are updated as compatibility mirrors only; the unified envelope remains canonical.
 - The existing startup recovery flow restores an imported active round paused and applies Timed-mode elapsed-time rules.
 
+## Browser lifecycle regression found and fixed
+
+The first end-to-end restore test exposed a real ordering defect: after import wrote the selected backup, the outgoing page's `pagehide` handler persisted the old in-memory round over the imported data immediately before reload.
+
+The import flow now enters an explicit import-in-progress state before reloading. While that state is active, session mutation and outgoing-page persistence are blocked; the owner-release path still runs. The UI announces that the backup has been restored and the page is reloading. This protects the imported bytes from the outgoing document's lifecycle save.
+
+This was an application lifecycle bug, not a flaky assertion. The browser acceptance test now verifies that a downloaded backup can be imported, survives reload, and restores the prior round paused. Corrupt-file rejection is also covered.
+
 ## Limitations
 
 - The checksum detects accidental corruption; it is not a cryptographic signature and does not prove who created the file.
@@ -51,4 +59,12 @@ The inner active-session and progression checksums remain intact. Export selects
 
 ## Validation
 
-Automated coverage added for package creation, checksum/version rejection, safe canonical replacement, invalid-import preservation, pending-completion refusal, browser download, confirmed restore/reload, and corrupt-file rejection. CI results will be recorded after the current branch checks complete.
+Latest Phase 81 CI checks completed successfully:
+
+- Node.js regression suite: [run 46824662943](https://github.com/Silence0926/remix-2048/actions/runs/46824662943) — passed.
+- Chromium browser acceptance: [run 46824663073](https://github.com/Silence0926/remix-2048/actions/runs/46824663073) — passed, including export, confirmed import, reload/restore and corrupt-file rejection.
+- Cross-browser compatibility: [run 46824662985](https://github.com/Silence0926/remix-2048/actions/runs/46824662985) — Chromium, Firefox and WebKit all passed.
+
+These are automated CI/browser tests. They do not constitute physical-device, mobile Safari/iOS, screen-reader, or real-world storage-eviction testing. The cross-browser suite is a compatibility smoke matrix, not a claim that every platform-specific storage lifecycle is covered.
+
+No production deployment or PR merge was performed.
