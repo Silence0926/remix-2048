@@ -504,6 +504,13 @@ test("a real same-origin back navigation restores the round from BFCache and rea
     });
   });
 
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Page.enable");
+  let bfcacheNotUsed = null;
+  cdp.on("Page.backForwardCacheNotUsed", (event) => {
+    bfcacheNotUsed = event;
+  });
+
   await page.goto("/tests/fixtures/bfcache-target.html");
   await expect(page.getByRole("heading", { name: "BFCache test destination" })).toBeVisible();
   await page.goBack();
@@ -519,7 +526,10 @@ test("a real same-origin back navigation restores the round from BFCache and rea
   });
   expect(
     restorationDiagnostics.lifecycleEvents?.pageshow.at(-1)?.persisted,
-    `BFCache restoration diagnostics: ${JSON.stringify(restorationDiagnostics)}`
+    `BFCache restoration diagnostics: ${JSON.stringify({
+      ...restorationDiagnostics,
+      cdpNotRestored: bfcacheNotUsed
+    })}`
   ).toBe(true);
   await expect.poll(() => page.locator("#pauseBtn").isEnabled()).toBe(true);
   await expect(page.locator("#steps")).toHaveText("1");
