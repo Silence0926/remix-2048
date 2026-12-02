@@ -48,12 +48,14 @@ The runtime should distinguish at least these states:
 
 - `empty`: both canonical slots are genuinely absent; legacy migration is allowed.
 - `primary` / `backup`: a valid canonical envelope was selected.
-- `invalid`: one or more canonical slots contain data, but no valid canonical envelope exists; legacy fallback and automatic migration must be blocked.
+- `invalid`: one or more canonical slots contain data, but no valid canonical envelope exists; legacy data may be exposed only as explicitly degraded salvage/read-only information, never treated as authoritative current progress or used for automatic migration/commit.
 - `unavailable`: a canonical storage read failed; mutation and fallback must be blocked.
+
+This preserves the existing salvage value of legacy mirrors while preventing them from silently replacing damaged canonical data. The damaged canonical bytes should remain untouched for diagnosis or manual recovery.
 
 Before changing runtime behavior, add focused regression coverage for:
 
-1. Both canonical copies corrupt while legacy mirrors contain older valid data: reads must not present the legacy values as current canonical progress.
+1. Both canonical copies corrupt while legacy mirrors contain older valid data: legacy values may be surfaced as degraded salvage, but must not be labelled or treated as current canonical progress.
 2. Both canonical copies corrupt with a pending completion journal: recovery must remain blocked and must not overwrite the damaged copies using stale legacy mirrors.
 3. One corrupt canonical slot plus one genuinely absent slot: the result must not be mistaken for a legacy-only profile.
 4. A genuinely empty canonical store with legacy-only data: lazy migration must continue to work.
