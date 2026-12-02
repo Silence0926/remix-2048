@@ -3021,7 +3021,7 @@ test("Phase 38: checksum-corrupt primary falls back to a valid backup for duplic
   assert.equal(game.parseUnifiedProgress(values.get("remix2048_progress_v2_backup")).revision, 11);
 });
 
-test("Phase 38: two corrupt canonical copies recover from legacy mirrors without dropping history bounds", () => {
+test("Phase 38: two corrupt canonical copies preserve legacy salvage but block automatic migration", () => {
   const legacyHistory = Array.from({ length: 25 }, (_, index) => ({
     at: "2026-11-" + String(29 - Math.floor(index / 24)).padStart(2, "0") + "T10:00:00.000Z",
     score: index,
@@ -3045,15 +3045,15 @@ test("Phase 38: two corrupt canonical copies recover from legacy mirrors without
     ["remix2048_pending_completion_v1", JSON.stringify(makePhase38Completion("legacy-recovery", 50))]
   ]);
 
-  assert.equal(game.recoverPendingRoundCompletion(), true);
-  const progress = game.readUnifiedProgress();
-  assert.equal(progress.stats.games, 8);
-  assert.equal(progress.stats.totalMoves, 73);
-  assert.equal(progress.history.length, 20);
-  assert.equal(progress.history[0].score, 50);
-  assert.equal(progress.completedRoundIds.includes("legacy-recovery"), true);
-  assert.equal(JSON.parse(values.get("remix2048_progress_v2")).revision, 1);
-  assert.equal(values.has("remix2048_pending_completion_v1"), false);
+  const originalPrimary = values.get("remix2048_progress_v2");
+  const originalBackup = values.get("remix2048_progress_v2_backup");
+  const originalJournal = values.get("remix2048_pending_completion_v1");
+  assert.equal(game.readUnifiedProgressEnvelope().source, "invalid");
+  assert.equal(game.getLocalStats().games, 7, "legacy statistics remain available as degraded salvage");
+  assert.equal(game.recoverPendingRoundCompletion(), false);
+  assert.equal(values.get("remix2048_progress_v2"), originalPrimary);
+  assert.equal(values.get("remix2048_progress_v2_backup"), originalBackup);
+  assert.equal(values.get("remix2048_pending_completion_v1"), originalJournal);
 });
 
 test("Phase 38: simultaneous canonical read failures preserve the journal and all active saves", () => {
@@ -4967,7 +4967,7 @@ test("Phase 90: first completed round migrates legacy progress into a v3 canonic
   ]);
   game.getAchievementDefinitions = () => [{ id: "first-round", unlocked: (stats) => stats.games >= 1 }];
 
-  assert.equal(game.readUnifiedProgressEnvelope(), null, "legacy-only profile has not been eagerly rewritten");
+  assert.equal(game.readUnifiedProgressEnvelope().source, "empty", "legacy-only profile has no canonical copies and has not been eagerly rewritten");
   assert.equal(game.getLocalStats().games, 4, "legacy statistics remain readable before migration");
   assert.equal(values.has("remix2048_progress_v2"), false);
 
