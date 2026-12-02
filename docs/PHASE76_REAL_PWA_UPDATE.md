@@ -217,3 +217,10 @@ This test is specifically intended to detect multi-tab ownership races or duplic
 
 - Test commit: `c439b7efbd225aa11162406522bf8a4f7e7c3e09`.
 - CI validation: pending.
+
+### Actual multi-tab test assertion correction
+
+The first Phase 76-E Chromium run reached the intended observer state, but the test expected the initial notice wording. The app had already completed its live-preview handshake and correctly changed the notice to `Live preview: another tab controls this game. This tab is read-only.`. The assertion has been aligned with that established runtime state; no application behavior or ownership protection was changed.
+
+- Assertion correction commit: `813519be92be6151affb132145aba6d637fd9267`.
+- CI validation: pending.
