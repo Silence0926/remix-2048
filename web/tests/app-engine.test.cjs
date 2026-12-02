@@ -4470,12 +4470,12 @@ test("save backup import replaces canonical progress and active-round copies", (
 });
 
 test("invalid save backup import leaves all existing canonical saves untouched", () => {
+  const backup = makeBackupTestGame().createSaveBackupPayload();
   const game = makeBackupTestGame(new Map([
     ["remix2048_active_session_v1", "existing-round"],
     ["remix2048_progress_v2", "existing-progress"]
   ]));
   const before = new Map(sandbox.localStorage.values);
-  const backup = game.createSaveBackupPayload();
   backup.checksum = "00000000";
   assert.equal(game.importSaveBackup(backup), false);
   assert.deepEqual(Array.from(sandbox.localStorage.values.entries()), Array.from(before.entries()));
