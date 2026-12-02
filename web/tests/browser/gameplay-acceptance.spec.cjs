@@ -484,7 +484,7 @@ test("Timed mode persists on freeze and reconciles the absolute deadline on resu
   await expect(page.locator("#modeStatus")).toContainText("Time Left: 112s");
 });
 
-test("simulated BFCache pagehide/pageshow events reacquire ownership without resetting the active round", async ({ page }) => {
+test("a real same-origin back navigation restores the round from BFCache and reacquires ownership", async ({ page }) => {
   for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
     await page.keyboard.press(direction);
     if (await page.locator("#steps").evaluate((node) => Number(node.textContent) > 0)) break;
@@ -494,14 +494,32 @@ test("simulated BFCache pagehide/pageshow events reacquire ownership without res
     cells.map((cell) => cell.textContent)
   );
 
-  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
-  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await page.evaluate(() => {
+    window.__remixLifecycleEvents = { pagehide: [], pageshow: [] };
+    window.addEventListener("pagehide", (event) => {
+      window.__remixLifecycleEvents.pagehide.push({ persisted: event.persisted });
+    });
+    window.addEventListener("pageshow", (event) => {
+      window.__remixLifecycleEvents.pageshow.push({ persisted: event.persisted });
+    });
+  });
 
-  await expect(page.locator("#pauseBtn")).toBeEnabled();
+  await page.goto("/tests/fixtures/bfcache-target.html");
+  await expect(page.getByRole("heading", { name: "BFCache test destination" })).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("#pauseBtn")).toBeVisible();
+
+  await expect.poll(() => page.evaluate(() =>
+    window.__remixLifecycleEvents?.pageshow.at(-1)?.persisted === true
+  )).toBe(true);
+  await expect.poll(() => page.locator("#pauseBtn").isEnabled()).toBe(true);
   await expect(page.locator("#steps")).toHaveText("1");
   const boardAfter = await page.locator("#board .cell").evaluateAll((cells) =>
     cells.map((cell) => cell.textContent)
   );
   expect(boardAfter).toEqual(boardBefore);
+  expect(await page.evaluate(() =>
+    window.__remixLifecycleEvents.pagehide.some((event) => event.persisted === true)
+  )).toBe(true);
   await expect(page.locator(".session-ownership-notice")).toHaveCount(0);
 });
