@@ -594,3 +594,26 @@ test("storage protection API failures and missing capabilities degrade gracefull
     await new Promise(resolve => fixture.server.close(resolve));
   }
 });
+
+
+test("missing StorageManager support is disclosed without blocking the game", async ({ browser }) => {
+  const fixture = createApplicationUpdateServer();
+  await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
+  const origin = "http://127.0.0.1:" + fixture.server.address().port;
+  const context = await browser.newContext();
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "storage", { configurable: true, value: undefined });
+  });
+
+  try {
+    const page = await context.newPage();
+    await page.goto(origin + "/");
+    await page.locator(".storage-protection summary").click();
+    await expect(page.locator("#storageProtectStatus")).toContainText("does not expose storage persistence controls");
+    await expect(page.locator("#storageProtectBtn")).toBeDisabled();
+    await expect(page.locator("#pauseBtn")).toBeEnabled();
+  } finally {
+    await context.close();
+    await new Promise(resolve => fixture.server.close(resolve));
+  }
+});
