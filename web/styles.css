@@ -744,3 +744,12 @@ input:focus-visible {
     margin-left:auto;
   }
 }
+
+
+.save-backup-tools { margin-top:15px;padding-top:13px;border-top:1px solid var(--line); }
+.save-backup-tools h3 { margin:0;font-family:"Fredoka",sans-serif;font-size:.9rem;color:var(--ink); }
+.save-backup-tools > p { max-width:680px;margin:6px 0 11px;line-height:1.55;color:var(--ink-soft); }
+.save-backup-actions { display:flex;align-items:center;gap:9px;flex-wrap:wrap; }
+.save-import-label { display:inline-flex;align-items:center;cursor:pointer; }
+.save-import-label:focus-within,.save-import-label:focus-visible { outline:3px solid var(--focus);outline-offset:3px; }
+.save-backup-status { display:block;margin-top:9px;line-height:1.5;color:var(--ink-soft); }
