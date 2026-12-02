@@ -117,3 +117,17 @@ The notice is rendered from the canonical envelope selection result, not inferre
 - Phase 91: Node.js 258/258 passed; Chromium Acceptance passed; Chromium, Firefox, and WebKit compatibility jobs all passed.
 - Phase 92 baseline runtime/test commit: Node.js 261/261 passed; Chromium Acceptance passed; Chromium, Firefox, and WebKit compatibility jobs all passed.
 - Follow-up tests cover canonical precedence, explicit import over damaged copies, revision continuity, and UI disclosure of damaged-save salvage / unavailable storage / legacy-only migration. The subsequent backup-state styling fix is covered by a dedicated regression test. On commit `89159ade6e67aef51019dc2597f3b22b2a533f3c`, Node.js passed **268/268**, Chromium Acceptance passed **34/34**, and Chromium + WebKit compatibility smoke tests passed. Firefox's job remains in dependency installation and its smoke test has not started; no Firefox result is claimed for this commit. The preceding commit `c85fa3cd6ce5c54b8fa197532d5de984a0fcfc40` had all three browser smoke jobs pass.
+
+### Latest verification — 2026-12-02 (commit e615e5e1745f39d11b9638cd595d0dc6eec781a4)
+
+The latest Phase 92 runtime, UI, and browser-test changes were verified by the following GitHub Actions runs:
+
+- Web Game Logic Tests (run [46861339820](https://github.com/Silence0926/remix-2048/actions/runs/46861339820)): **268 passed, 0 failed**.
+- Chromium Browser Acceptance (run [46861339914](https://github.com/Silence0926/remix-2048/actions/runs/46861339914)): **35 passed, 0 failed**.
+- Cross-browser compatibility (run [46861339751](https://github.com/Silence0926/remix-2048/actions/runs/46861339751)): **Chromium passed, Firefox passed, WebKit passed**.
+
+The new browser acceptance case seeds malformed Primary and Backup canonical slots alongside legacy mirrors, reloads the application, and verifies that the recovery notice is visible, labels legacy data read-only, points to the Local save protection import area, keeps the portable JSON import input available, and leaves both malformed canonical slots unchanged. Legacy statistics remain displayable as salvage references; they are not silently promoted into canonical progress.
+
+The PWA update acceptance test now initiates one origin-wide Service Worker update check and continues to verify that both controlled tabs receive the updated worker. This removes redundant concurrent update checks while retaining the two-tab coverage.
+
+These results are automated CI evidence for the exact commit above. They do not constitute physical-device testing, manual accessibility review, or production deployment.
