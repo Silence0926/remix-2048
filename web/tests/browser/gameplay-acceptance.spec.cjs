@@ -420,6 +420,12 @@ test("cached app shell reloads and remains playable while offline", async ({ pag
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.locator("#board .cell")).toHaveCount(16);
     await expect(page.locator("#themeBtn")).toBeVisible();
+
+    for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
+      await page.keyboard.press(direction);
+      if (await page.locator("#steps").evaluate((node) => Number(node.textContent) > 0)) break;
+    }
+    await expect(page.locator("#steps")).toHaveText("1");
   } finally {
     await context.setOffline(false);
   }
