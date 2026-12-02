@@ -2614,7 +2614,16 @@ class Remix2048Web {
 
 function bindServiceWorkerRefresh(serviceWorker, reloadPage) {
   let refreshing = false;
+  // The first controllerchange on an uncontrolled page is the initial install
+  // claiming this client, not an update. Reloading here would immediately pause
+  // a newly-created round during recovery. Only later controller changes need
+  // a reload to adopt a replacement app shell.
+  let initialClaimPending = !serviceWorker.controller;
   serviceWorker.addEventListener("controllerchange", () => {
+    if (initialClaimPending) {
+      initialClaimPending = false;
+      return;
+    }
     if (refreshing) return;
     refreshing = true;
     reloadPage();
