@@ -2346,7 +2346,20 @@ class Remix2048Web {
     };
     // One localStorage key is the commit point. Legacy mirrors are compatibility
     // copies only; readers prefer this canonical envelope whenever it validates.
-    if (!this.storageSet(this.getLocalProgressKey(), JSON.stringify(envelope))) return false;
+    const serializedEnvelope = JSON.stringify(envelope);
+    if (!this.storageSet(this.getLocalProgressKey(), serializedEnvelope)) return false;
+    if (!previous) {
+      // The first canonical commit has no earlier envelope to preserve. Seed an
+      // initial last-known-good copy so a later primary corruption does not rely
+      // solely on best-effort legacy mirrors. This is deliberately best-effort:
+      // the verified primary commit remains authoritative if backup storage fails.
+      if (this.storageSet(this.getLocalProgressBackupKey(), serializedEnvelope)) {
+        const backupReadback = this.storageGet(this.getLocalProgressBackupKey());
+        if (this.lastStorageReadSucceeded === false || backupReadback !== serializedEnvelope) {
+          // Keep the committed primary; a failed backup verification is not a rollback.
+        }
+      }
+    }
     this.storageSet("remix2048_stats_v1", JSON.stringify(payload.stats));
     this.storageSet("remix2048_history_v1", JSON.stringify(payload.history));
     this.storageSet("remix2048_achievements_v1", JSON.stringify(payload.achievements));
