@@ -493,3 +493,104 @@ test("a browser storage quota failure preserves the last verified round and reco
     await new Promise(resolve => fixture.server.close(resolve));
   }
 });
+
+
+test("storage protection is requested only after an explicit click and reports a browser grant", async ({ browser }) => {
+  const fixture = createApplicationUpdateServer();
+  await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
+  const origin = "http://127.0.0.1:" + fixture.server.address().port;
+  const context = await browser.newContext();
+  await context.addInitScript(() => {
+    window.__storagePersisted = false;
+    window.__storagePersistCalls = 0;
+    Object.defineProperty(navigator, "storage", {
+      configurable: true,
+      value: {
+        persisted: async () => window.__storagePersisted,
+        persist: async () => {
+          window.__storagePersistCalls += 1;
+          window.__storagePersisted = true;
+          return true;
+        },
+        estimate: async () => ({ usage: 1024 * 1024, quota: 10 * 1024 * 1024 })
+      }
+    });
+  });
+
+  try {
+    const page = await context.newPage();
+    await page.goto(origin + "/");
+    const panel = page.locator(".storage-protection");
+    await panel.locator("summary").click();
+    await expect(page.locator("#storageProtectStatus")).toContainText("Best-effort storage");
+    await expect(page.locator("#storageEstimateStatus")).toContainText("1.0 MB / 10.0 MB");
+    expect(await page.evaluate(() => window.__storagePersistCalls)).toBe(0);
+
+    await page.locator("#storageProtectBtn").click();
+    await expect(page.locator("#storageProtectStatus")).toContainText("persistent storage for this site");
+    await expect(page.locator("#storageProtectBtn")).toBeDisabled();
+    expect(await page.evaluate(() => window.__storagePersistCalls)).toBe(1);
+  } finally {
+    await context.close();
+    await new Promise(resolve => fixture.server.close(resolve));
+  }
+});
+
+test("storage protection denial is reported without changing or disabling local gameplay", async ({ browser }) => {
+  const fixture = createApplicationUpdateServer();
+  await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
+  const origin = "http://127.0.0.1:" + fixture.server.address().port;
+  const context = await browser.newContext();
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "storage", {
+      configurable: true,
+      value: {
+        persisted: async () => false,
+        persist: async () => false,
+        estimate: async () => ({ usage: 512, quota: 4096 })
+      }
+    });
+  });
+
+  try {
+    const page = await context.newPage();
+    await page.goto(origin + "/");
+    await page.locator(".storage-protection summary").click();
+    await page.locator("#storageProtectBtn").click();
+    await expect(page.locator("#storageProtectStatus")).toContainText("Protection was not granted");
+    await expect(page.locator("#storageProtectBtn")).toBeEnabled();
+    await expect(page.locator("#pauseBtn")).toBeEnabled();
+  } finally {
+    await context.close();
+    await new Promise(resolve => fixture.server.close(resolve));
+  }
+});
+
+test("storage protection API failures and missing capabilities degrade gracefully", async ({ browser }) => {
+  const fixture = createApplicationUpdateServer();
+  await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
+  const origin = "http://127.0.0.1:" + fixture.server.address().port;
+  const context = await browser.newContext();
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "storage", {
+      configurable: true,
+      value: {
+        persisted: async () => { throw new TypeError("Storage status unavailable"); },
+        persist: async () => { throw new TypeError("Storage request unavailable"); }
+      }
+    });
+  });
+
+  try {
+    const page = await context.newPage();
+    await page.goto(origin + "/");
+    await page.locator(".storage-protection summary").click();
+    await expect(page.locator("#storageProtectBtn")).toBeEnabled();
+    await page.locator("#storageProtectBtn").click();
+    await expect(page.locator("#storageProtectStatus")).toContainText("could not complete the storage protection request");
+    await expect(page.locator("#pauseBtn")).toBeEnabled();
+  } finally {
+    await context.close();
+    await new Promise(resolve => fixture.server.close(resolve));
+  }
+});
