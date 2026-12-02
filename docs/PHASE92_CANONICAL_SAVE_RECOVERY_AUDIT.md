@@ -55,25 +55,27 @@ The runtime reader now returns explicit `empty` and `invalid` states in addition
 
 Regression coverage now distinguishes empty and damaged stores, confirms legacy salvage remains readable, blocks a pending completion over two corrupt copies, and verifies first-run migration remains supported. Initial backup seed read-back mismatch and read failure are also covered: the valid Primary commit remains authoritative and is not rolled back.
 
-## Remaining audit work
+## Audit coverage status
 
-The runtime should distinguish at least these states:
+The runtime now distinguishes all required canonical-storage states:
 
 - `empty`: both canonical slots are genuinely absent; legacy migration is allowed.
 - `primary` / `backup`: a valid canonical envelope was selected.
-- `invalid`: one or more canonical slots contain data, but no valid canonical envelope exists; legacy data may be exposed only as explicitly degraded salvage/read-only information, never treated as authoritative current progress or used for automatic migration/commit.
-- `unavailable`: a canonical storage read failed; mutation and fallback must be blocked.
+- `invalid`: one or more canonical slots contain data, but no valid canonical envelope exists; legacy data is exposed only as degraded salvage/read-only information and is never automatically migrated or committed.
+- `unavailable`: a canonical storage read failed; mutation and fallback are blocked.
 
-This preserves the existing salvage value of legacy mirrors while preventing them from silently replacing damaged canonical data. The damaged canonical bytes should remain untouched for diagnosis or manual recovery.
+This preserves the salvage value of legacy mirrors while preventing them from silently replacing damaged canonical data. Damaged canonical bytes remain untouched unless the user explicitly imports a validated backup.
 
-Follow-up regression coverage added on the Phase 92 branch:
+Regression coverage on the Phase 92 branch verifies:
 
-1. Valid canonical data with stale or higher-looking legacy mirrors remains authoritative for statistics, history, and achievements. The explicit legacy best-score compatibility rule remains separately covered by Phase 67 tests.
-2. Valid backup recovery when Primary is corrupt, and valid Primary selection when Backup is corrupt, remain covered by the existing canonical selection tests.
+1. Valid canonical data remains authoritative over stale or higher-looking legacy mirrors for statistics, history, and achievements. The explicit legacy best-score compatibility rule remains separately covered by Phase 67 tests.
+2. Valid Backup recovery when Primary is corrupt, and valid Primary selection when Backup is corrupt.
 3. Explicit portable import over two invalid canonical copies replaces both with the same validated envelope.
-4. A legacy migration → portable import → normal completion sequence verifies revisions advance 1 → 2 → 3 and the previous verified revision remains in Backup.
+4. A legacy migration → portable import → normal completion sequence advances revisions 1 → 2 → 3 and preserves the previous verified revision in Backup.
+5. The browser recovery notice identifies degraded legacy data as read-only and points to the portable import controls.
+6. The real browser file-input flow rejects an invalid backup payload and leaves both damaged canonical slots unchanged.
 
-These follow-up tests were committed separately and their CI result is tracked below.
+The automated CI results for the latest tested code commit are recorded below. A successful valid-backup import is covered by unit tests; the browser-level flow currently covers invalid-backup rejection, not a complete valid-file import interaction.
 
 
 
