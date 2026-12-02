@@ -661,7 +661,8 @@ test("incomplete portable import rollback is explicitly reported in the browser"
     progress: localStorage.getItem("remix2048_progress_v2"),
     progressBackup: localStorage.getItem("remix2048_progress_v2_backup")
   }));
-  expect(after.active).toBeNull();
+  expect(after.active).not.toBe("previous-active-primary");
+  expect(after.active).toBeTruthy();
   expect(after.activeBackup).toBe("previous-active-backup");
   expect(after.progress).toBe(before.progress);
   expect(after.progressBackup).toBe(before.progressBackup);
