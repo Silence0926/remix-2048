@@ -78,3 +78,14 @@ The tests cover app-level timer persistence and recovery, plus the ownership lif
 An experimental same-origin back-navigation test was attempted. Chromium's DevTools Protocol reported `BackForwardCacheDisabled`, `BackForwardCacheDisabledByCommandLine`, and `BackForwardCacheDisabledForDelegate`. This is consistent with Playwright's documented behavior: Playwright disables BFCache by default, and explicitly enabling it still does not make BFCache restoration supported through `page.goBack()` / `page.goForward()` because those restores bypass the network navigation events on which Playwright's page state depends ([Playwright Page API — goBack](https://playwright.dev/docs/api/class-page)).
 
 Accordingly, the unsupported real-navigation assertion and its fixture were removed. The deterministic lifecycle-handler simulation remains in CI, clearly labeled as a simulation. A genuine BFCache hit should be checked in a normal browser outside Playwright's navigation harness; it is not marked as passed by CI.
+
+## Phase 74 — Offline gameplay interaction acceptance
+
+The existing offline app-shell browser scenario was strengthened beyond checking that the cached page renders. After confirming the Service Worker controls the page, the test switches the browser context offline, reloads from the cached app shell, resumes the recovered round (reload recovery intentionally pauses interrupted sessions), and performs a valid keyboard move. This verifies that the local game engine remains interactive without network access.
+
+Validation on commit `c3b2b09a467579479087ae10cca2e489905320d6`:
+
+- Chromium browser acceptance: **19 passed, 0 failed** ([run 46809738844](https://github.com/Silence0926/remix-2048/actions/runs/46809738844)).
+- Node.js regression suite: **231 passed, 0 failed** ([run 46809738833](https://github.com/Silence0926/remix-2048/actions/runs/46809738833)).
+
+This validates the cached app shell and offline local gameplay path in Chromium CI. It does not claim that cloud/leaderboard features work offline; network-backed services remain outside the offline gameplay guarantee.
