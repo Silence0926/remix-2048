@@ -4502,6 +4502,7 @@ test("Version 2 portable backups import intact and upgrade to Version 3 without 
     data: legacyData
   };
   source.progression = legacyEnvelope;
+  source.activeSession = makeActiveSession("Timed");
   const { checksum, ...packagePayload } = source;
   source.checksum = sourceGame.checksumProgressPayload(packagePayload);
   assert.equal(sourceGame.validateSaveBackup(source), true);
@@ -4514,6 +4515,11 @@ test("Version 2 portable backups import intact and upgrade to Version 3 without 
   assert.equal(imported.revision, 1);
   assert.equal(imported.data.stats.games, 12);
   assert.equal(imported.data.stats.bestScore, 8192);
+  assert.equal(game.parseActiveSession(game.storageGet(game.getActiveSessionKey())).modeName, "Timed");
+  assert.deepEqual(
+    game.parseActiveSession(game.storageGet(game.getActiveSessionBackupKey())),
+    game.parseActiveSession(game.storageGet(game.getActiveSessionKey()))
+  );
   assert.equal(importedBackup.version, 2);
   assert.deepEqual(imported.data, legacyData);
   assert.deepEqual(game.getLocalPersonalRecords(), game.createEmptyPersonalRecords());
