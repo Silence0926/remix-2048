@@ -11,9 +11,15 @@ The first Phase 72 browser run exposed a lifecycle defect in the Service Worker 
 - Add regression tests for both initial-claim and update paths.
 - Bump the Service Worker cache from v42 to v43 because the app shell runtime changed.
 
-## Validation status
+## Validation results
 
-The fix is committed on `redesign/visual-foundation`. Full Chromium and Node CI results are pending; Phase 72 is not marked complete until both pass on the same final runtime revision.
+All checks passed on runtime/test commit `dad84cb39a5e084f2d926bbc229ff32c92138ebf`:
+
+- Chromium browser acceptance: **16 passed, 0 failed** ([run 46806355525](https://github.com/Silence0926/remix-2048/actions/runs/46806355525)).
+- Node.js regression suite: **231 passed, 0 failed** ([run 46806355530](https://github.com/Silence0926/remix-2048/actions/runs/46806355530)).
+- Both runs completed successfully against the same commit SHA.
+
+Phase 72's Service Worker first-claim regression is verified. The broader Timed-mode lifecycle review continues into the next phase; these results do not claim physical-device or manual visual QA.
 
 ## Scope
 
