@@ -86,9 +86,10 @@ test("a real browser-managed Service Worker update takes over two tabs and prese
     expect(preserved.progress.data.stats.games).toBe(3);
     expect(preserved.progress.data.history).toHaveLength(1);
 
-    const cacheNames = await firstTab.evaluate(() => caches.keys());
-    expect(cacheNames).toContain("phase76-update-fixture-v2");
-    expect(cacheNames).not.toContain("phase76-update-fixture-v1");
+    await expect.poll(async () => {
+      const names = await firstTab.evaluate(() => caches.keys());
+      return names.includes("phase76-update-fixture-v2") && !names.includes("phase76-update-fixture-v1");
+    }).toBe(true);
 
     const secondTabStorage = await secondTab.evaluate(() => ({
       active: JSON.parse(localStorage.getItem("remix2048_active_session_v1")),
