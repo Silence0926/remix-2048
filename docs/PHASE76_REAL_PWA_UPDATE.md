@@ -56,3 +56,28 @@ Correction: the cache assertion now polls until v2 exists and v1 is absent. This
 - Initial Chromium run: 20 passed, 1 failed; failure was the immediate cache-cleanup timing assertion.
 - Corrected test commit: `9b2f88ae5211a1c2196d2844bb4b0b5fcf926e8b`.
 - Rerun status: pending; no pass claim until GitHub Actions completes.
+
+## Phase 76-B — Actual application v44→v45 update scenario
+
+Added `web/tests/browser/application-pwa-update-acceptance.spec.cjs`.
+
+Unlike the isolated lifecycle fixture above, this test serves the repository's actual `web/` application files. Its loopback-only HTTP server dynamically changes only the version constant returned for `/service-worker.js`, while serving the real `index.html`, `app.js`, styles, manifest, and icons from the checked-out application.
+
+Scenario:
+
+1. Start the real game under a test origin with the repository's v44 Service Worker.
+2. Wait for the real app to become controlled and playable.
+3. Make a real keyboard move and capture the rendered board plus active-session storage.
+4. Change the served worker cache namespace to v45 and call the browser's native registration update.
+5. Let the application's actual `controllerchange` listener reload the page.
+6. Verify the real game recovery path restores the same board and move count in its intentionally paused state.
+7. Verify the active-session payload and progression record are unchanged.
+8. Verify the app's v45 cache exists and its v44 cache is eventually removed.
+
+This exercises the application's own reload/recovery code against a browser-managed Worker update. The test server binds only to loopback on an ephemeral port and does not modify the production Worker source or deployment.
+
+- New application-level test commit: `67d343be83d62ae48c59110d578a8552e77c4252`.
+- Cache-migration assertion commit: `c3ecffe30f7b13484a200470addd72aa669815a3`.
+- CI result: pending; do not report as passed until the browser workflow completes.
+
+The existing synthetic controllerchange regression test remains useful for a narrow handler test, but this new test is the stronger end-to-end application update check.
