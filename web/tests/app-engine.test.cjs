@@ -4539,7 +4539,10 @@ test("save backup import rolls back all four canonical slots when any individual
 
     assert.equal(game.importSaveBackup(source), false, failedKey);
     assert.equal(failed, true, failedKey);
-    assert.deepEqual(Array.from(sandbox.localStorage.values.entries()), Array.from(before.entries()), failedKey);
+    assert.equal(sandbox.localStorage.values.size, before.size, failedKey);
+    for (const [key, value] of before) {
+      assert.equal(sandbox.localStorage.values.get(key), value, failedKey + " / " + key);
+    }
   }
 });
 
