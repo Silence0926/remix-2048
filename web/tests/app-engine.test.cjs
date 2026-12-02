@@ -5111,3 +5111,96 @@ test("Phase 90: failed canonical migration write preserves legacy data and keeps
   assert.equal(retry.game.readUnifiedProgress().completedRoundIds.includes(completion.id), true);
   assert.equal(retry.values.has("remix2048_pending_completion_v1"), false);
 });
+
+// Phase 92 follow-up — canonical precedence, explicit damaged-save import, and revision continuity.
+
+test("Phase 92: valid canonical progress remains authoritative over stale legacy mirrors", () => {
+  const { game, values } = makePhase38StressGame();
+  const payload = {
+    stats: { games: 4, totalMoves: 40, bestScore: 512, bestTile: 128, totalScore: 1200, bestCombo: 2, totalMerges: 18 },
+    history: [{ at: "2026-12-01T10:00:00.000Z", score: 512, mode: "Classic", size: 4, moves: 20, highestTile: 128, bestCombo: 2, merges: 8, tasksCompleted: 0 }],
+    achievements: ["canonical-achievement"],
+    completedRoundIds: ["canonical-round"],
+    records: game.createEmptyPersonalRecords()
+  };
+  const envelope = {
+    version: 3, revision: 12,
+    checksum: game.checksumProgressPayload(payload),
+    data: payload
+  };
+  values.set("remix2048_progress_v2", JSON.stringify(envelope));
+  values.set("remix2048_progress_v2_backup", JSON.stringify(envelope));
+  values.set("remix2048_stats_v1", JSON.stringify({
+    games: 999, totalMoves: 9999, bestScore: 999999, bestTile: 2048,
+    totalScore: 999999, bestCombo: 99, totalMerges: 999
+  }));
+  values.set("remix2048_history_v1", JSON.stringify([{ score: 999999 }]));
+  values.set("remix2048_achievements_v1", JSON.stringify(["stale-achievement"]));
+  values.set("remix2048_best", "999999");
+
+  assert.deepEqual(JSON.parse(JSON.stringify(game.getLocalStats())), payload.stats);
+  assert.deepEqual(JSON.parse(JSON.stringify(game.getLocalHistory())), payload.history);
+  assert.deepEqual(Array.from(game.getUnlockedAchievements()), payload.achievements);
+  assert.equal(game.readUnifiedProgressEnvelope().source, "primary");
+});
+
+test("Phase 92: explicit validated portable import can replace damaged canonical copies", () => {
+  const source = makeBackupTestGame().createSaveBackupPayload();
+  source.progression.data.stats.games = 6;
+  source.progression.data.stats.bestScore = 2048;
+  source.progression.checksum = makeBackupTestGame().checksumProgressPayload(source.progression.data);
+  const { checksum, ...unsigned } = source;
+  source.checksum = makeBackupTestGame().checksumProgressPayload(unsigned);
+  assert.equal(makeBackupTestGame().validateSaveBackup(source), true);
+
+  const values = new Map([
+    ["remix2048_progress_v2", "{damaged-primary"],
+    ["remix2048_progress_v2_backup", "{damaged-backup"]
+  ]);
+  const game = makeBackupTestGame(values);
+  assert.equal(game.readUnifiedProgressEnvelope().source, "invalid");
+  assert.equal(game.importSaveBackup(source), true);
+
+  const primaryRaw = values.get("remix2048_progress_v2");
+  const backupRaw = values.get("remix2048_progress_v2_backup");
+  const primary = game.parseUnifiedProgress(primaryRaw);
+  const backup = game.parseUnifiedProgress(backupRaw);
+  assert.ok(primary);
+  assert.ok(backup);
+  assert.equal(primary.revision, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(backup)), JSON.parse(JSON.stringify(primary)));
+  assert.equal(primary.data.stats.games, 6);
+  assert.equal(primary.data.stats.bestScore, 2048);
+});
+
+test("Phase 92: legacy migration, explicit import, and a later completion keep revisions monotonic", () => {
+  const { game, values } = makePhase38StressGame([
+    ["remix2048_stats_v1", JSON.stringify({
+      games: 2, totalMoves: 10, bestScore: 128, bestTile: 64,
+      totalScore: 300, bestCombo: 1, totalMerges: 4
+    })],
+    ["remix2048_history_v1", "[]"],
+    ["remix2048_achievements_v1", "[]"]
+  ]);
+
+  assert.equal(game.recordLocalProgress(makePhase38Completion("phase92-migration", 256)), true);
+  assert.equal(game.parseUnifiedProgress(values.get("remix2048_progress_v2")).revision, 1);
+
+  const incoming = makeBackupTestGame().createSaveBackupPayload();
+  incoming.progression.data.stats.games = 20;
+  incoming.progression.checksum = makeBackupTestGame().checksumProgressPayload(incoming.progression.data);
+  const { checksum, ...unsigned } = incoming;
+  incoming.checksum = makeBackupTestGame().checksumProgressPayload(unsigned);
+  game.refs = { saveImportStatus: { textContent: "" } };
+  assert.equal(game.importSaveBackup(incoming), true);
+  assert.equal(game.parseUnifiedProgress(values.get("remix2048_progress_v2")).revision, 2);
+  assert.equal(game.parseUnifiedProgress(values.get("remix2048_progress_v2_backup")).revision, 2);
+
+  assert.equal(game.recordLocalProgress(makePhase38Completion("phase92-after-import", 512)), true);
+  const primary = game.parseUnifiedProgress(values.get("remix2048_progress_v2"));
+  const backup = game.parseUnifiedProgress(values.get("remix2048_progress_v2_backup"));
+  assert.equal(primary.revision, 3);
+  assert.equal(backup.revision, 2);
+  assert.equal(primary.data.stats.games, 21);
+  assert.equal(primary.data.completedRoundIds.includes("phase92-after-import"), true);
+});
