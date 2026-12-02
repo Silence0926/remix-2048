@@ -77,10 +77,10 @@ test("a real browser-managed Service Worker update takes over two tabs and prese
     expect(await controlledWorkerVersion(secondTab)).toBe(1);
 
     fixture.setVersion(2);
-    await Promise.all([
-      firstTab.evaluate(async () => { await window.phase76Registration.update(); }),
-      secondTab.evaluate(async () => { await window.phase76Registration.update(); })
-    ]);
+    // A single update check is origin-wide for this registration. Triggering
+    // duplicate concurrent checks from both tabs adds a race without improving
+    // coverage; both controlled clients are still verified below.
+    await firstTab.evaluate(async () => { await window.phase76Registration.update(); });
 
     await expect.poll(() => controlledWorkerVersion(firstTab), { timeout: 15000 }).toBe(2);
     await expect.poll(() => controlledWorkerVersion(secondTab), { timeout: 15000 }).toBe(2);
