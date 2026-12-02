@@ -408,3 +408,78 @@ test("the actual game preserves one writable owner when two tabs update to v45 s
     await new Promise(resolve => fixture.server.close(resolve));
   }
 });
+
+
+test("a browser storage quota failure preserves the last verified round and recovers when writes resume", async ({ browser }) => {
+  const fixture = createApplicationUpdateServer();
+  await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
+  const address = fixture.server.address();
+  const origin = "http://127.0.0.1:" + address.port;
+  const context = await browser.newContext();
+
+  await context.addInitScript(() => {
+    const nativeSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (this === window.localStorage &&
+          key === "remix2048_active_session_backup_v1" &&
+          sessionStorage.getItem("__phase78_simulate_quota") === "true") {
+        throw new DOMException("Simulated storage quota exceeded", "QuotaExceededError");
+      }
+      return nativeSetItem.call(this, key, value);
+    };
+  });
+
+  try {
+    const page = await context.newPage();
+    await page.goto(origin + "/");
+    await expect(page.locator("#pauseBtn")).toBeEnabled();
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise(resolve => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
+      }
+    });
+
+    for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
+      await page.keyboard.press(direction);
+      if (await page.locator("#steps").evaluate(node => Number(node.textContent) > 0)) break;
+    }
+    await expect(page.locator("#steps")).toHaveText("1");
+    const verifiedBoard = await page.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
+    const verifiedSession = await page.evaluate(() => localStorage.getItem("remix2048_active_session_v1"));
+    expect(verifiedSession).toBeTruthy();
+
+    await page.evaluate(() => sessionStorage.setItem("__phase78_simulate_quota", "true"));
+    for (const direction of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"]) {
+      await page.keyboard.press(direction);
+      if (await page.locator("#steps").evaluate(node => Number(node.textContent) > 1)) break;
+    }
+    await expect(page.locator("#steps")).toHaveText("2");
+    await expect(page.locator("#toast")).toContainText("previous save could not be backed up");
+    const preservedSession = await page.evaluate(() => localStorage.getItem("remix2048_active_session_v1"));
+    expect(preservedSession).toBe(verifiedSession);
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.locator("#toast")).toContainText("Your previous round has been restored.");
+    await expect(page.locator("#steps")).toHaveText("1");
+    const restoredBoard = await page.locator("#board .cell").evaluateAll(cells => cells.map(cell => cell.textContent));
+    expect(restoredBoard).toEqual(verifiedBoard);
+    await expect(page.locator("#pauseBtn")).toHaveText("Resume");
+
+    await page.evaluate(() => sessionStorage.removeItem("__phase78_simulate_quota"));
+    await page.locator("#pauseBtn").click();
+    await expect(page.locator("#pauseBtn")).toHaveText("Pause");
+    for (const direction of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"]) {
+      await page.keyboard.press(direction);
+      if (await page.locator("#steps").evaluate(node => Number(node.textContent) > 1)) break;
+    }
+    await expect(page.locator("#steps")).toHaveText("2");
+    const recoveredSession = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("remix2048_active_session_v1"))
+    );
+    expect(recoveredSession.state.stepsTaken).toBe(2);
+  } finally {
+    await context.close();
+    await new Promise(resolve => fixture.server.close(resolve));
+  }
+});
