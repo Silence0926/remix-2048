@@ -587,7 +587,7 @@ test("damaged canonical progress remains read-only and points to portable backup
   await expect(notice).toBeVisible();
   await expect(notice).toContainText("read-only");
   await expect(notice).toContainText("Local save protection below");
-  await expect(page.locator("#saveImportInput")).toHaveAttribute("accept", /application\\/json/);
+  await expect(page.locator("#saveImportInput")).toHaveAttribute("accept", "application/json,.json");
   await expect(page.locator("#localStats .progress-stat").first()).toContainText("3");
 
   const canonicalCopies = await page.evaluate(() => ({
