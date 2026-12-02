@@ -80,6 +80,14 @@ test("the actual game reloads after a real v44-to-v45 worker update and restores
   const address = fixture.server.address();
   const origin = "http://127.0.0.1:" + address.port;
   const context = await browser.newContext();
+  await context.addInitScript(() => {
+    // Clear after the previous document's pagehide handler has run, but before
+    // the application initializes in the next document.
+    if (sessionStorage.getItem("__simulate_cleared_origin_save") === "1") {
+      localStorage.clear();
+      sessionStorage.removeItem("__simulate_cleared_origin_save");
+    }
+  });
 
   try {
     const page = await context.newPage();
@@ -527,7 +535,7 @@ test("storage protection is requested only after an explicit click and reports a
     expect(await page.evaluate(() => window.__storagePersistCalls)).toBe(0);
 
     await page.locator("#storageProtectBtn").click();
-    await expect(page.locator("#storageProtectStatus")).toContainText("persistent storage for this site");
+    await expect(page.locator("#storageProtectStatus")).toContainText("Storage protection granted by your browser");
     await expect(page.locator("#storageProtectBtn")).toBeDisabled();
     expect(await page.evaluate(() => window.__storagePersistCalls)).toBe(1);
   } finally {
@@ -638,7 +646,10 @@ test("a cleared local origin save starts a clean round without claiming recovery
       Boolean(localStorage.getItem("remix2048_active_session_v1"))
     )).toBe(true);
 
-    await page.evaluate(() => localStorage.clear());
+    await page.evaluate(() => {
+      sessionStorage.setItem("__simulate_cleared_origin_save", "1");
+      localStorage.clear();
+    });
     await page.reload({ waitUntil: "domcontentloaded" });
 
     await expect(page.locator("#steps")).toHaveText("0");
