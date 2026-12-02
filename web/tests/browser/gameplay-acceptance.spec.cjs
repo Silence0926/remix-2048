@@ -15,16 +15,24 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     try {
       let fixture = null;
+      let pendingCompletion = null;
+      let hasFixture = false;
       try {
         const candidate = JSON.parse(window.name || "null");
-        if (candidate && candidate.remix2048Fixture === true && Array.isArray(candidate.grid)) {
-          fixture = candidate.grid;
+        if (candidate && candidate.remix2048Fixture === true) {
+          hasFixture = true;
+          if (Array.isArray(candidate.grid)) fixture = candidate.grid;
+          if (candidate.pendingCompletion && typeof candidate.pendingCompletion === "object") {
+            pendingCompletion = candidate.pendingCompletion;
+          }
         }
       } catch {}
 
-      localStorage.clear();
-      sessionStorage.clear();
-      if (fixture) {
+      const initialized = sessionStorage.getItem("__remix2048_test_context_initialized") === "true";
+      if (!initialized || hasFixture) {
+        localStorage.clear();
+        if (!initialized) sessionStorage.clear();
+        if (fixture) {
         const state = {
           grid: fixture,
           score: 0,
@@ -63,8 +71,13 @@ test.beforeEach(async ({ page }) => {
         }
         session.checksum = (hash >>> 0).toString(16).padStart(8, "0");
         localStorage.setItem("remix2048_active_session_v1", JSON.stringify(session));
+        }
+        if (pendingCompletion) {
+          localStorage.setItem("remix2048_pending_completion_v1", JSON.stringify(pendingCompletion));
+        }
+        sessionStorage.setItem("__remix2048_test_context_initialized", "true");
       }
-      window.name = "";
+      if (hasFixture) window.name = "";
     } catch {
       // The initial about:blank document may not expose origin storage.
     }
@@ -291,6 +304,82 @@ test("Hammer and Freeze charges, frozen state and Undo remain consistent in a li
   await page.locator("#undoBtn").click();
   await expect(page.locator("#hammerBtn")).toHaveText(initialHammerLabel);
   await expect(firstOccupiedCell).not.toHaveText("");
+});
+
+test("Timed mode expires in the browser and commits one completed round", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-02T03:00:00Z") });
+  await page.getByLabel("Game mode").selectOption("Timed");
+  await expect(page.locator("#modeStatus")).toContainText("Time Left: 120s");
+  await page.clock.fastForward(120000);
+
+  await expect(page.locator("#gameOverModal")).toBeVisible();
+  await expect(page.locator("#finalReason")).toHaveText("Time is up");
+  const committed = await page.evaluate(() => {
+    const envelope = JSON.parse(localStorage.getItem("remix2048_progress_v2") || "null");
+    return {
+      games: envelope && envelope.data && envelope.data.stats.games,
+      historyMode: envelope && envelope.data && envelope.data.history[0] && envelope.data.history[0].mode,
+      journal: localStorage.getItem("remix2048_pending_completion_v1"),
+      active: localStorage.getItem("remix2048_active_session_v1"),
+      backup: localStorage.getItem("remix2048_active_session_backup_v1")
+    };
+  });
+  expect(committed.games).toBe(1);
+  expect(committed.historyMode).toBe("Timed");
+  expect(committed.journal).toBeNull();
+  expect(committed.active).toBeNull();
+  expect(committed.backup).toBeNull();
+});
+
+test("a pending Timed completion journal recovers exactly once across reloads", async ({ page }) => {
+  const completion = {
+    id: "phase72-timed-recovery-once",
+    at: "2026-12-02T03:10:00.000Z",
+    score: 640,
+    mode: "Timed",
+    size: 4,
+    moves: 12,
+    highestTile: 64,
+    bestCombo: 2,
+    merges: 8,
+    tasksCompleted: 1,
+    dailySeed: null
+  };
+  await page.evaluate((record) => {
+    window.name = JSON.stringify({ remix2048Fixture: true, pendingCompletion: record });
+  }, completion);
+  await page.reload();
+  await expect(page.locator("#toast")).toContainText("A previously pending round has been recovered.");
+  const firstRecovery = await page.evaluate(() => {
+    const envelope = JSON.parse(localStorage.getItem("remix2048_progress_v2") || "null");
+    return {
+      games: envelope.data.stats.games,
+      totalScore: envelope.data.stats.totalScore,
+      historyCount: envelope.data.history.length,
+      completedIds: envelope.data.completedRoundIds,
+      journal: localStorage.getItem("remix2048_pending_completion_v1")
+    };
+  });
+  expect(firstRecovery.games).toBe(1);
+  expect(firstRecovery.totalScore).toBe(640);
+  expect(firstRecovery.historyCount).toBe(1);
+  expect(firstRecovery.completedIds).toContain(completion.id);
+  expect(firstRecovery.journal).toBeNull();
+
+  await page.reload();
+  const secondRecovery = await page.evaluate(() => {
+    const envelope = JSON.parse(localStorage.getItem("remix2048_progress_v2") || "null");
+    return {
+      games: envelope.data.stats.games,
+      totalScore: envelope.data.stats.totalScore,
+      historyCount: envelope.data.history.length,
+      journal: localStorage.getItem("remix2048_pending_completion_v1")
+    };
+  });
+  expect(secondRecovery.games).toBe(1);
+  expect(secondRecovery.totalScore).toBe(640);
+  expect(secondRecovery.historyCount).toBe(1);
+  expect(secondRecovery.journal).toBeNull();
 });
 
 test("PWA manifest and Service Worker register under a secure local origin", async ({ page }) => {
