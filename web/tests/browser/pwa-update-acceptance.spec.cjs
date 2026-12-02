@@ -69,7 +69,10 @@ test("a real browser-managed Service Worker update takes over two tabs and prese
     expect(await controlledWorkerVersion(secondTab)).toBe(1);
 
     fixture.setVersion(2);
-    await firstTab.evaluate(async () => { await window.phase76Registration.update(); });
+    await Promise.all([
+      firstTab.evaluate(async () => { await window.phase76Registration.update(); }),
+      secondTab.evaluate(async () => { await window.phase76Registration.update(); })
+    ]);
 
     await expect.poll(() => controlledWorkerVersion(firstTab)).toBe(2);
     await expect.poll(() => controlledWorkerVersion(secondTab)).toBe(2);
