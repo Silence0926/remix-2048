@@ -569,3 +569,33 @@ test("simulated BFCache pagehide/pageshow events reacquire ownership without res
   expect(boardAfter).toEqual(boardBefore);
   await expect(page.locator(".session-ownership-notice")).toHaveCount(0);
 });
+
+test("damaged canonical progress remains read-only and points to portable backup recovery", async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem("remix2048_progress_v2", "{damaged-primary");
+    localStorage.setItem("remix2048_progress_v2_backup", "{damaged-backup");
+    localStorage.setItem("remix2048_stats_v1", JSON.stringify({
+      games: 3, totalMoves: 14, bestScore: 2048, bestTile: 2048,
+      totalScore: 4096, bestCombo: 2, totalMerges: 5
+    }));
+    localStorage.setItem("remix2048_history_v1", "[]");
+    localStorage.setItem("remix2048_achievements_v1", "[]");
+  });
+
+  await page.reload();
+  const notice = page.locator("#progressSaveNotice");
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText("read-only");
+  await expect(notice).toContainText("Local save protection below");
+  await expect(page.locator("#saveImportInput")).toHaveAttribute("accept", /application\\/json/);
+  await expect(page.locator("#localStats .progress-stat").first()).toContainText("3");
+
+  const canonicalCopies = await page.evaluate(() => ({
+    primary: localStorage.getItem("remix2048_progress_v2"),
+    backup: localStorage.getItem("remix2048_progress_v2_backup")
+  }));
+  expect(canonicalCopies).toEqual({
+    primary: "{damaged-primary",
+    backup: "{damaged-backup"
+  });
+});
