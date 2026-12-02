@@ -42,4 +42,33 @@ Validation on `00e4764cac29e4142347b38df0d818490dced36c`:
 - Node.js regression suite: **231 passed, 0 failed** ([run 46808317794](https://github.com/Silence0926/remix-2048/actions/runs/46808317794)).
 - Duplicate workflow executions for the same SHA also completed successfully.
 
-The multi-tab read-only preview and owner-close/reload handoff are now verified in Chromium CI. Background freeze/resume, BFCache, and broader PWA lifecycle coverage remain open work. No production merge or deployment was performed.
+The multi-tab read-only preview and owner-close/reload handoff are now verified in Chromium CI. Timed-mode freeze/resume and simulated BFCache lifecycle-handler coverage are documented below. These checks do not constitute physical-device QA or a real browser BFCache navigation test. No production merge or deployment was performed.
+
+## Phase 73 — Timed-mode background freeze/resume
+
+A deterministic Playwright clock test verifies that a Timed session is persisted before suspension and reconciled against its absolute deadline after resume:
+
+1. Start Timed mode with a 120-second clock.
+2. Advance 2.1 seconds and verify 118 seconds remain.
+3. Dispatch the document freeze lifecycle event and verify the active-session snapshot is persisted at 118 seconds.
+4. Advance the test clock by five seconds while frozen; the suspended UI remains unchanged.
+5. Dispatch resume and verify the deadline reconciliation changes the remaining time to 113 seconds and updates the persisted snapshot.
+6. Advance another 1.1 seconds and verify the active countdown continues at 112 seconds.
+
+Validation on runtime/test commit `4ad4b240fedb42c98015176f497be8af65371487`:
+
+- Chromium browser acceptance: **18 passed, 0 failed** ([run 46808478133](https://github.com/Silence0926/remix-2048/actions/runs/46808478133)).
+- Node.js regression suite: successful ([run 46808478342](https://github.com/Silence0926/remix-2048/actions/runs/46808478342)).
+
+## Phase 73 — BFCache lifecycle-handler simulation
+
+A browser acceptance test dispatches persisted `pagehide` and `pageshow` lifecycle events to exercise the app's ownership-release and ownership-reacquisition handlers. It verifies that the active round's board and move count are retained and that controls become available again after reacquisition.
+
+**Coverage qualification:** this is a deterministic simulation of the persisted lifecycle events. It does not navigate away and back through a browser-managed back/forward cache, so it must not be interpreted as proof of an actual BFCache hit or cross-browser BFCache behavior.
+
+Validation on commit `dcf52bbfdb0dd329386948fd10c40cff986d23b6`:
+
+- Chromium browser acceptance: **19 passed, 0 failed** ([run 46808710635](https://github.com/Silence0926/remix-2048/actions/runs/46808710635)).
+- Node.js regression suite: successful ([run 46808710535](https://github.com/Silence0926/remix-2048/actions/runs/46808710535)).
+
+The tests cover app-level timer persistence and recovery, plus the ownership lifecycle handlers. Real browser BFCache navigation and physical-device/PWA QA remain separate validation tasks.
