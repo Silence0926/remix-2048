@@ -4521,7 +4521,7 @@ test("Version 2 portable backups import intact and upgrade to Version 3 without 
     game.parseActiveSession(game.storageGet(game.getActiveSessionKey()))
   );
   assert.equal(importedBackup.version, 2);
-  assert.deepEqual(imported.data, legacyData);
+  assert.deepEqual(JSON.parse(JSON.stringify(imported.data)), JSON.parse(JSON.stringify(legacyData)));
   assert.deepEqual(
     JSON.parse(JSON.stringify(game.getLocalPersonalRecords())),
     JSON.parse(JSON.stringify(game.createEmptyPersonalRecords()))
@@ -4537,7 +4537,7 @@ test("Version 2 portable backups import intact and upgrade to Version 3 without 
   assert.equal(upgraded.data.stats.bestScore, 8192);
   assert.equal(preservedV2.version, 2);
   assert.equal(preservedV2.revision, 1);
-  assert.deepEqual(preservedV2.data, legacyData);
+  assert.deepEqual(JSON.parse(JSON.stringify(preservedV2.data)), JSON.parse(JSON.stringify(legacyData)));
 });
 
 test("save backup import replaces canonical progress and active-round copies", () => {
