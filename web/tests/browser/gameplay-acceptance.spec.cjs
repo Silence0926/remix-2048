@@ -604,7 +604,7 @@ test("valid portable backup restores damaged canonical progress and survives rel
   await page.locator("summary").filter({ hasText: "Local save protection" }).click();
   await page.locator("#saveImportInput").setInputFiles(backupPath);
 
-  await expect(page.locator("#progressSaveNotice")).toContainText("verified local save");
+  await expect(page.locator("#progressSaveNotice")).toContainText("Verified local save");
   await expect(page.locator("#localStats .progress-stat").first()).toContainText("3");
 
   const restored = await page.evaluate(() => ({
@@ -617,7 +617,7 @@ test("valid portable backup restores damaged canonical progress and survives rel
   expect(restored.primary.data.history).toHaveLength(1);
 
   await page.reload();
-  await expect(page.locator("#progressSaveNotice")).toContainText("verified local save");
+  await expect(page.locator("#progressSaveNotice")).toContainText("Verified local save");
   await expect(page.locator("#localStats .progress-stat").first()).toContainText("3");
   const afterReload = await page.evaluate(() => JSON.parse(localStorage.getItem("remix2048_progress_v2")));
   expect(afterReload).toEqual(restored.primary);
