@@ -294,3 +294,39 @@ Remaining targets:
 - Browser-managed storage eviction / cleared site data behavior, documented as best-effort because actual eviction is browser-controlled and not deterministically reproducible in CI.
 
 No production merge or deployment was performed. PR #1 remains open, draft, and unmerged pending explicit user approval.
+
+
+### Normal round-completion quota recovery — 2026-12-03
+
+A new Chromium browser acceptance test injects a one-time `QuotaExceededError` specifically when the app attempts to commit the canonical progress envelope after a completed round. The test exercises the normal completion journal path rather than portable backup import:
+
+1. Seed a valid pending round-completion journal.
+2. Simulate quota exhaustion on the first canonical progress commit.
+3. Verify the app blocks restoration of the finished board and retains the pending journal; no partial progression commit is accepted.
+4. Reload after the one-shot fault has been consumed.
+5. Verify the pending round is recovered, committed exactly once, and its journal is removed.
+6. Reload again and verify the game count/history remain unchanged, proving idempotent recovery.
+
+The first run failed only because the test expected an outdated notice string. The actual UI wording was inspected in the CI log and the assertion was corrected to match the app's current recovery message. No runtime code change was needed. A separate PWA Service Worker two-tab update test also showed its known intermittent version-message timeout in that failed run; the final rerun passed without a flaky result.
+
+#### Latest CI — exact head `7e5e7710e5bc7103a93cca455c386384193407b5`
+
+- Web Game Logic Tests (run [47064005310](https://github.com/Silence0926/remix-2048/actions/runs/47064005310)): **268 passed, 0 failed**.
+- Chromium Browser Acceptance (run [47064005290](https://github.com/Silence0926/remix-2048/actions/runs/47064005290)): **44 passed, 0 failed**. This includes canonical storage-unavailable import protection and normal round-completion quota recovery.
+- Cross-browser Compatibility (run [47064005418](https://github.com/Silence0926/remix-2048/actions/runs/47064005418)): **Chromium, Firefox, and WebKit all passed**.
+
+The normal completion test covers a deterministic one-shot quota exception on the canonical progress write followed by a successful reload recovery. It does not emulate a browser process crash during the exact storage commit instruction, physical disk failure, or every vendor's internal quota-management implementation.
+
+#### Recovery coverage status
+
+The local persistence test suite now covers:
+- Verified canonical primary/backup selection and protection against stale legacy mirror migration.
+- Invalid and unavailable canonical storage states.
+- Portable export/import fail-closed behavior.
+- Import transaction write failures, quota exhaustion, rollback write failures, rollback read failures, and exact rollback verification.
+- Read-only observer-tab import rejection.
+- Normal round-completion quota failure, pending-journal retention, subsequent recovery, and exactly-once behavior across repeated reloads.
+
+Remaining high-value targets are independent-writer race/conflict behavior across tabs and browser-managed storage eviction / site-data clearing. Actual browser eviction remains only partially reproducible in deterministic CI and must be documented as a platform limitation.
+
+No production merge or deployment was performed. PR #1 remains open, draft, and unmerged pending explicit user approval.
