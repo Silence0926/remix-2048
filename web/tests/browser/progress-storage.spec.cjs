@@ -936,11 +936,19 @@ test("BroadcastChannel notifies other storage instances only after commit and as
     });
     const second = window.Remix2048ProgressStorage.createProgressStorage({ databaseName: name });
     await Promise.all([first.open(), second.open()]);
-    const events = [];
-    const unsubscribe = second.subscribe(event => events.push(event));
+    let resolveRemote;
+    let rejectRemote;
+    const remotePromise = new Promise((resolve, reject) => {
+      resolveRemote = resolve;
+      rejectRemote = reject;
+    });
+    const timeout = setTimeout(() => rejectRemote(new Error("Cross-tab invalidation was not delivered.")), 2000);
+    const unsubscribe = second.subscribe(event => {
+      if (event.type === "remote-commit") resolveRemote(event);
+    });
     await first.checkpointActiveSession({ score: 42 }, owner, 1);
-    await new Promise(resolve => setTimeout(resolve, 100));
-    const remote = events.find(event => event.type === "remote-commit");
+    const remote = await remotePromise;
+    clearTimeout(timeout);
     const state = await second.readRecoveryState();
     unsubscribe();
     first.close();
