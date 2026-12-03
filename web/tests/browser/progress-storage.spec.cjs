@@ -615,7 +615,9 @@ test("readRecoveryState exposes canonical record presence without claiming unver
   await page.addScriptTag({ url: "/progress-storage.js" });
   const result = await page.evaluate(async () => {
     const name = "phase100b-recovery-state-" + crypto.randomUUID();
-    const service = window.Remix2048ProgressStorage.createProgressStorage({ databaseName: name });
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: name, validateOwner: () => true
+    });
     await service.open();
     await service.checkpointActiveSession(
       { board: [[2]], score: 2 },
