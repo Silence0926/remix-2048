@@ -351,6 +351,9 @@ test("four concurrent tabs serialize ownership and prevent competing game writes
   }));
   expect(afterObserverActions).toEqual(beforeObserverActions);
 
+  if (await owner.locator("#pauseBtn").textContent() === "Resume") {
+    await owner.locator("#pauseBtn").click();
+  }
   await owner.bringToFront();
   for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
     await owner.keyboard.press(direction);
