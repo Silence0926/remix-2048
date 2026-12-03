@@ -1,4 +1,5 @@
 name: Cross-browser Compatibility
+# Runs the isolated storage contract suite and compatibility smoke checks in all engines.
 
 on:
   push:
