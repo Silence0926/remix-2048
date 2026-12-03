@@ -1,5 +1,6 @@
 name: Cross-browser Compatibility
 # Runs the isolated storage contract suite and compatibility smoke checks in all engines.
+# This workflow validates the adapter contract independently of production integration.
 
 on:
   push:
