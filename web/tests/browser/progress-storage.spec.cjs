@@ -988,3 +988,116 @@ test("storage service remains functional when BroadcastChannel is unavailable", 
   });
   expect(result).toBe(1);
 });
+
+test("domain record validator distinguishes unverified, recoverable, valid and invalid states", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-record-validator.js" });
+  const result = await page.evaluate(() => {
+    const factory = window.Remix2048ProgressRecordValidator.createProgressRecordValidator;
+    const unverified = factory()({ progress: { revision: 1 } });
+    const validate = factory({
+      validateProgressPayload: payload => payload.valid === true && Array.isArray(payload.completedRoundIds),
+      validatePendingCompletion: round => round && round.valid === true,
+      validateActiveSession: snapshot => snapshot && snapshot.valid === true
+    });
+    const backupOnly = validate({
+      progressBackup: { revision: 2, valid: true, completedRoundIds: [] }
+    });
+    const primaryAndOlderBackup = validate({
+      progress: { revision: 3, valid: true, completedRoundIds: [] },
+      progressBackup: { revision: 2, valid: true, completedRoundIds: [] }
+    });
+    const equalRevisionDivergence = validate({
+      progress: { revision: 3, valid: true, marker: "primary", completedRoundIds: [] },
+      progressBackup: { revision: 3, valid: true, marker: "backup", completedRoundIds: [] }
+    });
+    return { unverified, backupOnly, primaryAndOlderBackup, equalRevisionDivergence };
+  });
+  expect(result.unverified.status).toBe("unverified");
+  expect(result.backupOnly.status).toBe("recoverable");
+  expect(result.backupOnly.source).toBe("progressBackup");
+  expect(result.primaryAndOlderBackup.status).toBe("valid");
+  expect(result.equalRevisionDivergence.status).toBe("invalid");
+});
+
+test("domain record validator treats pending completion as recoverable and recognizes completed cleanup", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-record-validator.js" });
+  const result = await page.evaluate(() => {
+    const validate = window.Remix2048ProgressRecordValidator.createProgressRecordValidator({
+      validateProgressPayload: payload => payload.valid === true && Array.isArray(payload.completedRoundIds),
+      validatePendingCompletion: round => round && round.valid === true,
+      validateActiveSession: snapshot => snapshot && snapshot.valid === true
+    });
+    const journal = {
+      completionId: "round-7",
+      expectedRevision: 4,
+      round: { id: "round-7", valid: true },
+      progress: { valid: true, completedRoundIds: ["round-7"] }
+    };
+    const pending = validate({
+      progress: { revision: 4, valid: true, completedRoundIds: [] },
+      pendingCompletion: journal
+    });
+    const completed = validate({
+      progress: { revision: 5, lastCompletionId: "round-7", valid: true, completedRoundIds: ["round-7"] },
+      pendingCompletion: journal
+    });
+    return { pending, completed };
+  });
+  expect(result.pending.status).toBe("recoverable");
+  expect(result.pending.reason).toBe("finalization-required");
+  expect(result.completed.status).toBe("recoverable");
+  expect(result.completed.reason).toBe("cleanup-required");
+});
+
+test("domain record validator selects valid active-session backup and rejects two invalid copies", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-record-validator.js" });
+  const result = await page.evaluate(() => {
+    const validate = window.Remix2048ProgressRecordValidator.createProgressRecordValidator({
+      validateProgressPayload: payload => payload.valid === true && Array.isArray(payload.completedRoundIds),
+      validatePendingCompletion: round => round && round.valid === true,
+      validateActiveSession: snapshot => snapshot && snapshot.valid === true
+    });
+    const base = {
+      sequence: 2,
+      sessionEpoch: "epoch",
+      ownerId: "owner",
+      committedAt: "2026-12-03T00:00:00.000Z"
+    };
+    const fallback = validate({
+      activeSession: { ...base, snapshot: { valid: false } },
+      activeSessionBackup: { ...base, sequence: 1, snapshot: { valid: true } }
+    });
+    const invalid = validate({
+      activeSession: { ...base, snapshot: { valid: false } },
+      activeSessionBackup: { ...base, sequence: 1, snapshot: { valid: false } }
+    });
+    return { fallback, invalid };
+  });
+  expect(result.fallback.status).toBe("recoverable");
+  expect(result.fallback.source).toBe("activeSessionBackup");
+  expect(result.invalid.status).toBe("invalid");
+});
+
+test("domain record validator rejects migration metadata without a valid progress target", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-record-validator.js" });
+  const result = await page.evaluate(() => {
+    const validate = window.Remix2048ProgressRecordValidator.createProgressRecordValidator({
+      validateProgressPayload: payload => payload.valid === true && Array.isArray(payload.completedRoundIds),
+      validatePendingCompletion: round => round && round.valid === true,
+      validateActiveSession: snapshot => snapshot && snapshot.valid === true
+    });
+    return validate({
+      migrationMetadata: {
+        version: 1,
+        sourceFingerprint: "sha256:source",
+        migratedAt: "2026-12-03T00:00:00.000Z"
+      }
+    });
+  });
+  expect(result.status).toBe("invalid");
+  expect(result.reason).toBe("invalid-migration-metadata");
+});
