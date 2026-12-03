@@ -642,7 +642,7 @@ test("a full browser restart recovers a pending completion exactly once from the
     expect(recovered.completionCount).toBe(1);
     expect(recovered.journal).toBeNull();
     expect(recovered.active).toBeTruthy();
-    expect(recovered.activeBackup).toBeTruthy();
+    expect(recovered.activeBackup).toBeNull();
     expect(recovered.active).not.toBe(beforeRestart.active);
     expect(recovered.activeBackup).not.toBe(beforeRestart.activeBackup);
 
