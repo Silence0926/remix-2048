@@ -47,6 +47,43 @@ The current branch adds four additional Playwright cases:
 
 All four additions passed in the latest Chromium browser acceptance run. They remain prototype tests and do not constitute production runtime integration.
 
+
+## Production LocalStorage mapping inventory (research only)
+
+The current application source on `redesign/visual-foundation` uses the following keys. This is an inventory for a future adapter; it does **not** authorize or perform migration.
+
+| Existing LocalStorage key | Current role | Proposed IndexedDB record |
+|---|---|---|
+| `remix2048_progress_v2` | Canonical progression envelope, schema version 2 or 3 | `progress` |
+| `remix2048_progress_v2_backup` | Canonical progression recovery envelope | `progressBackup` |
+| `remix2048_active_session_v1` | Active round snapshot, version 1 | `activeSession` |
+| `remix2048_active_session_backup_v1` | Previous active-round snapshot | `activeSessionBackup` |
+| `remix2048_pending_completion_v1` | Durable pending round-completion journal | `pendingCompletion` |
+| `remix2048_stats_v1` | Legacy stats mirror | Read only as migration input; fold into `progress.data.stats` |
+| `remix2048_history_v1` | Legacy history mirror | Read only as migration input; fold into `progress.data.history` |
+| `remix2048_achievements_v1` | Legacy achievement mirror | Read only as migration input; fold into `progress.data.achievements` |
+| `remix2048_best` | Legacy best-score compatibility value | Merge by maximum into `progress.data.stats.bestScore`; do not discard a higher value |
+| `remix2048_theme` | User-selected visual theme | Remain in LocalStorage during the first migration |
+| Other UI/audio preferences | Client preferences, not progression | Remain in LocalStorage during the first migration |
+
+### Canonical data contracts
+
+- Progress envelope: `{ version, revision, checksum, data }`; accepted envelope versions are 2 and 3. The data payload contains `stats`, `history`, `completedRoundIds`, and `achievements`; version 3 additionally contains validated `records`.
+- Stats fields: `games`, `totalMoves`, `bestScore`, `bestTile`, `totalScore`, `bestCombo`, `totalMerges`.
+- History is capped at 20 entries in the current validator. Completed round IDs are unique and capped at 500. Achievement IDs must match the game's current achievement definitions.
+- Active session: version 1 with `savedAt`, `size`, `modeName`, and `state`, with an optional checksum. The application validator also checks board dimensions, mode-specific constraints and state values.
+- Pending completion: `id`, `at`, `score`, `mode`, `size`, `moves`, `highestTile`, `bestCombo`, `merges`, `tasksCompleted`, and optional `dailySeed`.
+
+### Migration constraints derived from the current runtime
+
+1. Migration must run only after the application has read all canonical and legacy keys successfully. A storage read failure is not an empty profile.
+2. If either canonical progression key exists but neither validates, do not silently rebuild from legacy mirrors. Preserve the existing recovery/export path and require an explicit recovery decision.
+3. If the canonical primary/backup envelope is valid, migrate the selected valid canonical envelope and preserve the alternate valid copy as the IndexedDB backup. Do not let a stale legacy mirror override it.
+4. When canonical progression is genuinely absent, build the legacy payload using the application's normalization rules, including the maximum of legacy stats best score and `remix2048_best`.
+5. Validate active-session primary/backup independently and retain the valid copy/previous snapshot. Validate the pending completion journal before importing it.
+6. Keep all LocalStorage source keys untouched through migration and verification. Do not delete compatibility mirrors until a separately reviewed rollback and downgrade plan exists.
+7. The current prototype helper accepts a caller-validated normalized snapshot; it does not yet implement these application-specific source reads, validation or precedence rules.
+
 ## Known prototype limitations
 
 - The prototype has no production data-shape adapter yet.
