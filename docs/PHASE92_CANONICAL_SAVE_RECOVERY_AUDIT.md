@@ -388,3 +388,24 @@ Still not fully reproducible in CI:
 - Cross-device persistence; this product remains local-first and has no cloud sync requirement in the current scope.
 
 No production merge or deployment was performed. PR #1 remains open, draft, and unmerged pending explicit user approval.
+
+
+### New-tab recovery after owner-tab closure — 2026-12-03
+
+The normal round-completion quota test was strengthened beyond a same-tab reload. After a simulated `QuotaExceededError` prevents the canonical progression commit, the test verifies the pending completion journal remains intact, closes the blocked owner tab, and opens a new tab in the same browser context.
+
+The new tab acquires the exclusive Web Lock, discovers the retained journal, commits the round, clears the journal, and reports successful recovery. A further reload confirms the game count and history remain at exactly one completion. This verifies recovery is not dependent on the original tab's JavaScript heap or lifecycle.
+
+### PWA Service Worker update test stabilization — 2026-12-03
+
+The browser-managed two-tab Service Worker update test had intermittent timeouts when a version-message request received no response from the current controller. The test helper previously rejected on a single timeout, which could fail the whole Playwright assertion before the next controller/message attempt.
+
+The helper now returns a non-matching `null` result for a transient message timeout, and the initial version checks also use bounded `expect.poll` retries. This keeps the test strict about the expected version while allowing the controller transition to settle. On the latest browser acceptance run, the Service Worker two-tab update test passed without a flaky retry.
+
+#### Latest CI — exact head `f260cc38fc28956861909217017981e7346c697f`
+
+- Web Game Logic Tests (run [47066242130](https://github.com/Silence0926/remix-2048/actions/runs/47066242130)): **268 passed, 0 failed**.
+- Chromium Browser Acceptance (run [47066242203](https://github.com/Silence0926/remix-2048/actions/runs/47066242203)): **46 passed, 0 failed**. Includes cleared-site-data startup, four-tab exclusive ownership, new-tab recovery after quota failure, and the stabilized Service Worker update test.
+- Cross-browser Compatibility (run [47066242197](https://github.com/Silence0926/remix-2048/actions/runs/47066242197)): pending at the time of this update. The immediately preceding application/test head `f08b7a67107adaf359f8b727db9cf4f00be8a846` had Chromium, Firefox, and WebKit compatibility all pass (run [47065086919](https://github.com/Silence0926/remix-2048/actions/runs/47065086919)). The current change is limited to the PWA test helper and browser test fixture; final cross-browser confirmation will be recorded after the new run completes.
+
+No production merge or deployment was performed. PR #1 remains open, draft, and unmerged pending explicit user approval.
