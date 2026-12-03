@@ -1,6 +1,6 @@
 # Phase 100B — Isolated Progress Storage Service Implementation
 
-**Status:** Implementation committed to the Phase 100B draft branch; logic and cross-browser smoke CI passed; dedicated Chromium browser acceptance queued  
+**Status:** Implementation committed to the Phase 100B draft branch; Chromium browser acceptance and logic CI passed; cross-browser smoke CI partially complete  
 **Branch:** `phase100/production-storage-integration-design`  
 **Runtime integration:** None  
 **Production LocalStorage changes:** None  
@@ -47,11 +47,12 @@ The service does not read, write, or delete LocalStorage keys. It is not importe
 
 ## 5. Verification status
 
-The CI workflows ran against code/test commit `23693ebd5cb14ce0f604ef68a1372e7c05882f48`:
+The latest verified CI run is against code/test commit `1a88f6d5003f8fb7d811eb80599c4fb0645a6713`:
 
-- Web Game Logic Tests — run `47091402074`: **271 passed, 0 failed**.
-- Cross-browser Compatibility — run `47091402182`: Chromium, Firefox, and WebKit smoke jobs all **passed**. This is compatibility smoke coverage, not the complete new storage contract suite in all three engines.
-- Browser Acceptance Tests — run `47091402112`: **pending / queued** at the time of this update; no job had started yet. This workflow is the one that runs the Playwright browser tests, including the new Phase 100B spec.
+- Web Game Logic Tests — run `47092587072`: **271 passed, 0 failed**.
+- Browser Acceptance Tests — run `47092588108`: **71 passed, 0 failed** in Chromium. This includes the 10 Phase 100B storage-service tests and the existing browser acceptance suite.
+- Cross-browser Compatibility — run `47092587002`: Chromium and Firefox smoke jobs **passed**; WebKit was still running at the time of this update. This is compatibility smoke coverage, not the complete new storage contract suite in all three engines.
+- The earlier acceptance run `47092089361` failed because the first new test used `crypto.randomUUID()` before navigating to the localhost secure context. The test now navigates to the app and loads the service module first; the latest 71-test run passed.
 - Local browser execution outside CI: **not performed**.
 - Production integration and deployment: **not performed**.
 
