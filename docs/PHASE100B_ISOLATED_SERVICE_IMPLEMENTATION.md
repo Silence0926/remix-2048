@@ -51,8 +51,9 @@ The latest verified CI run is against code/test commit `1a88f6d5003f8fb7d811eb80
 
 - Web Game Logic Tests — run `47092587072`: **271 passed, 0 failed**.
 - Browser Acceptance Tests — run `47092588108`: **71 passed, 0 failed** in Chromium. This includes the 10 Phase 100B storage-service tests and the existing browser acceptance suite.
-- Cross-browser Compatibility — run `47092587002`: Chromium and Firefox smoke jobs **passed**; WebKit was still running at the time of this update. This is compatibility smoke coverage, not the complete new storage contract suite in all three engines.
-- The earlier acceptance run `47092089361` failed because the first new test used `crypto.randomUUID()` before navigating to the localhost secure context. The test now navigates to the app and loads the service module first; the latest 71-test run passed.
+- Cross-browser Compatibility — run `47092587002`: Chromium, Firefox and WebKit smoke jobs all **passed**. This is compatibility smoke coverage, not the complete new storage contract suite in all three engines.
+- The earlier acceptance runs `47092089361` and `47092206085` failed because the first new test used `crypto.randomUUID()` before navigating to the localhost secure context. The test now navigates to the app and loads the service module first; run `47092588108` passed all 71 tests.
+- A further two-tab Web Locks ownership test was added in commit `9a13c806c58180d2c8245efae062d4c7d84ffe4a`; its dedicated browser CI run is pending and must pass before the test is counted as verified.
 - Local browser execution outside CI: **not performed**.
 - Production integration and deployment: **not performed**.
 
