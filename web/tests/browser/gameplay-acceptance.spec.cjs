@@ -341,7 +341,7 @@ test("the owning tab fails closed when another tab overwrites canonical progress
   await writer.goto("/");
   await expect(writer.locator(".session-ownership-notice")).toContainText("read-only");
 
-  await writer.evaluate(() => localStorage.setItem("remix2048_progress_v2", "{\\"external\\":true}"));
+  await writer.evaluate(() => localStorage.setItem("remix2048_progress_v2", "external-mutation"));
 
   await expect(page.locator(".session-ownership-notice")).toContainText(
     "A critical save key changed in another tab"
