@@ -377,9 +377,14 @@ test("Chromium-enforced origin quota rejects an oversized IndexedDB write atomic
       const db = await api.openDatabase({ name });
       let errorName = null;
       try {
+        const payload = new Uint8Array(2 * 1024 * 1024);
+        // Avoid highly compressible repeated bytes; IndexedDB backends may compress stored values.
+        for (let offset = 0; offset < payload.length; offset += 65536) {
+          crypto.getRandomValues(payload.subarray(offset, Math.min(offset + 65536, payload.length)));
+        }
         await api.writeActiveSession(db, {
           marker: "oversized",
-          payload: "x".repeat(2 * 1024 * 1024)
+          payload
         });
       } catch (error) {
         errorName = error.name;
