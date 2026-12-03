@@ -122,3 +122,122 @@ test("prototype reports unavailable IndexedDB rather than silently falling back"
   });
   expect(message).toBe("IndexedDB is unavailable in this environment.");
 });
+
+
+test("blocked schema upgrade resumes after the older connection closes", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/indexeddb-store.js" });
+  const outcome = await page.evaluate(async () => {
+    const api = window.Remix2048IndexedDB;
+    const name = "remix2048-phase100-blocked-upgrade-" + crypto.randomUUID();
+    const older = await new Promise((resolve, reject) => {
+      const request = indexedDB.open(name, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore(api.STORE_NAME);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    let markBlocked;
+    const blocked = new Promise(resolve => { markBlocked = resolve; });
+    const upgrade = api.openDatabase({ name, version: 2, onBlocked: markBlocked });
+    await blocked;
+    older.close();
+    const upgraded = await upgrade;
+    const result = { version: upgraded.version, stores: Array.from(upgraded.objectStoreNames) };
+    upgraded.close();
+    return result;
+  });
+  expect(outcome.version).toBe(2);
+  expect(outcome.stores).toContain("records");
+});
+
+test("committed records survive database connection close and page reload", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/indexeddb-store.js" });
+  const name = "remix2048-phase100-reopen-" + await page.evaluate(() => crypto.randomUUID());
+  await page.evaluate(async name => {
+    const api = window.Remix2048IndexedDB;
+    const db = await api.openDatabase({ name });
+    const tx = db.transaction(api.STORE_NAME, "readwrite");
+    tx.objectStore(api.STORE_NAME).put({ gamesPlayed: 23, bestScore: 4096 }, "progress");
+    await new Promise((resolve, reject) => {
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+  }, name);
+  await page.reload();
+  await page.addScriptTag({ url: "/indexeddb-store.js" });
+  const saved = await page.evaluate(async name => {
+    const api = window.Remix2048IndexedDB;
+    const db = await api.openDatabase({ name });
+    const progress = await api.readRecord(db, "progress");
+    db.close();
+    return progress;
+  }, name);
+  expect(saved).toEqual({ gamesPlayed: 23, bestScore: 4096 });
+});
+
+test("concurrent tabs serialize active-session checkpoints without losing a write", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/indexeddb-store.js" });
+  const second = await page.context().newPage();
+  await second.goto("/");
+  await second.addScriptTag({ url: "/indexeddb-store.js" });
+  const name = "remix2048-phase100-concurrent-" + await page.evaluate(() => crypto.randomUUID());
+  const outcomes = await Promise.all([
+    page.evaluate(async name => {
+      const api = window.Remix2048IndexedDB;
+      const db = await api.openDatabase({ name });
+      const result = await api.writeActiveSession(db, { tab: "A", sequence: 1 });
+      db.close();
+      return result;
+    }, name),
+    second.evaluate(async name => {
+      const api = window.Remix2048IndexedDB;
+      const db = await api.openDatabase({ name });
+      const result = await api.writeActiveSession(db, { tab: "B", sequence: 1 });
+      db.close();
+      return result;
+    }, name)
+  ]);
+  const records = await page.evaluate(async name => {
+    const api = window.Remix2048IndexedDB;
+    const db = await api.openDatabase({ name });
+    const result = await api.readAllRecords(db);
+    db.close();
+    return result;
+  }, name);
+  await second.close();
+  expect(outcomes).toHaveLength(2);
+  expect(records.activeSession.tab).toMatch(/^(A|B)$/);
+  expect(records.activeSessionBackup.tab).toMatch(/^(A|B)$/);
+  expect(records.activeSession.tab).not.toBe(records.activeSessionBackup.tab);
+});
+
+test("deleted prototype database can be recreated as a clean empty database", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/indexeddb-store.js" });
+  const result = await page.evaluate(async () => {
+    const api = window.Remix2048IndexedDB;
+    const name = "remix2048-phase100-delete-" + crypto.randomUUID();
+    const db = await api.openDatabase({ name });
+    const tx = db.transaction(api.STORE_NAME, "readwrite");
+    tx.objectStore(api.STORE_NAME).put({ gamesPlayed: 9 }, "progress");
+    await new Promise((resolve, reject) => {
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase(name);
+      request.onsuccess = resolve;
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error("Database deletion unexpectedly blocked."));
+    });
+    const recreated = await api.openDatabase({ name });
+    const records = await api.readAllRecords(recreated);
+    recreated.close();
+    return records;
+  });
+  expect(result).toEqual({});
+});
