@@ -330,3 +330,30 @@ The local persistence test suite now covers:
 Remaining high-value targets are independent-writer race/conflict behavior across tabs and browser-managed storage eviction / site-data clearing. Actual browser eviction remains only partially reproducible in deterministic CI and must be documented as a platform limitation.
 
 No production merge or deployment was performed. PR #1 remains open, draft, and unmerged pending explicit user approval.
+
+
+### Multi-tab ownership stress verification — 2026-12-03
+
+A real Chromium browser acceptance test now opens four same-origin tabs concurrently after releasing the previous owner. It verifies that exactly one tab acquires the exclusive Web Lock and the other three remain read-only observers.
+
+The test then:
+- Confirms all observer tabs have disabled gameplay controls and a read-only ownership notice.
+- Sends keyboard movement and restart actions to all observer tabs.
+- Verifies those observer actions do not alter the active owner's session slots or move count.
+- Resumes the restored owner round when necessary, performs one valid move, and confirms the three observers receive the owner's live preview.
+
+The first test attempts failed at the final move assertion because a restored round is intentionally paused after an owner tab closes. Bringing the owner page to the foreground alone did not resume gameplay. The test now explicitly resumes the restored round before issuing keyboard input. This was a test setup correction; no application runtime change was needed. The corrected four-tab test passed.
+
+#### Latest CI — exact head `f08b7a67107adaf359f8b727db9cf4f00be8a846`
+
+- Web Game Logic Tests (run [47065086897](https://github.com/Silence0926/remix-2048/actions/runs/47065086897)): **268 passed, 0 failed**.
+- Chromium Browser Acceptance (run [47065086908](https://github.com/Silence0926/remix-2048/actions/runs/47065086908)): **45 passed, 0 failed**. The four-tab ownership stress test passed.
+- Cross-browser Compatibility (run [47065086919](https://github.com/Silence0926/remix-2048/actions/runs/47065086919)): **Chromium, Firefox, and WebKit all passed**.
+
+This verifies single-owner behavior across four same-origin browser tabs in the tested Chromium environment. It does not constitute a multi-process stress test across separate browser profiles, devices, or browsers whose Web Locks implementation is unavailable. The app deliberately fails closed when Web Locks are unsupported rather than allowing competing writable game tabs.
+
+#### Updated remaining work
+
+The next useful persistence checks are browser site-data clearing / storage eviction behavior and explicit recovery after a full browser restart with pending completion data. Multi-tab ownership is covered by both unit-level contention tests and this four-tab browser test; deeper cross-profile distributed concurrency is outside the current local-first design.
+
+No production merge or deployment was performed. PR #1 remains open, draft, and unmerged pending explicit user approval.
