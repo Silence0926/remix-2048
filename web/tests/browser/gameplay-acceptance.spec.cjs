@@ -805,6 +805,57 @@ test("quota exhaustion during portable import restores prior canonical saves in 
   expect(after).toEqual(before);
 });
 
+test("unavailable canonical storage is disclosed and blocks portable import without changing saves", async ({ page }) => {
+  await page.locator("summary").filter({ hasText: "Local save protection" }).click();
+  const exportDownload = page.waitForEvent("download");
+  await page.locator("#saveExportBtn").click();
+  const backupDownload = await exportDownload;
+  const backupPath = await backupDownload.path();
+  expect(backupPath).toBeTruthy();
+
+  const before = await page.evaluate(() => ({
+    active: localStorage.getItem("remix2048_active_session_v1"),
+    activeBackup: localStorage.getItem("remix2048_active_session_backup_v1"),
+    progress: localStorage.getItem("remix2048_progress_v2"),
+    progressBackup: localStorage.getItem("remix2048_progress_v2_backup")
+  }));
+
+  await page.addInitScript(() => {
+    const originalGetItem = Storage.prototype.getItem;
+    window.__remix2048OriginalGetItem = originalGetItem;
+    Storage.prototype.getItem = function (key) {
+      if (key === "remix2048_progress_v2") {
+        throw new DOMException("Storage access is denied.", "SecurityError");
+      }
+      return originalGetItem.call(this, key);
+    };
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+
+  await expect(page.locator("#progressSaveNotice")).toBeVisible();
+  await expect(page.locator("#progressSaveNotice")).toContainText(
+    "Storage unavailable: the browser could not read the local save safely"
+  );
+
+  await page.locator("summary").filter({ hasText: "Local save protection" }).click();
+  await page.once("dialog", (dialog) => dialog.accept());
+  await page.locator("#saveImportInput").setInputFiles(backupPath);
+  await expect(page.locator("#saveImportStatus")).toContainText(
+    "Current saves could not be read safely. Nothing was imported."
+  );
+
+  const after = await page.evaluate(() => {
+    const read = (key) => window.__remix2048OriginalGetItem.call(localStorage, key);
+    return {
+      active: read("remix2048_active_session_v1"),
+      activeBackup: read("remix2048_active_session_backup_v1"),
+      progress: read("remix2048_progress_v2"),
+      progressBackup: read("remix2048_progress_v2_backup")
+    };
+  });
+  expect(after).toEqual(before);
+});
+
 test("portable export refuses damaged canonical progress without changing either copy", async ({ page }) => {
   await page.evaluate(() => {
     localStorage.setItem("remix2048_progress_v2", "{damaged-primary");
