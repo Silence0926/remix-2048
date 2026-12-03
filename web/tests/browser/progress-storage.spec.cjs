@@ -1,0 +1,200 @@
+"use strict";
+
+const { test, expect } = require("@playwright/test");
+
+async function boot(page, name) {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  return page.evaluate(async databaseName => {
+    const owner = { ownerId: "tab-A", sessionEpoch: "epoch-A" };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName,
+      validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch
+    });
+    await service.open();
+    return { owner, serviceReady: service.getStatus() };
+  }, name);
+}
+
+test("service owns its connection and distinguishes an empty database", async ({ page }) => {
+  await boot(page, "phase100b-empty-" + Date.now());
+  const result = await page.evaluate(async () => {
+    const api = window.Remix2048ProgressStorage;
+    const dbName = "phase100b-empty-check-" + crypto.randomUUID();
+    const service = api.createProgressStorage({ databaseName: dbName, validateOwner: () => true });
+    await service.open();
+    const inspection = await service.inspect();
+    const progress = await service.readProgress();
+    service.close();
+    return { inspection, progress, status: service.getStatus() };
+  });
+  expect(result.inspection.status).toBe("empty");
+  expect(result.progress.status).toBe("empty");
+  expect(result.status).toBe("closed");
+});
+
+test("mutations reject callers without a validated owner token", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: "phase100b-owner-" + crypto.randomUUID(),
+      validateOwner: () => false
+    });
+    await service.open();
+    let code;
+    try {
+      await service.checkpointActiveSession({ board: [[2]] }, { ownerId: "observer", sessionEpoch: "epoch" }, 1);
+    } catch (error) { code = error.code; }
+    service.close();
+    return code;
+  });
+  expect(result).toBe("STORAGE_NOT_OWNER");
+});
+
+test("checkpoint sequences are monotonic and stale snapshots cannot replace newer ones", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const name = "phase100b-sequence-" + crypto.randomUUID();
+    const owner = { ownerId: "owner", sessionEpoch: "epoch-1" };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: name,
+      validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch
+    });
+    await service.open();
+    const first = await service.checkpointActiveSession({ score: 10 }, owner, 1);
+    const second = await service.checkpointActiveSession({ score: 20 }, owner, 2);
+    let staleCode;
+    try { await service.checkpointActiveSession({ score: 5 }, owner, 1); }
+    catch (error) { staleCode = error.code; }
+    const dbRecords = await service.inspect();
+    service.close();
+    return { first, second, staleCode, active: dbRecords.records.activeSession, backup: dbRecords.records.activeSessionBackup };
+  });
+  expect(result.first.sequence).toBe(1);
+  expect(result.second.sequence).toBe(2);
+  expect(result.staleCode).toBe("STORAGE_STALE_CHECKPOINT");
+  expect(result.active.snapshot.score).toBe(20);
+  expect(result.active.sequence).toBe(2);
+  expect(result.backup.snapshot.score).toBe(10);
+});
+
+test("completion commits progress and clears the journal atomically and idempotently", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const name = "phase100b-completion-" + crypto.randomUUID();
+    const owner = { ownerId: "owner", sessionEpoch: "epoch" };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: name,
+      validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch
+    });
+    await service.open();
+    const seed = await new Promise((resolve, reject) => {
+      const req = indexedDB.open(name, 1);
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction("records", "readwrite");
+        const store = tx.objectStore("records");
+        store.put({ revision: 3, gamesPlayed: 3 }, "progress");
+        store.put({ completionId: "round-4" }, "pendingCompletion");
+        store.put({ snapshot: { score: 400 }, sequence: 4, sessionEpoch: "epoch" }, "activeSession");
+        tx.oncomplete = () => { db.close(); resolve(true); };
+        tx.onabort = () => reject(tx.error);
+      };
+      req.onerror = () => reject(req.error);
+    });
+    const completion = { completionId: "round-4", progress: { gamesPlayed: 4, bestScore: 400 } };
+    const first = await service.finalizeCompletion(completion, owner);
+    const second = await service.finalizeCompletion(completion, owner);
+    const inspection = await service.inspect();
+    service.close();
+    return { seed, first, second, records: inspection.records };
+  });
+  expect(result.seed).toBe(true);
+  expect(result.first.status).toBe("committed");
+  expect(result.second.status).toBe("already-completed");
+  expect(result.records.progress.revision).toBe(4);
+  expect(result.records.progress.lastCompletionId).toBe("round-4");
+  expect(result.records.progressBackup.gamesPlayed).toBe(3);
+  expect(result.records.pendingCompletion).toBeUndefined();
+  expect(result.records.activeSession).toBeUndefined();
+});
+
+test("completion refuses a mismatched journal without changing progression", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const code = await page.evaluate(async () => {
+    const name = "phase100b-journal-" + crypto.randomUUID();
+    const owner = { ownerId: "owner", sessionEpoch: "epoch" };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: name,
+      validateOwner: () => true
+    });
+    await service.open();
+    await new Promise((resolve, reject) => {
+      const req = indexedDB.open(name, 1);
+      req.onsuccess = () => {
+        const db = req.result, tx = db.transaction("records", "readwrite");
+        tx.objectStore("records").put({ revision: 8 }, "progress");
+        tx.objectStore("records").put({ completionId: "other-round" }, "pendingCompletion");
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onabort = () => reject(tx.error);
+      };
+      req.onerror = () => reject(req.error);
+    });
+    let result;
+    try { await service.finalizeCompletion({ completionId: "requested-round", progress: { gamesPlayed: 9 } }, owner); }
+    catch (error) { result = error.code; }
+    const records = await service.inspect();
+    service.close();
+    return { result, progress: records.records.progress };
+  });
+  expect(code.result).toBe("STORAGE_CONFLICT");
+  expect(code.progress).toEqual({ revision: 8 });
+});
+
+test("migration is idempotent only for the exact same source fingerprint", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: "phase100b-migration-" + crypto.randomUUID(),
+      validateOwner: () => true
+    });
+    await service.open();
+    const snapshot = { progress: { gamesPlayed: 12 } };
+    const lease = { validatedSource: true };
+    const first = await service.migrateValidatedSnapshot(snapshot, "sha256:source-A", lease);
+    const retry = await service.migrateValidatedSnapshot(snapshot, "sha256:source-A", lease);
+    let changedCode;
+    try { await service.migrateValidatedSnapshot(snapshot, "sha256:source-B", lease); }
+    catch (error) { changedCode = error.code; }
+    const inspection = await service.inspect();
+    service.close();
+    return { first, retry, changedCode, records: inspection.records };
+  });
+  expect(result.first.status).toBe("migrated");
+  expect(result.retry.status).toBe("already-migrated");
+  expect(result.changedCode).toBe("STORAGE_MIGRATION_REFUSED");
+  expect(result.records.progress.gamesPlayed).toBe(12);
+  expect(result.records.migrationMetadata.sourceFingerprint).toBe("sha256:source-A");
+});
+
+test("service refuses operations after close", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: "phase100b-close-" + crypto.randomUUID(),
+      validateOwner: () => true
+    });
+    await service.open();
+    service.close();
+    try { await service.inspect(); }
+    catch (error) { return error.code; }
+    return null;
+  });
+  expect(result).toBe("STORAGE_CLOSED");
+});
