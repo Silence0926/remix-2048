@@ -1,6 +1,6 @@
 # Phase 100B — Isolated Progress Storage Service Implementation
 
-**Status:** Latest code-head logic CI, Chromium acceptance, and all 28-test storage contract suites in Chromium, Firefox and WebKit passed  
+**Status:** Latest code-head logic CI, Chromium acceptance, and all 32-test storage contract suites in Chromium, Firefox and WebKit passed  
 **Branch:** `phase100/production-storage-integration-design`  
 **Runtime integration:** None  
 **Production LocalStorage changes:** None  
@@ -47,19 +47,19 @@ The service does not read, write, or delete LocalStorage keys. It is not importe
 
 ## 5. Verification status
 
-The latest verified code/test head is `5d96f68438138e62fdea35c0f005144b2d9ae03b`:
+The latest verified code/test head is `22f8e138306a066126d05758ff2adc7be925f5e4`:
 
-- Web Game Logic Tests — run `47109167474`, job `144262952570`: **271 passed, 0 failed**.
-- Browser Acceptance Tests — run `47109167388`, job `144263694211`: **89 passed, 0 failed**, with no flaky tests. This includes all **13 Phase 100B storage-service tests** and the existing browser acceptance suite.
-- Cross-browser Compatibility — run `47109167924`: Chromium job `144264161201`, Firefox job `144264161727`, and WebKit job `144264161503` all **passed**. Each engine executed the 28-test Phase 100B storage contract file plus one compatibility smoke test (29 total per engine).
+- Web Game Logic Tests — run `47110440835`, job `144267474444`: **271 passed, 0 failed**.
+- Browser Acceptance Tests — run `47110441015`, job `144267892928`: **93 passed, 0 failed**, with no flaky tests. This includes all **13 Phase 100B storage-service tests** and the existing browser acceptance suite.
+- Cross-browser Compatibility — run `47110440972`: Chromium job `144267929063`, Firefox job `144267928532`, and WebKit job `144267929491` all **passed**. Each engine executed the 32-test Phase 100B storage contract file plus one compatibility smoke test (33 total per engine).
 - The 26 Phase 100B tests cover service lifecycle, owner validation, monotonic checkpoints, owner revocation, real two-tab Web Locks ownership, structured-clone abort handling, simulated quota-error propagation, blocked-open timeout/late-connection cleanup, durable completion journal preparation, stable completion-payload equality, atomic/idempotent completion, journal mismatch rejection, strict migration fingerprint behavior, malformed completion payload rejection (including hidden array properties, symbol keys, and array accessors), special `__proto__` object-key preservation, malformed persisted progress revision rejection, migration revision normalization, cross-tab checkpoint sequence enforcement, session-epoch replacement/revocation, recovery-state classification, recovery record-presence reporting, post-commit subscription/unsubscription behavior, retrying a failed checkpoint sequence, rejecting stale completion revisions, exact-snapshot import preconditions, refusing import with a pending completion journal, and invalid persisted progress revision handling. All 26 passed in Chromium, Firefox, and WebKit.
-- The latest Chromium acceptance job completed with **89 passed, 0 failed**. All 28 Phase 100B storage tests passed.
+- The latest Chromium acceptance job completed with **93 passed, 0 failed**. All 32 Phase 100B storage tests passed.
 - Local browser execution outside CI: **not performed**.
 - Production integration and deployment: **not performed**.
 
 ## 6. Next engineering gates
 
-1. Bind the injected `validateRecords` function to the actual Phase 92–98 primary/backup/journal validators; it now supports structured `valid`, `recoverable`, and `invalid` verdicts. The adapter intentionally returns `unverified` when no domain validator is supplied. Presence reporting is not itself proof of recoverability.
+1. Wire `web/progress-record-validator.js` to the actual bound Phase 92–98 validators in a separately reviewed integration. The reusable factory now validates progress, active-session, pending-completion, and migration record shapes and emits structured `valid`, `recoverable`, or `invalid` verdicts. It returns `unverified` when required domain callbacks are missing. Presence reporting is not itself proof of recoverability.
 2. Add complete expected-revision and source-snapshot preconditions to completion and import operations.
 3. Wire the implemented BroadcastChannel invalidation hint to UI refresh behavior. Messages contain no save payload and are advisory; each receiving tab must re-read IndexedDB before updating its view.
 4. Specify and test rollback/downgrade behavior for older cached app/Service Worker versions.
