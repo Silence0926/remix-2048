@@ -758,6 +758,24 @@ class Remix2048Web {
       if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = "Current progress could not be verified. Nothing was imported.";
       return false;
     }
+    // Revalidate the exact transaction snapshot immediately before the first write.
+    // localStorage has no atomic compare-and-swap; Web Locks coordinate app tabs,
+    // while these checks fail closed if another writer changed any save slot.
+    for (const key of keys) {
+      const latest = this.storageGet(key);
+      if (this.lastStorageReadSucceeded === false || latest !== previous[key]) {
+        if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent =
+          "A save changed in another tab while the import was being prepared. Nothing was imported; reload and review the latest save.";
+        return false;
+      }
+    }
+    const latestPending = this.storageGet(this.getPendingCompletionKey());
+    if (this.lastStorageReadSucceeded === false || latestPending !== pending) {
+      if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent =
+        "A round-completion record changed while the import was being prepared. Nothing was imported; recover the latest round first.";
+      return false;
+    }
+
     const revision = current && current.envelope ? current.envelope.revision + 1 : 1;
     if (!Number.isSafeInteger(revision)) {
       if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = "The local progress revision is exhausted. Nothing was imported.";
@@ -779,7 +797,14 @@ class Remix2048Web {
       [this.getLocalProgressBackupKey()]: progressRaw
     };
     let committed = true;
+    let conflictDetected = false;
     for (const key of keys) {
+      const beforeWrite = this.storageGet(key);
+      if (this.lastStorageReadSucceeded === false || beforeWrite !== previous[key]) {
+        committed = false;
+        conflictDetected = true;
+        break;
+      }
       const ok = next[key] === null ? this.storageRemove(key) : this.storageSet(key, next[key]);
       if (!ok) { committed = false; break; }
       const actual = this.storageGet(key);
@@ -788,6 +813,19 @@ class Remix2048Web {
     if (!committed) {
       let rollbackSucceeded = true;
       for (const key of keys) {
+        const actualBeforeRollback = this.storageGet(key);
+        if (this.lastStorageReadSucceeded === false) {
+          rollbackSucceeded = false;
+          continue;
+        }
+        if (actualBeforeRollback === previous[key]) continue;
+        if (actualBeforeRollback !== next[key]) {
+          // A third-party value is neither our transaction's value nor the
+          // original snapshot. Never overwrite it during rollback.
+          rollbackSucceeded = false;
+          conflictDetected = true;
+          continue;
+        }
         const restored = previous[key] === null ? this.storageRemove(key) : this.storageSet(key, previous[key]);
         if (!restored) {
           rollbackSucceeded = false;
@@ -796,9 +834,13 @@ class Remix2048Web {
         const actual = this.storageGet(key);
         if (this.lastStorageReadSucceeded === false || actual !== previous[key]) rollbackSucceeded = false;
       }
-      if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = rollbackSucceeded
-        ? "Import could not be verified. The app restored the previous saves; check storage availability before trying again."
-        : "Import could not be verified, and the app could not fully restore the previous saves. Some local save data may be incomplete. Keep this tab open and restore a validated backup before continuing.";
+      if (this.refs.saveImportStatus) this.refs.saveImportStatus.textContent = conflictDetected
+        ? (rollbackSucceeded
+          ? "Another tab changed a save during import. The app preserved the external value and restored its own writes. Reload and review the latest save before retrying."
+          : "Another tab changed a save during import, and rollback could not be fully verified. External values were not overwritten. Keep this tab open and restore a validated backup before continuing.")
+        : (rollbackSucceeded
+          ? "Import could not be verified. The app restored the previous saves; check storage availability before trying again."
+          : "Import could not be verified, and the app could not fully restore the previous saves. Some local save data may be incomplete. Keep this tab open and restore a validated backup before continuing.");
       return false;
     }
 
