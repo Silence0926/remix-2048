@@ -33,7 +33,8 @@ The prototype's migration helper requires a caller-supplied source digest and a 
 6. blocked schema upgrade resumes after the older connection closes;
 7. committed records survive database connection closure and page reload;
 8. concurrent tabs checkpoint active-session state without losing the previous snapshot;
-9. database deletion followed by recreation yields a clean empty database.
+9. database deletion followed by recreation yields a clean empty database;
+10. an injected quota-style write exception is propagated as `QuotaExceededError` and is never reported as a successful commit.
 
 **Verified CI result (2026-12-03):** the latest Browser Acceptance Tests workflow completed successfully on commit `020cb36ee7b8e1354556c791985b4b76ce2b19b0`. Playwright reported **59 passed, 0 failed** in Chromium, including all nine IndexedDB prototype cases and the existing browser acceptance coverage. The report artifact is `remix-2048-browser-acceptance-report` (artifact ID `15707831786`).
 
@@ -90,7 +91,7 @@ The current application source on `redesign/visual-foundation` uses the followin
 - No actual localStorage migration is performed.
 - No multi-tab Web Lock integration is included.
 - Cross-browser compatibility workflow completed successfully on the same commit: Chromium, Firefox and WebKit smoke-test jobs all passed. This is compatibility smoke coverage, not a full execution of the IndexedDB acceptance suite in all three engines.
-- Quota exhaustion and full browser-process restart for the IndexedDB database remain for later test expansion. The current close/reopen test covers connection closure and page reload only, not browser process termination. Production data-shape mapping and integration with the application's Web Locks ownership protocol also remain unverified.
+- The quota-style test injects a `QuotaExceededError` from a fake object-store write; it verifies error propagation and fail-closed reporting, but it is **not** a real browser quota-exhaustion test. Real quota exhaustion and full browser-process restart for the IndexedDB database remain for later test expansion. The current close/reopen test covers connection closure and page reload only, not browser process termination. Production data-shape mapping and integration with the application's Web Locks ownership protocol also remain unverified.
 - The structured-clone abort test verifies transaction rollback, not browser quota behavior.
 
 ## Release state
