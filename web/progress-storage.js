@@ -151,6 +151,9 @@
     const validateMigrationLease = typeof options.validateMigrationLease === "function"
       ? options.validateMigrationLease
       : () => false;
+    const validateRecords = typeof options.validateRecords === "function"
+      ? options.validateRecords
+      : null;
     const onStateChange = typeof options.onStateChange === "function"
       ? options.onStateChange
       : () => {};
@@ -163,10 +166,18 @@
     let closed = false;
     let checkpointQueue = Promise.resolve();
     let latestQueuedSequence = new Map();
+    const subscribers = new Set();
+
+    function notifySubscribers(event) {
+      for (const listener of subscribers) {
+        try { listener(event); } catch {}
+      }
+    }
 
     function setState(next) {
       state = next;
       try { onStateChange(next); } catch {}
+      notifySubscribers({ type: "state", state: next });
     }
 
     function requireOpen(operation) {
@@ -268,15 +279,57 @@
       });
     }
 
+    function classifyRecords(records) {
+      if (Object.keys(records).length === 0) {
+        return { status: "empty", integrity: "empty" };
+      }
+      if (!validateRecords) {
+        return { status: "unverified", integrity: "unverified" };
+      }
+      try {
+        const valid = validateRecords(records) === true;
+        return valid
+          ? { status: "valid", integrity: "verified" }
+          : { status: "invalid", integrity: "invalid" };
+      } catch {
+        return { status: "invalid", integrity: "invalid" };
+      }
+    }
+
     function inspect() {
-      return readRecords("inspect").then(records => {
-        const hasAny = Object.keys(records).length > 0;
-        if (!hasAny) return { status: "empty", records };
-        if (records.progress && typeof records.progress === "object" && !Array.isArray(records.progress)) {
-          return { status: "valid", records };
+      return readRecords("inspect").then(records => ({
+        ...classifyRecords(records),
+        records
+      }));
+    }
+
+    function readRecoveryState() {
+      return readRecords("readRecoveryState").then(records => {
+        const presence = {};
+        for (const key of [
+          "progress",
+          "progressBackup",
+          "activeSession",
+          "activeSessionBackup",
+          "pendingCompletion",
+          "migrationMetadata"
+        ]) {
+          presence[key] = Object.prototype.hasOwnProperty.call(records, key);
         }
-        return { status: "invalid", records };
+        return {
+          ...classifyRecords(records),
+          records,
+          presence
+        };
       });
+    }
+
+    function subscribe(listener) {
+      if (typeof listener !== "function") {
+        throw fail("STORAGE_INVALID_DATA", "subscribe", null, "A notification callback is required.");
+      }
+      subscribers.add(listener);
+      return () => subscribers.delete(listener);
     }
 
     function readProgress() {
@@ -300,7 +353,10 @@
           reject(error instanceof StorageError ? error : fail("STORAGE_WRITE_FAILED", operation, error));
           return;
         }
-        done.then(() => resolve(context.result), reject);
+        done.then(() => {
+          notifySubscribers({ type: "committed", operation, result: context.result });
+          resolve(context.result);
+        }, reject);
       });
     }
 
@@ -536,11 +592,14 @@
       if (db) db.close();
       db = null;
       setState("closed");
+      subscribers.clear();
     }
 
     return Object.freeze({
       open,
       inspect,
+      readRecoveryState,
+      subscribe,
       readProgress,
       checkpointActiveSession,
       prepareCompletion,
