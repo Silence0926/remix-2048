@@ -408,3 +408,48 @@ test("service refuses operations after close", async ({ page }) => {
   });
   expect(result).toBe("STORAGE_CLOSED");
 });
+
+test("completion journal rejects non-JSON, cyclic, and accessor payloads before writing", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const owner = { ownerId: "owner", sessionEpoch: "epoch" };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: "phase100b-completion-validation-" + crypto.randomUUID(),
+      validateOwner: () => true
+    });
+    await service.open();
+    const cyclic = { score: 1 };
+    cyclic.self = cyclic;
+    const accessor = { completionId: "accessor" };
+    Object.defineProperty(accessor, "score", { enumerable: true, get() { return 1; } });
+    const invalidPayloads = [
+      { completionId: "bigint", score: 1n },
+      { completionId: "date", timestamp: new Date() },
+      { completionId: "undefined", nested: { score: undefined } },
+      { completionId: "nan", score: Number.NaN },
+      { completionId: "infinity", score: Number.POSITIVE_INFINITY },
+      { completionId: "cyclic", data: cyclic },
+      accessor
+    ];
+    const prepareCodes = [];
+    for (const payload of invalidPayloads) {
+      try { await service.prepareCompletion(payload, owner); }
+      catch (error) { prepareCodes.push(error.code); }
+    }
+    let finalizeCode;
+    try {
+      await service.finalizeCompletion({
+        completionId: "invalid-finalize",
+        progress: { gamesPlayed: 1, metadata: new Map() }
+      }, owner);
+    } catch (error) { finalizeCode = error.code; }
+    const inspection = await service.inspect();
+    service.close();
+    return { prepareCodes, finalizeCode, journal: inspection.records.pendingCompletion };
+  });
+  expect(result.prepareCodes).toHaveLength(7);
+  expect(result.prepareCodes.every(code => code === "STORAGE_INVALID_DATA")).toBe(true);
+  expect(result.finalizeCode).toBe("STORAGE_INVALID_DATA");
+  expect(result.journal).toBeUndefined();
+});
