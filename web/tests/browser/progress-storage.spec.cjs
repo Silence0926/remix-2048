@@ -344,7 +344,7 @@ test("completion refuses a mismatched journal without changing progression", asy
         const db = req.result, tx = db.transaction("records", "readwrite");
         tx.objectStore("records").put({ revision: 8 }, "progress");
         tx.objectStore("records").put({ completionId: "other-round", progress: { gamesPlayed: 8 } }, "pendingCompletion");
-        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.oncomplete = () => { db.close(); resolve(true); };
         tx.onabort = () => reject(tx.error);
       };
       req.onerror = () => reject(req.error);
