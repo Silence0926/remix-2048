@@ -1,6 +1,6 @@
 # Phase 100B — Isolated Progress Storage Service Implementation
 
-**Status:** Latest code-head logic CI, Chromium acceptance, and full 21-test storage contract suites in Chromium, Firefox and WebKit all passed  
+**Status:** Latest code-head logic CI, Chromium acceptance, and full 24-test storage contract suites in Chromium, Firefox and WebKit all passed  
 **Branch:** `phase100/production-storage-integration-design`  
 **Runtime integration:** None  
 **Production LocalStorage changes:** None  
@@ -17,9 +17,9 @@ The Phase 99 IndexedDB prototype remains separate and unchanged. The new module 
 
 - `open()`, `inspect()`, `readProgress()`, `close()`, `getStatus()`
 - `checkpointActiveSession(snapshot, owner, sequence)`
-- `prepareCompletion(completion, owner)`
-- `finalizeCompletion(completion, owner)`
-- `replaceSaveState(snapshot, owner)`
+- `prepareCompletion(completion including expectedRevision, owner)`
+- `finalizeCompletion(completion including expectedRevision, owner)`
+- `replaceSaveState(snapshot, owner, exact previously-read record snapshot)`
 - `migrateValidatedSnapshot(snapshot, sourceFingerprint, migrationLease)`
 
 The service does not read, write, or delete LocalStorage keys. It is not imported by `web/app.js` and is not registered with the Service Worker.
@@ -30,7 +30,7 @@ The service does not read, write, or delete LocalStorage keys. It is not importe
 2. **Owner validation:** mutating game operations require an owner token with owner ID and session epoch. An injected synchronous verifier is checked before and inside transaction request callbacks; no asynchronous work is awaited inside a live IndexedDB transaction.
 3. **Checkpoint ordering:** each session epoch tracks the highest queued sequence; writes are serialized; the transaction compares the stored sequence before replacing the active snapshot.
 4. **Completion journal:** `prepareCompletion` durably writes the journal before finalization. Conflicting journal payloads are rejected. Finalization updates progress, backup, and session/journal cleanup in one readwrite transaction and is idempotent by completion ID.
-5. **Import:** progress replacement and related canonical records are changed in one transaction; previous progress is retained as backup.
+5. **Import:** replacement requires the exact record snapshot previously read by the caller. The transaction compares that snapshot again, refuses pending completion journals, increments the progress revision, and changes progress plus related canonical records atomically; previous progress is retained as backup.
 6. **Migration:** a synchronous injected lease verifier must approve the migration lease. The transaction refuses existing canonical progress. A retry with the same fingerprint is idempotent; a different fingerprint is rejected.
 7. **Commit boundary:** public writes resolve only after transaction completion. Transaction aborts retain typed storage errors where the failure was identified by domain validation.
 8. **Failure behavior:** unavailable/closed/blocked/invalid/conflicted/not-owner/stale/migration-refused states are represented explicitly rather than silently converted into an empty profile.
@@ -47,13 +47,13 @@ The service does not read, write, or delete LocalStorage keys. It is not importe
 
 ## 5. Verification status
 
-The latest verified code/test head is `5211f55a2a3cc54118511f1a2129d2af195b303b`:
+The latest verified code/test head is `ec86d0a44f314f22f846f576fcdaaa2d91d7e5d6`:
 
-- Web Game Logic Tests — run `47104640725`, job `144247079959`: **271 passed, 0 failed**.
-- Browser Acceptance Tests — run `47104640697`, job `144247170716`: **81 passed, 0 failed**, with no flaky tests. This includes all **13 Phase 100B storage-service tests** and the existing browser acceptance suite.
-- Cross-browser Compatibility — run `47104640704`: Chromium job `144247207580`, Firefox job `144247206754`, and WebKit job `144247207516` all **passed**. Each engine executed the complete 21-test Phase 100B storage contract file plus the existing compatibility smoke test.
-- The 21 Phase 100B tests cover service lifecycle, owner validation, monotonic checkpoints, owner revocation, real two-tab Web Locks ownership, structured-clone abort handling, simulated quota-error propagation, blocked-open timeout/late-connection cleanup, durable completion journal preparation, stable completion-payload equality, atomic/idempotent completion, journal mismatch rejection, strict migration fingerprint behavior, malformed completion payload rejection, cross-tab checkpoint sequence enforcement, session-epoch replacement/revocation, recovery-state classification, recovery record-presence reporting, post-commit subscription/unsubscription behavior, and retrying a checkpoint after its transaction is rejected. All 21 passed in Chromium, Firefox, and WebKit.
-- The latest Chromium acceptance job completed with **81 passed, 0 failed**. All 21 Phase 100B storage tests passed.
+- Web Game Logic Tests — run `47105737783`, job `144250935769`: **271 passed, 0 failed**.
+- Browser Acceptance Tests — run `47105737787`, job `144251363460`: **84 passed, 0 failed**, with no flaky tests. This includes all **13 Phase 100B storage-service tests** and the existing browser acceptance suite.
+- Cross-browser Compatibility — run `47105737876`: Chromium job `144251092858`, Firefox job `144251092502`, and WebKit job `144251092994` all **passed**. Each engine executed the complete 24-test Phase 100B storage contract file plus the existing compatibility smoke test.
+- The 24 Phase 100B tests cover service lifecycle, owner validation, monotonic checkpoints, owner revocation, real two-tab Web Locks ownership, structured-clone abort handling, simulated quota-error propagation, blocked-open timeout/late-connection cleanup, durable completion journal preparation, stable completion-payload equality, atomic/idempotent completion, journal mismatch rejection, strict migration fingerprint behavior, malformed completion payload rejection, cross-tab checkpoint sequence enforcement, session-epoch replacement/revocation, recovery-state classification, recovery record-presence reporting, post-commit subscription/unsubscription behavior, retrying a failed checkpoint sequence, rejecting stale completion revisions, exact-snapshot import preconditions, and refusing import with a pending completion journal. All 24 passed in Chromium, Firefox, and WebKit.
+- The latest Chromium acceptance job completed with **84 passed, 0 failed**. All 24 Phase 100B storage tests passed.
 - Local browser execution outside CI: **not performed**.
 - Production integration and deployment: **not performed**.
 
