@@ -1,0 +1,427 @@
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  if (root) root.Remix2048ProgressStorage = api;
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  const DEFAULT_DB_NAME = "remix2048-player-data-prototype";
+  const DB_VERSION = 1;
+  const STORE = "records";
+  const MIGRATION_VERSION = 1;
+
+  class StorageError extends Error {
+    constructor(code, operation, cause, message) {
+      super(message || code);
+      this.name = "StorageError";
+      this.code = code;
+      this.operation = operation;
+      if (cause !== undefined) this.cause = cause;
+    }
+  }
+
+  function fail(code, operation, cause, message) {
+    return new StorageError(code, operation, cause, message);
+  }
+
+  function requestError(error, operation) {
+    if (error && error.name === "QuotaExceededError") {
+      return fail("STORAGE_QUOTA_EXCEEDED", operation, error);
+    }
+    return fail("STORAGE_WRITE_FAILED", operation, error);
+  }
+
+  function validateSnapshot(snapshot, operation) {
+    if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
+      throw fail("STORAGE_INVALID_DATA", operation, null, "A validated snapshot object is required.");
+    }
+  }
+
+  function validateOwner(owner, validate, operation) {
+    if (!owner || typeof owner.ownerId !== "string" || !owner.ownerId ||
+        typeof owner.sessionEpoch !== "string" || !owner.sessionEpoch) {
+      throw fail("STORAGE_NOT_OWNER", operation, null, "A valid owner token is required.");
+    }
+    let valid = false;
+    try { valid = validate(owner) === true; }
+    catch (error) { throw fail("STORAGE_NOT_OWNER", operation, error); }
+    if (!valid) throw fail("STORAGE_NOT_OWNER", operation);
+  }
+
+  function makeTransactionPromise(tx, operation) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      tx.oncomplete = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      tx.onabort = () => {
+        if (settled) return;
+        settled = true;
+        reject(fail(
+          tx.error && tx.error.name === "QuotaExceededError" ? "STORAGE_QUOTA_EXCEEDED" : "STORAGE_WRITE_FAILED",
+          operation,
+          tx.error || undefined
+        ));
+      };
+      tx.onerror = () => {
+        if (settled) return;
+        settled = true;
+        reject(fail("STORAGE_WRITE_FAILED", operation, tx.error || undefined));
+      };
+    });
+  }
+
+  function createProgressStorage(options = {}) {
+    const indexedDBImpl = Object.prototype.hasOwnProperty.call(options, "indexedDB")
+      ? options.indexedDB
+      : (typeof indexedDB !== "undefined" ? indexedDB : null);
+    const databaseName = options.databaseName || DEFAULT_DB_NAME;
+    const validateOwnerToken = typeof options.validateOwner === "function"
+      ? options.validateOwner
+      : () => false;
+    const onStateChange = typeof options.onStateChange === "function"
+      ? options.onStateChange
+      : () => {};
+    const blockedTimeoutMs = Number.isFinite(options.blockedTimeoutMs)
+      ? Math.max(0, options.blockedTimeoutMs)
+      : 10000;
+
+    let db = null;
+    let state = "uninitialized";
+    let closed = false;
+    let checkpointQueue = Promise.resolve();
+    let latestQueuedSequence = new Map();
+    let localRevision = 0;
+
+    function setState(next) {
+      state = next;
+      try { onStateChange(next); } catch {}
+    }
+
+    function requireOpen(operation) {
+      if (closed || !db) throw fail("STORAGE_CLOSED", operation);
+    }
+
+    function open() {
+      if (closed) return Promise.reject(fail("STORAGE_CLOSED", "open"));
+      if (db) return Promise.resolve({ status: "opened", schemaVersion: db.version });
+      if (!indexedDBImpl || typeof indexedDBImpl.open !== "function") {
+        setState("unavailable");
+        return Promise.reject(fail("STORAGE_UNAVAILABLE", "open"));
+      }
+      setState("opening");
+      return new Promise((resolve, reject) => {
+        let request;
+        let blockedTimer = null;
+        let blocked = false;
+        try { request = indexedDBImpl.open(databaseName, DB_VERSION); }
+        catch (error) {
+          setState("failed");
+          reject(fail("STORAGE_UNAVAILABLE", "open", error));
+          return;
+        }
+        const clearBlockedTimer = () => {
+          if (blockedTimer !== null) clearTimeout(blockedTimer);
+          blockedTimer = null;
+        };
+        request.onupgradeneeded = () => {
+          const database = request.result;
+          if (!database.objectStoreNames.contains(STORE)) database.createObjectStore(STORE);
+        };
+        request.onblocked = () => {
+          blocked = true;
+          setState("blocked");
+          try { onStateChange("blocked"); } catch {}
+          blockedTimer = setTimeout(() => {
+            if (!db) {
+              setState("blocked");
+              reject(fail("STORAGE_BLOCKED", "open"));
+            }
+          }, blockedTimeoutMs);
+        };
+        request.onerror = () => {
+          clearBlockedTimer();
+          setState("failed");
+          reject(fail(blocked ? "STORAGE_BLOCKED" : "STORAGE_UNAVAILABLE", "open", request.error || undefined));
+        };
+        request.onsuccess = () => {
+          clearBlockedTimer();
+          if (closed) {
+            request.result.close();
+            reject(fail("STORAGE_CLOSED", "open"));
+            return;
+          }
+          db = request.result;
+          db.onversionchange = () => {
+            db.close();
+            db = null;
+            setState("unavailable");
+          };
+          setState("ready");
+          resolve({ status: "opened", schemaVersion: db.version });
+        };
+      });
+    }
+
+    function readRecords(operation) {
+      requireOpen(operation);
+      return new Promise((resolve, reject) => {
+        let tx;
+        try { tx = db.transaction(STORE, "readonly"); }
+        catch (error) { reject(fail("STORAGE_READ_FAILED", operation, error)); return; }
+        const done = makeTransactionPromise(tx, operation).catch(error => {
+          throw fail("STORAGE_READ_FAILED", operation, error);
+        });
+        const keysRequest = tx.objectStore(STORE).getAllKeys();
+        const valuesRequest = tx.objectStore(STORE).getAll();
+        let keys;
+        let values;
+        let keysReady = false;
+        let valuesReady = false;
+        let settled = false;
+        const finish = () => {
+          if (!keysReady || !valuesReady || settled) return;
+          settled = true;
+          done.then(() => resolve(Object.fromEntries(keys.map((key, index) => [key, values[index]]))), reject);
+        };
+        keysRequest.onsuccess = () => { keys = keysRequest.result; keysReady = true; finish(); };
+        valuesRequest.onsuccess = () => { values = valuesRequest.result; valuesReady = true; finish(); };
+        keysRequest.onerror = valuesRequest.onerror = () => {
+          if (settled) return;
+          settled = true;
+          try { tx.abort(); } catch {}
+          reject(fail("STORAGE_READ_FAILED", operation, keysRequest.error || valuesRequest.error || undefined));
+        };
+      });
+    }
+
+    function inspect() {
+      return readRecords("inspect").then(records => {
+        const hasAny = Object.keys(records).length > 0;
+        if (!hasAny) return { status: "empty", records };
+        if (records.progress && typeof records.progress === "object" && !Array.isArray(records.progress)) {
+          return { status: "valid", records };
+        }
+        return { status: "invalid", records };
+      });
+    }
+
+    function readProgress() {
+      return readRecords("readProgress").then(records => records.progress === undefined
+        ? { status: "empty" }
+        : { status: "found", progress: records.progress, revision: records.progress.revision || 0 });
+    }
+
+    function writeTransaction(operation, queueRequests) {
+      requireOpen(operation);
+      return new Promise((resolve, reject) => {
+        let tx;
+        try { tx = db.transaction(STORE, "readwrite"); }
+        catch (error) { reject(fail("STORAGE_WRITE_FAILED", operation, error)); return; }
+        const done = makeTransactionPromise(tx, operation);
+        const context = { result: undefined };
+        try {
+          queueRequests(tx, context);
+        } catch (error) {
+          try { tx.abort(); } catch {}
+          reject(fail("STORAGE_WRITE_FAILED", operation, error));
+          return;
+        }
+        done.then(() => resolve(context.result), reject);
+      });
+    }
+
+    function checkpointActiveSession(snapshot, owner, sequence) {
+      validateSnapshot(snapshot, "checkpointActiveSession");
+      validateOwner(owner, validateOwnerToken, "checkpointActiveSession");
+      if (!Number.isSafeInteger(sequence) || sequence < 1) {
+        return Promise.reject(fail("STORAGE_INVALID_DATA", "checkpointActiveSession", null, "A positive safe checkpoint sequence is required."));
+      }
+      const epochKey = owner.sessionEpoch;
+      const queuedMax = latestQueuedSequence.get(epochKey) || 0;
+      if (sequence <= queuedMax) {
+        return Promise.reject(fail("STORAGE_STALE_CHECKPOINT", "checkpointActiveSession"));
+      }
+      latestQueuedSequence.set(epochKey, sequence);
+
+      const task = checkpointQueue.then(() => writeTransaction("checkpointActiveSession", (tx, context) => {
+        validateOwner(owner, validateOwnerToken, "checkpointActiveSession");
+        const store = tx.objectStore(STORE);
+        const currentRequest = store.get("activeSession");
+        currentRequest.onsuccess = () => {
+          try {
+            validateOwner(owner, validateOwnerToken, "checkpointActiveSession");
+            const current = currentRequest.result;
+            if (current && current.sessionEpoch === epochKey && sequence <= current.sequence) {
+              throw fail("STORAGE_STALE_CHECKPOINT", "checkpointActiveSession");
+            }
+            if (current && current.snapshot) store.put(current, "activeSessionBackup");
+            store.put({
+              snapshot,
+              sequence,
+              sessionEpoch: epochKey,
+              ownerId: owner.ownerId,
+              committedAt: new Date().toISOString()
+            }, "activeSession");
+            context.result = { status: "committed", sequence, sessionEpoch: epochKey };
+          } catch (error) {
+            try { tx.abort(); } catch {}
+            if (error instanceof StorageError) context.error = error;
+          }
+        };
+        currentRequest.onerror = () => { try { tx.abort(); } catch {} };
+      }));
+      checkpointQueue = task.catch(() => {});
+      return task;
+    }
+
+    function finalizeCompletion(completion, owner) {
+      validateSnapshot(completion, "finalizeCompletion");
+      validateOwner(owner, validateOwnerToken, "finalizeCompletion");
+      if (typeof completion.completionId !== "string" || !completion.completionId) {
+        return Promise.reject(fail("STORAGE_INVALID_DATA", "finalizeCompletion"));
+      }
+      const task = checkpointQueue.then(() => writeTransaction("finalizeCompletion", (tx, context) => {
+        validateOwner(owner, validateOwnerToken, "finalizeCompletion");
+        const store = tx.objectStore(STORE);
+        const pendingRequest = store.get("pendingCompletion");
+        const progressRequest = store.get("progress");
+        let pendingReady = false, progressReady = false, pending, progress;
+        const apply = () => {
+          if (!pendingReady || !progressReady) return;
+          try {
+            validateOwner(owner, validateOwnerToken, "finalizeCompletion");
+            if (progress && progress.lastCompletionId === completion.completionId) {
+              context.result = { status: "already-completed", completionId: completion.completionId, progress };
+              return;
+            }
+            if (!pending || pending.completionId !== completion.completionId) {
+              throw fail("STORAGE_CONFLICT", "finalizeCompletion", null, "The pending completion journal does not match.");
+            }
+            if (progress !== undefined) store.put(progress, "progressBackup");
+            const nextProgress = {
+              ...(completion.progress || {}),
+              lastCompletionId: completion.completionId,
+              revision: Math.max(0, Number(progress && progress.revision) || 0) + 1
+            };
+            store.put(nextProgress, "progress");
+            store.delete("activeSession");
+            store.delete("activeSessionBackup");
+            store.delete("pendingCompletion");
+            context.result = { status: "committed", completionId: completion.completionId, progress: nextProgress };
+          } catch (error) {
+            context.error = error;
+            try { tx.abort(); } catch {}
+          }
+        };
+        pendingRequest.onsuccess = () => { pending = pendingRequest.result; pendingReady = true; apply(); };
+        progressRequest.onsuccess = () => { progress = progressRequest.result; progressReady = true; apply(); };
+        pendingRequest.onerror = progressRequest.onerror = () => { try { tx.abort(); } catch {} };
+      })).catch(error => {
+        if (error instanceof StorageError && error.code === "STORAGE_WRITE_FAILED") throw error;
+        throw error;
+      });
+      checkpointQueue = task.catch(() => {});
+      return task;
+    }
+
+    function replaceSaveState(snapshot, owner) {
+      validateSnapshot(snapshot, "replaceSaveState");
+      validateOwner(owner, validateOwnerToken, "replaceSaveState");
+      if (!snapshot.progress || typeof snapshot.progress !== "object") {
+        return Promise.reject(fail("STORAGE_INVALID_DATA", "replaceSaveState"));
+      }
+      return checkpointQueue.then(() => writeTransaction("replaceSaveState", (tx, context) => {
+        validateOwner(owner, validateOwnerToken, "replaceSaveState");
+        const store = tx.objectStore(STORE);
+        const progressRequest = store.get("progress");
+        progressRequest.onsuccess = () => {
+          try {
+            validateOwner(owner, validateOwnerToken, "replaceSaveState");
+            if (progressRequest.result !== undefined) store.put(progressRequest.result, "progressBackup");
+            store.put({ ...snapshot.progress, revision: Math.max(0, Number(progressRequest.result && progressRequest.result.revision) || 0) + 1 }, "progress");
+            for (const key of ["activeSession", "activeSessionBackup", "pendingCompletion"]) {
+              if (snapshot[key] === undefined || snapshot[key] === null) store.delete(key);
+              else store.put(snapshot[key], key);
+            }
+            context.result = { status: "committed" };
+          } catch (error) {
+            context.error = error;
+            try { tx.abort(); } catch {}
+          }
+        };
+        progressRequest.onerror = () => { try { tx.abort(); } catch {} };
+      }));
+    }
+
+    function migrateValidatedSnapshot(snapshot, sourceFingerprint, migrationLease) {
+      validateSnapshot(snapshot, "migrateValidatedSnapshot");
+      if (!snapshot.progress || typeof snapshot.progress !== "object" ||
+          typeof sourceFingerprint !== "string" || !sourceFingerprint ||
+          !migrationLease || migrationLease.validatedSource !== true) {
+        return Promise.reject(fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot"));
+      }
+      return writeTransaction("migrateValidatedSnapshot", (tx, context) => {
+        const store = tx.objectStore(STORE);
+        const metadataRequest = store.get("migrationMetadata");
+        const progressRequest = store.get("progress");
+        let metadataReady = false, progressReady = false, metadata, progress;
+        const apply = () => {
+          if (!metadataReady || !progressReady) return;
+          try {
+            if (metadata && metadata.version >= MIGRATION_VERSION) {
+              if (metadata.sourceFingerprint !== sourceFingerprint) {
+                throw fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot", null, "Migration source fingerprint changed.");
+              }
+              context.result = { status: "already-migrated" };
+              return;
+            }
+            if (progress !== undefined) {
+              throw fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot", null, "Canonical progress already exists.");
+            }
+            store.put(snapshot.progress, "progress");
+            if (snapshot.activeSession !== undefined) store.put(snapshot.activeSession, "activeSession");
+            if (snapshot.activeSessionBackup !== undefined) store.put(snapshot.activeSessionBackup, "activeSessionBackup");
+            if (snapshot.pendingCompletion !== undefined) store.put(snapshot.pendingCompletion, "pendingCompletion");
+            store.put({
+              version: MIGRATION_VERSION,
+              sourceFingerprint,
+              migratedAt: new Date().toISOString()
+            }, "migrationMetadata");
+            context.result = { status: "migrated" };
+          } catch (error) {
+            context.error = error;
+            try { tx.abort(); } catch {}
+          }
+        };
+        metadataRequest.onsuccess = () => { metadata = metadataRequest.result; metadataReady = true; apply(); };
+        progressRequest.onsuccess = () => { progress = progressRequest.result; progressReady = true; apply(); };
+        metadataRequest.onerror = progressRequest.onerror = () => { try { tx.abort(); } catch {} };
+      });
+    }
+
+    function close() {
+      if (closed) return;
+      closed = true;
+      if (db) db.close();
+      db = null;
+      setState("closed");
+    }
+
+    return Object.freeze({
+      open,
+      inspect,
+      readProgress,
+      checkpointActiveSession,
+      finalizeCompletion,
+      replaceSaveState,
+      migrateValidatedSnapshot,
+      close,
+      getStatus: () => state
+    });
+  }
+
+  return Object.freeze({ createProgressStorage, StorageError, DEFAULT_DB_NAME, DB_VERSION });
+});
