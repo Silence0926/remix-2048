@@ -443,7 +443,7 @@ test("a pending Timed completion journal recovers exactly once across reloads", 
   expect(secondRecovery.journal).toBeNull();
 });
 
-test("quota exhaustion during round completion preserves the journal and recovers exactly once after storage returns", async ({ page }) => {
+test("quota exhaustion during round completion preserves the journal and recovers exactly once in a new tab", async ({ page, context }) => {
   const completion = {
     id: "phase93-quota-round-completion",
     at: "2026-12-03T08:00:00.000Z",
@@ -488,12 +488,14 @@ test("quota exhaustion during round completion preserves the journal and recover
   expect(blocked.journal).toEqual(completion);
   expect(blocked.progress).toBeNull();
 
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page.locator("#toast")).toContainText(
+  await page.close();
+  const reopened = await context.newPage();
+  await reopened.goto("/");
+  await expect(reopened.locator("#toast")).toContainText(
     "A previously pending round has been recovered."
   );
 
-  const recovered = await page.evaluate(() => {
+  const recovered = await reopened.evaluate(() => {
     const envelope = JSON.parse(localStorage.getItem("remix2048_progress_v2") || "null");
     return {
       games: envelope && envelope.data.stats.games,
@@ -507,8 +509,8 @@ test("quota exhaustion during round completion preserves the journal and recover
   expect(recovered.completedIds).toContain(completion.id);
   expect(recovered.journal).toBeNull();
 
-  await page.reload({ waitUntil: "domcontentloaded" });
-  const afterSecondReload = await page.evaluate(() => {
+  await reopened.reload({ waitUntil: "domcontentloaded" });
+  const afterSecondReload = await reopened.evaluate(() => {
     const envelope = JSON.parse(localStorage.getItem("remix2048_progress_v2") || "null");
     return {
       games: envelope.data.stats.games,
@@ -519,6 +521,7 @@ test("quota exhaustion during round completion preserves the journal and recover
   expect(afterSecondReload.games).toBe(1);
   expect(afterSecondReload.historyCount).toBe(1);
   expect(afterSecondReload.journal).toBeNull();
+  await reopened.close();
 });
 
 test("cleared site data starts a clean profile without resurrecting stale progress", async ({ page }) => {
