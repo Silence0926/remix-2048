@@ -813,13 +813,6 @@ test("unavailable canonical storage is disclosed and blocks portable import with
   const backupPath = await backupDownload.path();
   expect(backupPath).toBeTruthy();
 
-  const before = await page.evaluate(() => ({
-    active: localStorage.getItem("remix2048_active_session_v1"),
-    activeBackup: localStorage.getItem("remix2048_active_session_backup_v1"),
-    progress: localStorage.getItem("remix2048_progress_v2"),
-    progressBackup: localStorage.getItem("remix2048_progress_v2_backup")
-  }));
-
   await page.addInitScript(() => {
     const originalGetItem = Storage.prototype.getItem;
     window.__remix2048OriginalGetItem = originalGetItem;
@@ -837,6 +830,16 @@ test("unavailable canonical storage is disclosed and blocks portable import with
     "Storage unavailable: the browser could not read the local save safely"
   );
 
+  const beforeImport = await page.evaluate(() => {
+    const read = (key) => window.__remix2048OriginalGetItem.call(localStorage, key);
+    return {
+      active: read("remix2048_active_session_v1"),
+      activeBackup: read("remix2048_active_session_backup_v1"),
+      progress: read("remix2048_progress_v2"),
+      progressBackup: read("remix2048_progress_v2_backup")
+    };
+  });
+
   await page.locator("summary").filter({ hasText: "Local save protection" }).click();
   await page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#saveImportInput").setInputFiles(backupPath);
@@ -853,7 +856,7 @@ test("unavailable canonical storage is disclosed and blocks portable import with
       progressBackup: read("remix2048_progress_v2_backup")
     };
   });
-  expect(after).toEqual(before);
+  expect(after).toEqual(beforeImport);
 });
 
 test("portable export refuses damaged canonical progress without changing either copy", async ({ page }) => {
