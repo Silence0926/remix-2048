@@ -711,9 +711,10 @@ test("completion refuses a stale expected progress revision", async ({ page }) =
   await page.goto("/");
   await page.addScriptTag({ url: "/progress-storage.js" });
   const result = await page.evaluate(async () => {
+    const name = "phase100b-completion-revision-" + crypto.randomUUID();
     const owner = { ownerId: "owner", sessionEpoch: "epoch" };
     const service = window.Remix2048ProgressStorage.createProgressStorage({
-      databaseName: "phase100b-completion-revision-" + crypto.randomUUID(),
+      databaseName: name,
       validateOwner: () => true
     });
     await service.open();
@@ -724,26 +725,23 @@ test("completion refuses a stale expected progress revision", async ({ page }) =
     };
     await service.prepareCompletion(completion, owner);
     await new Promise((resolve, reject) => {
-      const request = indexedDB.open("phase100b-completion-revision-" + "unused", 1);
+      const request = indexedDB.open(name, 1);
+      request.onsuccess = () => {
+        const db = request.result, tx = db.transaction("records", "readwrite");
+        tx.objectStore("records").put({ revision: 5, gamesPlayed: 4 }, "progress");
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onabort = () => reject(tx.error);
+      };
       request.onerror = () => reject(request.error);
-      request.onsuccess = () => { request.result.close(); resolve(); };
-    }).catch(() => {});
-    const name = (await service.inspect()).records;
-    // Change the canonical progress revision through a separate IndexedDB transaction.
-    const dbName = Object.keys(await (async () => {
-      return { name: null };
-    })())[0];
-    void name; void dbName;
+    });
     let code;
-    try {
-      // The prepared journal carries revision 4; seed revision 5 in the same database below.
-      const state = await service.readRecoveryState();
-      const databaseName = "phase100b-completion-revision-" + "unused";
-      void state; void databaseName;
-      await service.finalizeCompletion(completion, owner);
-    } catch (error) { code = error.code; }
+    try { await service.finalizeCompletion(completion, owner); }
+    catch (error) { code = error.code; }
+    const inspection = await service.inspect();
     service.close();
-    return code;
+    return { code, progress: inspection.records.progress, journal: inspection.records.pendingCompletion };
   });
-  expect(result).toBe("STORAGE_CONFLICT");
+  expect(result.code).toBe("STORAGE_CONFLICT");
+  expect(result.progress).toEqual({ revision: 5, gamesPlayed: 4 });
+  expect(result.journal.completionId).toBe("stale-revision");
 });
