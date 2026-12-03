@@ -544,26 +544,29 @@
           try {
             validateOwner(owner, validateOwnerToken, "replaceSaveState");
             const currentRecords = Object.fromEntries(keys.map((key, index) => [key, values[index]]));
-            if (stableStringify(currentRecords) !== stableStringify(expectedState)) {
+            let sameSnapshot = false;
+            try { sameSnapshot = stableStringify(currentRecords) === stableStringify(expectedState); }
+            catch (error) { throw fail("STORAGE_INVALID_DATA", "replaceSaveState", error); }
+            if (!sameSnapshot) {
               throw fail("STORAGE_CONFLICT", "replaceSaveState", null, "The canonical save snapshot changed before import.");
             }
             if (currentRecords.pendingCompletion !== undefined) {
               throw fail("STORAGE_CONFLICT", "replaceSaveState", null, "A pending completion must be recovered before import.");
             }
             const currentProgress = currentRecords.progress;
+            const currentRevision = currentProgress === undefined ? 0 : currentProgress.revision;
+            if (!Number.isSafeInteger(currentRevision) || currentRevision < 0 ||
+                currentRevision >= Number.MAX_SAFE_INTEGER) {
+              throw fail("STORAGE_INVALID_DATA", "replaceSaveState", null, "The current progress revision is invalid or exhausted.");
+            }
+            const nextRevision = currentRevision + 1;
             if (currentProgress !== undefined) store.put(currentProgress, "progressBackup");
-            store.put({
-              ...snapshot.progress,
-              revision: Math.max(0, Number(currentProgress && currentProgress.revision) || 0) + 1
-            }, "progress");
+            store.put({ ...snapshot.progress, revision: nextRevision }, "progress");
             for (const key of ["activeSession", "activeSessionBackup", "pendingCompletion"]) {
               if (snapshot[key] === undefined || snapshot[key] === null) store.delete(key);
               else store.put(snapshot[key], key);
             }
-            context.result = {
-              status: "committed",
-              revision: Math.max(0, Number(currentProgress && currentProgress.revision) || 0) + 1
-            };
+            context.result = { status: "committed", revision: nextRevision };
           } catch (error) {
             transactionErrors.set(tx, error instanceof StorageError ? error : requestError(error, "replaceSaveState"));
             try { tx.abort(); } catch {}
