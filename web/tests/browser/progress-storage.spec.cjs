@@ -80,6 +80,31 @@ test("checkpoint sequences are monotonic and stale snapshots cannot replace newe
   expect(result.backup.snapshot.score).toBe(10);
 });
 
+test("completion journal is durably prepared before finalization and conflicting journals are refused", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const owner = { ownerId: "owner", sessionEpoch: "epoch" };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: "phase100b-prepare-" + crypto.randomUUID(),
+      validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch
+    });
+    await service.open();
+    const first = await service.prepareCompletion({ completionId: "round-A", score: 100 }, owner);
+    const retry = await service.prepareCompletion({ completionId: "round-A", score: 100 }, owner);
+    let conflict;
+    try { await service.prepareCompletion({ completionId: "round-B", score: 200 }, owner); }
+    catch (error) { conflict = error.code; }
+    const inspection = await service.inspect();
+    service.close();
+    return { first, retry, conflict, journal: inspection.records.pendingCompletion };
+  });
+  expect(result.first.status).toBe("prepared");
+  expect(result.retry.status).toBe("already-prepared");
+  expect(result.conflict).toBe("STORAGE_CONFLICT");
+  expect(result.journal.completionId).toBe("round-A");
+});
+
 test("completion commits progress and clears the journal atomically and idempotently", async ({ page }) => {
   await page.goto("/");
   await page.addScriptTag({ url: "/progress-storage.js" });
