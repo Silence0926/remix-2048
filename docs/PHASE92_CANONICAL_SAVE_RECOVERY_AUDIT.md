@@ -357,3 +357,34 @@ This verifies single-owner behavior across four same-origin browser tabs in the 
 The next useful persistence checks are browser site-data clearing / storage eviction behavior and explicit recovery after a full browser restart with pending completion data. Multi-tab ownership is covered by both unit-level contention tests and this four-tab browser test; deeper cross-profile distributed concurrency is outside the current local-first design.
 
 No production merge or deployment was performed. PR #1 remains open, draft, and unmerged pending explicit user approval.
+
+
+### Cleared site-data startup behavior — 2026-12-03
+
+A Chromium browser acceptance test now seeds a completed round, verifies that canonical progress was committed, clears origin `localStorage`, and reloads the application. It verifies that:
+
+- The game shell starts normally with a fresh playable board.
+- Progress counters return to zero.
+- The progress-save notice remains hidden for a genuinely empty profile.
+- No old canonical progress envelope, backup envelope, or pending completion journal is recreated from stale compatibility data.
+- A new active-session save is created for the fresh round.
+
+This is a deterministic approximation of site-data loss using `localStorage.clear()`. It is not a real browser-managed quota eviction or a full “clear browsing data” operation: it does not clear Service Worker registrations, Cache Storage, cookies, IndexedDB, or browser profile files. Actual eviction policies are browser-controlled and cannot be reliably forced in CI.
+
+#### Latest CI — exact head `a715b0ced015957e8e20eaca0265cbba1f584790`
+
+- Web Game Logic Tests (run [47065522373](https://github.com/Silence0926/remix-2048/actions/runs/47065522373)): **268 passed, 0 failed**.
+- Chromium Browser Acceptance (run [47065522450](https://github.com/Silence0926/remix-2048/actions/runs/47065522450)): **45 passed, 0 failed**, with **1 flaky retry** in the existing real Service Worker two-tab update test. The flaky attempt timed out waiting for a Service Worker version message; Playwright's retry passed. The new cleared-site-data test passed.
+- Cross-browser Compatibility (run [47065522273](https://github.com/Silence0926/remix-2048/actions/runs/47065522273)): **Chromium, Firefox, and WebKit all passed**.
+
+#### Remaining persistence limits
+
+Current deterministic tests cover storage API read/write failures, quota exhaustion during import and normal completion, rollback verification, pending-journal exactly-once recovery, invalid/unavailable canonical slots, read-only multi-tab behavior, four-tab ownership contention, and localStorage-cleared startup.
+
+Still not fully reproducible in CI:
+- Real browser-managed storage eviction under pressure.
+- A full browser-process termination at arbitrary points inside a storage commit.
+- OS-level power loss or physical disk corruption.
+- Cross-device persistence; this product remains local-first and has no cloud sync requirement in the current scope.
+
+No production merge or deployment was performed. PR #1 remains open, draft, and unmerged pending explicit user approval.
