@@ -47,13 +47,13 @@ The service does not read, write, or delete LocalStorage keys. It is not importe
 
 ## 5. Verification status
 
-The latest verified CI run is against PR head `037a408b8c45acb22e921717954d726bec00efe5`:
+The latest verified CI run is against PR head `f6372ab50b3553cfdf2e72e69b4cce22e151b0de`:
 
-- Web Game Logic Tests — run `47093037026`: **271 passed, 0 failed**.
-- Browser Acceptance Tests — run `47093036968`: **72 passed, 0 failed** in Chromium. This includes all **11 Phase 100B storage-service tests** and the existing browser acceptance suite.
-- Cross-browser Compatibility — run `47093037032`: Chromium, Firefox and WebKit smoke jobs all **passed**. This is compatibility smoke coverage, not the complete new storage contract suite in all three engines.
-- The 11 Phase 100B tests cover service lifecycle, owner validation, monotonic checkpoints, owner revocation, real two-tab Web Locks ownership, structured-clone abort handling, durable completion journal preparation, atomic/idempotent completion, journal mismatch rejection and strict migration fingerprint behavior.
-- Earlier acceptance runs exposed a test setup issue (`crypto.randomUUID()` before localhost navigation). The setup was corrected; the latest 72-test run passed.
+- Web Game Logic Tests — run `47093560565`: **271 passed, 0 failed**.
+- Browser Acceptance Tests — run `47093560545`, rerun attempt job `144210416789`: **74 passed, 0 failed** in Chromium. This includes all **13 Phase 100B storage-service tests** and the existing browser acceptance suite.
+- Cross-browser Compatibility — run `47093560549`: Chromium, Firefox and WebKit smoke jobs all **passed**. This is compatibility smoke coverage, not the complete new storage contract suite in all three engines.
+- The 13 Phase 100B tests cover service lifecycle, owner validation, monotonic checkpoints, owner revocation, real two-tab Web Locks ownership, structured-clone abort handling, simulated quota-error propagation, blocked-open timeout/late-connection cleanup, durable completion journal preparation, atomic/idempotent completion, journal mismatch rejection and strict migration fingerprint behavior.
+- The first attempt had one intermittent failure in an existing PWA Service Worker update test; it passed on retry. The full Chromium job was then rerun independently and completed with **74 passed, 0 failed**, with no flaky tests.
 - Local browser execution outside CI: **not performed**.
 - Production integration and deployment: **not performed**.
 
