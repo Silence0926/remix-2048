@@ -67,7 +67,9 @@ No method may return a success-shaped empty profile when opening or reading fail
 | `finalizeCompletion()` | validated completion including `expectedRevision`, owner token | `{ status: "committed" | "already-completed", completionId, progress }` | progress + backup + active records + completion journal; revision must still match inside transaction |
 | `replaceSaveState()` | validated portable backup, owner token, exact previously-read record snapshot | `{ status: "committed", revision }` | compare exact source snapshot, reject pending journal, then replace canonical records atomically |
 | `migrateValidatedSnapshot()` | validated source snapshot, fingerprint, verifier-approved migration lease | `{ status: "migrated" | "already-migrated" }` | progress + optional active records + migration metadata |
-| `subscribe()` | callback | unsubscribe function | In-memory notification only; never a durable source of truth |
+| `subscribe()` | callback | unsubscribe function | Local post-commit event plus optional cross-tab invalidation hint; never a durable source of truth |
+
+When BroadcastChannel is available, other instances for the same database receive a `remote-commit` invalidation hint containing only operation and database identity. Consumers must reread IndexedDB; messages never carry progress snapshots and are not authoritative. If BroadcastChannel is unavailable or fails, local operations continue normally and consumers may refresh on focus/visibility.
 
 A read result must distinguish `empty` from `unavailable` and `invalid`. A write result must never resolve before transaction completion.
 
