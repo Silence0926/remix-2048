@@ -669,3 +669,39 @@ test("subscriptions receive committed changes and stop after unsubscribe", async
   expect(result.firstEvent.operation).toBe("checkpointActiveSession");
   expect(result.firstEvent.result.sequence).toBe(1);
 });
+
+test("a failed checkpoint releases its sequence reservation for an idempotent retry", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    let validations = 0;
+    let allowAfterRevocation = false;
+    const owner = { ownerId: "owner", sessionEpoch: "retry-epoch" };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: "phase100b-checkpoint-retry-" + crypto.randomUUID(),
+      validateOwner: () => {
+        validations += 1;
+        return validations !== 3 || allowAfterRevocation;
+      }
+    });
+    await service.open();
+    let firstCode;
+    try {
+      await service.checkpointActiveSession({ score: 12 }, owner, 1);
+    } catch (error) { firstCode = error.code; }
+    allowAfterRevocation = true;
+    let retry;
+    let retryCode;
+    try { retry = await service.checkpointActiveSession({ score: 12 }, owner, 1); }
+    catch (error) { retryCode = error.code; }
+    const inspection = await service.inspect();
+    service.close();
+    return { firstCode, retry, retryCode, active: inspection.records.activeSession };
+  });
+  expect(result.firstCode).toBe("STORAGE_NOT_OWNER");
+  expect(result.retryCode).toBeUndefined();
+  expect(result.retry.status).toBe("committed");
+  expect(result.retry.sequence).toBe(1);
+  expect(result.active.sequence).toBe(1);
+  expect(result.active.snapshot.score).toBe(12);
+});
