@@ -580,7 +580,7 @@ test("inspection never labels unvalidated stored objects as valid", async ({ pag
       request.onsuccess = () => {
         const db = request.result, tx = db.transaction("records", "readwrite");
         tx.objectStore("records").put({ arbitrary: "object" }, "progress");
-        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.oncomplete = () => { db.close(); resolve(true); };
         tx.onabort = () => reject(tx.error);
       };
       request.onerror = () => reject(request.error);
