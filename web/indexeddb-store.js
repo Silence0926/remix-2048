@@ -70,8 +70,13 @@
     const tx = db.transaction(STORE_NAME, "readonly");
     const done = transactionResult(tx);
     const store = tx.objectStore(STORE_NAME);
-    const keys = await requestResult(store.getAllKeys());
-    const values = await requestResult(store.getAll());
+    // Queue both requests while the transaction is synchronously active.
+    const keysRequest = store.getAllKeys();
+    const valuesRequest = store.getAll();
+    const [keys, values] = await Promise.all([
+      requestResult(keysRequest),
+      requestResult(valuesRequest)
+    ]);
     await done;
     return Object.fromEntries(keys.map((key, index) => [key, values[index]]));
   }
