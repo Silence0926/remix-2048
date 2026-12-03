@@ -166,6 +166,7 @@
     let closed = false;
     let checkpointQueue = Promise.resolve();
     let latestQueuedSequence = new Map();
+    let latestCommittedSequence = new Map();
     const subscribers = new Set();
 
     function notifySubscribers(event) {
@@ -399,7 +400,18 @@
           }
         };
         currentRequest.onerror = () => { try { tx.abort(); } catch {} };
-      }));
+      })).then(result => {
+        latestCommittedSequence.set(
+          epochKey,
+          Math.max(latestCommittedSequence.get(epochKey) || 0, sequence)
+        );
+        return result;
+      }, error => {
+        if (latestQueuedSequence.get(epochKey) === sequence) {
+          latestQueuedSequence.set(epochKey, latestCommittedSequence.get(epochKey) || 0);
+        }
+        throw error;
+      });
       checkpointQueue = task.catch(() => {});
       return task;
     }
@@ -593,6 +605,8 @@
       db = null;
       setState("closed");
       subscribers.clear();
+      latestQueuedSequence.clear();
+      latestCommittedSequence.clear();
     }
 
     return Object.freeze({
