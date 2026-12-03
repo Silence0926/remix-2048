@@ -267,7 +267,7 @@ test("completion journal is durably prepared before finalization and conflicting
     });
     await service.open();
     const first = await service.prepareCompletion({ completionId: "round-A", score: 100 }, owner);
-    const retry = await service.prepareCompletion({ completionId: "round-A", score: 100 }, owner);
+    const retry = await service.prepareCompletion({ score: 100, completionId: "round-A" }, owner);
     let sameIdConflict;
     try { await service.prepareCompletion({ completionId: "round-A", score: 101 }, owner); }
     catch (error) { sameIdConflict = error.code; }
