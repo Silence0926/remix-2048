@@ -486,13 +486,18 @@ test("checkpoint sequence ordering is enforced across independent tab services",
     const owner = { ownerId: "shared-owner", sessionEpoch: "shared-epoch" };
     return window.phase100bService.checkpointActiveSession({ score: 30 }, owner, 3);
   });
-  const stale = await secondTab.evaluate(async () => {
+  const stale = await secondTab.evaluate(async databaseName => {
+    window.phase100bService.close();
     const owner = { ownerId: "shared-owner", sessionEpoch: "shared-epoch" };
+    window.phase100bService = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName, validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch
+    });
+    await window.phase100bService.open();
     try {
       await window.phase100bService.checkpointActiveSession({ score: 15 }, owner, 2);
       return null;
     } catch (error) { return error.code; }
-  });
+  }, databaseName);
   const records = await firstTab.evaluate(async () => {
     const result = await window.phase100bService.inspect();
     window.phase100bService.close();
