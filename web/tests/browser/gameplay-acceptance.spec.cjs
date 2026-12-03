@@ -417,7 +417,7 @@ test("quota exhaustion during round completion preserves the journal and recover
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator(".session-ownership-notice")).toContainText(
-    "A previous round is still awaiting progress recovery"
+    "A previous round is still being finalized because browser storage could not be verified"
   );
 
   const blocked = await page.evaluate(() => ({
