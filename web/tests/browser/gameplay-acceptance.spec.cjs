@@ -306,6 +306,60 @@ test("Hammer and Freeze charges, frozen state and Undo remain consistent in a li
   await expect(firstOccupiedCell).not.toHaveText("");
 });
 
+test("the owning tab fails closed when another tab clears localStorage", async ({ page, context }) => {
+  const writer = await context.newPage();
+  await writer.goto("/");
+  await expect(writer.locator("#board .cell")).toHaveCount(16);
+  await expect(writer.locator(".session-ownership-notice")).toContainText("read-only");
+
+  await writer.evaluate(() => localStorage.clear());
+
+  await expect(page.locator(".session-ownership-notice")).toContainText(
+    "Browser storage was cleared or replaced in another tab"
+  );
+  await expect(page.locator("#pauseBtn")).toBeDisabled();
+  await expect(page.locator("#restartBtn")).toBeDisabled();
+  const blocked = await page.evaluate(() => ({
+    recoveryBlocked: window.game && window.game.sessionRecoveryBlocked,
+    ownership: window.game && window.game.sessionOwnership
+  }));
+  expect(blocked.recoveryBlocked).toBe(true);
+  expect(blocked.ownership).toBe("owner");
+  await writer.close();
+});
+
+test("the owning tab fails closed when another tab removes a canonical save key", async ({ page, context }) => {
+  const writer = await context.newPage();
+  await writer.goto("/");
+  await expect(writer.locator(".session-ownership-notice")).toContainText("read-only");
+
+  await writer.evaluate(() => localStorage.removeItem("remix2048_active_session_v1"));
+
+  await expect(page.locator(".session-ownership-notice")).toContainText(
+    "A critical save key changed in another tab"
+  );
+  await expect(page.locator("#pauseBtn")).toBeDisabled();
+  const blocked = await page.evaluate(() => window.game && window.game.sessionRecoveryBlocked);
+  expect(blocked).toBe(true);
+  await writer.close();
+});
+
+test("the owning tab fails closed when another tab overwrites canonical progress", async ({ page, context }) => {
+  const writer = await context.newPage();
+  await writer.goto("/");
+  await expect(writer.locator(".session-ownership-notice")).toContainText("read-only");
+
+  await writer.evaluate(() => localStorage.setItem("remix2048_progress_v2", "{\\"external\\":true}"));
+
+  await expect(page.locator(".session-ownership-notice")).toContainText(
+    "A critical save key changed in another tab"
+  );
+  await expect(page.locator("#pauseBtn")).toBeDisabled();
+  const blocked = await page.evaluate(() => window.game && window.game.sessionRecoveryBlocked);
+  expect(blocked).toBe(true);
+  await writer.close();
+});
+
 test("four concurrent tabs serialize ownership and prevent competing game writes", async ({ page, context }) => {
   await expect(page.locator("#pauseBtn")).toBeEnabled();
   await page.close();
