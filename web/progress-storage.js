@@ -318,7 +318,7 @@
             store.delete("pendingCompletion");
             context.result = { status: "committed", completionId: completion.completionId, progress: nextProgress };
           } catch (error) {
-            transactionErrors.set(tx, error instanceof StorageError ? error : requestError(error, "storageTransaction"));
+            transactionErrors.set(tx, error instanceof StorageError ? error : requestError(error, "finalizeCompletion"));
             try { tx.abort(); } catch {}
           }
         };
@@ -354,7 +354,7 @@
             }
             context.result = { status: "committed" };
           } catch (error) {
-            transactionErrors.set(tx, error instanceof StorageError ? error : requestError(error, "migrateValidatedSnapshot"));
+            transactionErrors.set(tx, error instanceof StorageError ? error : requestError(error, "replaceSaveState"));
             try { tx.abort(); } catch {}
           }
         };
@@ -398,7 +398,7 @@
             }, "migrationMetadata");
             context.result = { status: "migrated" };
           } catch (error) {
-            context.error = error;
+            transactionErrors.set(tx, error instanceof StorageError ? error : requestError(error, "migrateValidatedSnapshot"));
             try { tx.abort(); } catch {}
           }
         };
