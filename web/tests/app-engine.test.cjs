@@ -1935,6 +1935,63 @@ test("unified progression stores a checksummed single-key snapshot and increment
   assert.equal(envelope.revision, 2);
 });
 
+test("unified progression rejects a stale expected revision without writing", () => {
+  const game = Object.create(Game.prototype);
+  const payload = {
+    stats: { games: 2, totalMoves: 4, bestScore: 20, bestTile: 8, totalScore: 20, bestCombo: 1, totalMerges: 2 },
+    history: [], achievements: [], completedRoundIds: []
+  };
+  const newer = makeProgressEnvelopeForTest(game, 6, 3, ["newer-round"]);
+  const olderBackup = makeProgressEnvelopeForTest(game, 5, 2, ["older-round"]);
+  const values = new Map([
+    ["remix2048_progress_v2", newer],
+    ["remix2048_progress_v2_backup", olderBackup]
+  ]);
+  let writes = 0;
+  game.canMutateSession = () => true;
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => { writes += 1; values.set(key, String(value)); return true; };
+
+  assert.equal(game.commitUnifiedProgress(payload, 5), false);
+  assert.equal(game.lastProgressCommitConflict, true);
+  assert.equal(writes, 0);
+  assert.equal(values.get("remix2048_progress_v2"), newer);
+  assert.equal(values.get("remix2048_progress_v2_backup"), olderBackup);
+});
+
+test("unified progression detects an external primary update during backup preparation", () => {
+  const game = Object.create(Game.prototype);
+  const payload = {
+    stats: { games: 2, totalMoves: 4, bestScore: 20, bestTile: 8, totalScore: 20, bestCombo: 1, totalMerges: 2 },
+    history: [], achievements: [], completedRoundIds: []
+  };
+  const previous = makeProgressEnvelopeForTest(game, 5, 2, ["round-5"]);
+  const backup = makeProgressEnvelopeForTest(game, 4, 1, ["round-4"]);
+  const external = makeProgressEnvelopeForTest(game, 6, 3, ["external-round"]);
+  const values = new Map([
+    ["remix2048_progress_v2", previous],
+    ["remix2048_progress_v2_backup", backup]
+  ]);
+  game.canMutateSession = () => true;
+  game.storageGet = (key) => values.has(key) ? values.get(key) : null;
+  game.storageSet = (key, value) => {
+    if (key === "remix2048_progress_v2_backup") {
+      values.set(key, String(value));
+      values.set("remix2048_progress_v2", external);
+      return true;
+    }
+    values.set(key, String(value));
+    return true;
+  };
+
+  assert.equal(game.commitUnifiedProgress(payload, 5), false);
+  assert.equal(game.lastProgressCommitConflict, true);
+  assert.equal(values.get("remix2048_progress_v2"), external,
+    "external newer primary is preserved rather than overwritten");
+  assert.equal(values.get("remix2048_progress_v2_backup"), previous,
+    "the exact prior primary remains available as the backup");
+});
+
 test("first canonical progression commit seeds a verified backup for primary-corruption recovery", () => {
   const values = new Map();
   const game = Object.create(Game.prototype);
