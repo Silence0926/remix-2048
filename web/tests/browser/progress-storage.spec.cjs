@@ -186,7 +186,8 @@ test("migration is idempotent only for the exact same source fingerprint", async
   const result = await page.evaluate(async () => {
     const service = window.Remix2048ProgressStorage.createProgressStorage({
       databaseName: "phase100b-migration-" + crypto.randomUUID(),
-      validateOwner: () => true
+      validateOwner: () => true,
+      validateMigrationLease: (token, fingerprint) => token.validatedSource === true && fingerprint.startsWith("sha256:")
     });
     await service.open();
     const snapshot = { progress: { gamesPlayed: 12 } };
