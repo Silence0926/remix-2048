@@ -1,10 +1,10 @@
 # Phase 100B — Recovery Validator Binding Contract
 
-**Status:** Design specification only. This does not wire IndexedDB into `web/app.js`, alter production LocalStorage recovery, migrate user data, or authorize production cutover.
+**Status:** The reusable binding factory is implemented in `web/progress-record-validator.js` and browser-tested. It is not wired into `web/app.js`; production LocalStorage recovery remains unchanged. No user data has been migrated and no production cutover is authorized.
 
 ## 1. Responsibility boundary
 
-`web/progress-storage.js` owns IndexedDB transactions, owner checks, revision gates, completion journals, and atomicity. The game owns domain validation. The adapter receives the complete record map through `validateRecords(records)`.
+`web/progress-storage.js` owns IndexedDB transactions, owner checks, revision gates, completion journals, and atomicity. The game owns domain validation. The adapter receives the complete record map through `validateRecords(records)`. The factory `Remix2048ProgressRecordValidator.createProgressRecordValidator({ validateProgressPayload, validatePendingCompletion, validateActiveSession })` produces this callback. Pass bound game methods so their instance dependencies remain available.
 
 Supported validator results:
 
@@ -12,7 +12,7 @@ Supported validator results:
 - `false`: the state is invalid.
 - `{ status: "valid" | "recoverable" | "invalid", reason?, source? }`: explicit classification and optional diagnostics.
 
-Without a validator, the adapter reports `unverified`. Read failures remain typed storage errors; they are never reclassified as empty.
+Without a validator, the adapter reports `unverified`. The factory also reports `unverified` when any required domain callback is missing. Read failures remain typed storage errors; they are never reclassified as empty.
 
 ## 2. Record-to-domain mapping
 
@@ -39,7 +39,7 @@ The backup may be absent before the first successful checkpoint; absence alone i
 
 ### Pending completion
 
-The adapter journal contains `completionId`, `expectedRevision`, and the full resulting `progress` payload. At production binding time, also include the source round record (e.g. `round`), validate it with `validatePendingCompletion(round)`, and require `round.id === completionId`. Cross-check the ID against the resulting payload's `completedRoundIds`.
+The adapter journal contains `completionId`, `expectedRevision`, and the full resulting `progress` payload. The factory requires the source round record (e.g. `round`), validates it with `validatePendingCompletion(round)`, and requires `round.id === completionId`. The current isolated service accepts the generic journal payload; the future app adapter must supply the `round` field before the factory can classify that journal as valid. Cross-check the ID against the resulting payload's `completedRoundIds`.
 
 A valid pending journal means recovery work remains; it is not corruption. If progress already contains the same `lastCompletionId`, classify it as recoverable cleanup and do not apply the round twice.
 
@@ -98,6 +98,12 @@ Required ordering:
 12. Same-fingerprint migration retry and changed-fingerprint refusal.
 13. Legacy-source eligibility established before migration.
 
-## 6. Explicit boundary
+## 6. Current implementation and test coverage
+
+`web/progress-record-validator.js` currently validates progress records and revision metadata, backup precedence, active-session wrappers and snapshots, pending completion payloads, and migration metadata. It can classify a valid backup-only state as `recoverable`, recognize an already-applied completion that still needs journal cleanup, and reject equal-revision divergent progress copies. Browser tests exercise missing-validator `unverified`, valid, recoverable, and invalid outcomes. The 32-test storage contract suite passes in Chromium, Firefox, and WebKit; the separate Chromium acceptance suite reports 93 passing tests and game logic CI reports 271 passing tests.
+
+The factory uses test validators in its current browser tests. It has not yet been bound to the actual application methods, and that binding remains a separate integration gate.
+
+## 7. Explicit boundary
 
 This document specifies how Phase 92–98 rules should bind to the isolated Phase 100B service. It does not implement production binding. LocalStorage remains the production source of truth until a separately reviewed integration and migration plan is approved.
