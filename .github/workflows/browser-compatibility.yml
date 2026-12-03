@@ -1,0 +1,56 @@
+name: Cross-browser Compatibility
+
+on:
+  push:
+    branches:
+      - "redesign/**"
+    paths:
+      - "web/**"
+      - "playwright.compat.config.cjs"
+      - ".github/workflows/browser-compatibility.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - "playwright.compat.config.cjs"
+      - ".github/workflows/browser-compatibility.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  browser-compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      PLAYWRIGHT_BROWSER: ${{ matrix.browser }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Install temporary Playwright test dependency
+        run: npm install --no-save --no-package-lock @playwright/test
+      - name: Install browser and system dependencies
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Run cross-browser smoke tests
+        run: npx playwright test --config=playwright.compat.config.cjs
+      - name: Upload compatibility test report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: remix-2048-${{ matrix.browser }}-compatibility-report
+          path: |
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14

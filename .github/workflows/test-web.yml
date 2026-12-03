@@ -1,0 +1,41 @@
+name: Web Game Logic Tests
+
+on:
+  push:
+    branches:
+      - main
+      - "redesign/**"
+    paths:
+      - "web/app.js"
+      - "web/tests/**"
+      - ".github/workflows/test-web.yml"
+  pull_request:
+    paths:
+      - "web/app.js"
+      - "web/tests/**"
+      - ".github/workflows/test-web.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Check JavaScript syntax
+        run: |
+          node --check web/app.js
+          node --check web/service-worker.js
+      - name: Run browser game logic regression tests
+        run: node --test web/tests/*.test.cjs
