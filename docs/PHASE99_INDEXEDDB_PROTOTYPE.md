@@ -33,6 +33,16 @@ The prototype's migration helper requires a caller-supplied source digest and a 
 
 **Verified CI result (2026-12-03):** the Browser Acceptance Tests workflow completed successfully on commit `229520980c8cf6ea96590f827c91d8fb2b58e90f`. Playwright reported **55 passed, 0 failed** in Chromium, including the five IndexedDB prototype tests and the existing browser acceptance coverage. The test report artifact was uploaded as `remix-2048-browser-acceptance-report` (artifact ID `15707091233`, retained until 2026-12-17).
 
+## Extended boundary tests (new; awaiting CI)
+
+The current branch adds four additional Playwright cases:
+1. A blocked schema upgrade resumes after the older connection closes; the adapter now accepts an explicit positive schema version and an optional `onBlocked` notification callback.
+2. Committed data survives closing the database connection and reloading the page.
+3. Two tabs concurrently checkpoint active-session state; both the latest snapshot and its predecessor must remain present.
+4. Deleting the isolated prototype database and reopening it creates a clean empty database.
+
+These additions are committed but **not yet validated by CI**. They are not production runtime integration.
+
 ## Known prototype limitations
 
 - The prototype has no production data-shape adapter yet.
