@@ -1,6 +1,6 @@
 # Phase 100B — Isolated Progress Storage Service Implementation
 
-**Status:** Implementation committed to the Phase 100B draft branch; Chromium browser acceptance and logic CI passed; cross-browser smoke CI partially complete  
+**Status:** Isolated Chromium contract suite and logic CI passed; Chromium, Firefox and WebKit compatibility smoke jobs passed  
 **Branch:** `phase100/production-storage-integration-design`  
 **Runtime integration:** None  
 **Production LocalStorage changes:** None  
@@ -47,13 +47,13 @@ The service does not read, write, or delete LocalStorage keys. It is not importe
 
 ## 5. Verification status
 
-The latest verified CI run is against code/test commit `1a88f6d5003f8fb7d811eb80599c4fb0645a6713`:
+The latest verified CI run is against PR head `037a408b8c45acb22e921717954d726bec00efe5`:
 
-- Web Game Logic Tests — run `47092587072`: **271 passed, 0 failed**.
-- Browser Acceptance Tests — run `47092588108`: **71 passed, 0 failed** in Chromium. This includes the 10 Phase 100B storage-service tests and the existing browser acceptance suite.
-- Cross-browser Compatibility — run `47092587002`: Chromium, Firefox and WebKit smoke jobs all **passed**. This is compatibility smoke coverage, not the complete new storage contract suite in all three engines.
-- The earlier acceptance runs `47092089361` and `47092206085` failed because the first new test used `crypto.randomUUID()` before navigating to the localhost secure context. The test now navigates to the app and loads the service module first; run `47092588108` passed all 71 tests.
-- A further two-tab Web Locks ownership test was added in commit `9a13c806c58180d2c8245efae062d4c7d84ffe4a`; its dedicated browser CI run is pending and must pass before the test is counted as verified.
+- Web Game Logic Tests — run `47093037026`: **271 passed, 0 failed**.
+- Browser Acceptance Tests — run `47093036968`: **72 passed, 0 failed** in Chromium. This includes all **11 Phase 100B storage-service tests** and the existing browser acceptance suite.
+- Cross-browser Compatibility — run `47093037032`: Chromium, Firefox and WebKit smoke jobs all **passed**. This is compatibility smoke coverage, not the complete new storage contract suite in all three engines.
+- The 11 Phase 100B tests cover service lifecycle, owner validation, monotonic checkpoints, owner revocation, real two-tab Web Locks ownership, structured-clone abort handling, durable completion journal preparation, atomic/idempotent completion, journal mismatch rejection and strict migration fingerprint behavior.
+- Earlier acceptance runs exposed a test setup issue (`crypto.randomUUID()` before localhost navigation). The setup was corrected; the latest 72-test run passed.
 - Local browser execution outside CI: **not performed**.
 - Production integration and deployment: **not performed**.
 
