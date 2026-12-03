@@ -38,6 +38,53 @@
     }
   }
 
+  function validateCompletionData(value, operation) {
+    const ancestors = new WeakSet();
+    function visit(item) {
+      if (item === null || typeof item === "string" || typeof item === "boolean") return;
+      if (typeof item === "number") {
+        if (!Number.isFinite(item)) throw new TypeError("Completion numbers must be finite.");
+        return;
+      }
+      if (typeof item !== "object") throw new TypeError("Completion data must contain only JSON-compatible values.");
+      if (ancestors.has(item)) throw new TypeError("Cyclic completion data is not supported.");
+      const prototype = Object.getPrototypeOf(item);
+      if (Array.isArray(item)) {
+        if (prototype !== Array.prototype) throw new TypeError("Completion arrays must be ordinary arrays.");
+        ancestors.add(item);
+        for (let index = 0; index < item.length; index += 1) {
+          if (!Object.prototype.hasOwnProperty.call(item, index)) {
+            throw new TypeError("Sparse completion arrays are not supported.");
+          }
+          visit(item[index]);
+        }
+        ancestors.delete(item);
+        return;
+      }
+      if (prototype !== Object.prototype && prototype !== null) {
+        throw new TypeError("Completion objects must be plain objects.");
+      }
+      if (Object.getOwnPropertySymbols(item).length) {
+        throw new TypeError("Symbol completion keys are not supported.");
+      }
+      ancestors.add(item);
+      for (const key of Object.keys(item)) {
+        const descriptor = Object.getOwnPropertyDescriptor(item, key);
+        if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+          throw new TypeError("Completion accessors are not supported.");
+        }
+        visit(descriptor.value);
+      }
+      ancestors.delete(item);
+    }
+    try {
+      visit(value);
+      stableStringify(value);
+    } catch (error) {
+      throw fail("STORAGE_INVALID_DATA", operation, error);
+    }
+  }
+
   function stableStringify(value) {
     const ancestors = new WeakSet();
     function normalize(item) {
@@ -307,6 +354,8 @@
       if (typeof completion.completionId !== "string" || !completion.completionId) {
         return Promise.reject(fail("STORAGE_INVALID_DATA", "prepareCompletion"));
       }
+      try { validateCompletionData(completion, "prepareCompletion"); }
+      catch (error) { return Promise.reject(error); }
       const task = checkpointQueue.then(() => writeTransaction("prepareCompletion", (tx, context) => {
         validateOwner(owner, validateOwnerToken, "prepareCompletion");
         const store = tx.objectStore(STORE);
@@ -343,6 +392,8 @@
           !completion.progress || typeof completion.progress !== "object" || Array.isArray(completion.progress)) {
         return Promise.reject(fail("STORAGE_INVALID_DATA", "finalizeCompletion"));
       }
+      try { validateCompletionData(completion, "finalizeCompletion"); }
+      catch (error) { return Promise.reject(error); }
       const task = checkpointQueue.then(() => writeTransaction("finalizeCompletion", (tx, context) => {
         validateOwner(owner, validateOwnerToken, "finalizeCompletion");
         const store = tx.objectStore(STORE);
