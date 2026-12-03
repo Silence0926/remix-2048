@@ -10,6 +10,7 @@ name: Cross-browser Compatibility
 # Cross-tab delivery tests await the event rather than relying on an arbitrary delay.
 # Recovery validators may distinguish valid, recoverable, and invalid snapshots.
 # Validate the structured recoverable verdict path in the browser matrix.
+# Validate the Phase 92–98 domain-record binding factory against recovery fixtures.
 
 on:
   push:
