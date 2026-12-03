@@ -1,6 +1,6 @@
 # Phase 100B — Isolated Progress Storage Service Implementation
 
-**Status:** Latest-head logic CI, Chromium acceptance suite, and Chromium/Firefox/WebKit compatibility smoke jobs passed  
+**Status:** Latest-head logic CI and Chromium acceptance passed; full 17-test storage contract suite passed in Chromium, Firefox and WebKit  
 **Branch:** `phase100/production-storage-integration-design`  
 **Runtime integration:** None  
 **Production LocalStorage changes:** None  
@@ -47,21 +47,21 @@ The service does not read, write, or delete LocalStorage keys. It is not importe
 
 ## 5. Verification status
 
-The latest verified CI run is against PR head `98a3eaa9ff169385cb995470eb8c52ffd1486013`:
+The latest verified CI run is against PR head `e948bfcec15d15aabbe94f6cf2d385545c8245fc`:
 
-- Web Game Logic Tests — run `47094519698`: **271 passed, 0 failed**.
-- Browser Acceptance Tests — run `47094519688`, job `144212326787`: **74 passed, 0 failed** in Chromium. This includes all **13 Phase 100B storage-service tests** and the existing browser acceptance suite.
-- Cross-browser Compatibility — run `47094519726`: Chromium, Firefox and WebKit smoke jobs all **passed**. This is compatibility smoke coverage, not the complete new storage contract suite in all three engines.
-- The 13 Phase 100B tests cover service lifecycle, owner validation, monotonic checkpoints, owner revocation, real two-tab Web Locks ownership, structured-clone abort handling, simulated quota-error propagation, blocked-open timeout/late-connection cleanup, durable completion journal preparation, stable completion-payload equality, atomic/idempotent completion, journal mismatch rejection and strict migration fingerprint behavior.
-- The latest Chromium acceptance job completed in one run with **74 passed, 0 failed**. The PWA Service Worker update acceptance test also passed in this run.
+- Web Game Logic Tests — run `47102766247`, job `144240517560`: **271 passed, 0 failed**.
+- Browser Acceptance Tests — run `47102766288`, job `144240700336`: **77 passed, 0 failed** in Chromium. This includes all **13 Phase 100B storage-service tests** and the existing browser acceptance suite.
+- Cross-browser Compatibility — run `47102766347`: Chromium job `144240671333`, Firefox job `144240670799`, and WebKit job `144240671404` all **passed**. Each engine executed the complete Phase 100B storage contract file plus the existing compatibility smoke tests.
+- The 17 Phase 100B tests cover service lifecycle, owner validation, monotonic checkpoints, owner revocation, real two-tab Web Locks ownership, structured-clone abort handling, simulated quota-error propagation, blocked-open timeout/late-connection cleanup, durable completion journal preparation, stable completion-payload equality, atomic/idempotent completion, journal mismatch rejection, strict migration fingerprint behavior, malformed completion payload rejection, cross-tab checkpoint sequence enforcement, and session-epoch replacement/revocation. All 17 passed in Chromium, Firefox, and WebKit.
+- The latest Chromium acceptance job completed in one run with **77 passed, 0 failed**. The PWA update acceptance coverage and all 17 Phase 100B storage tests passed.
 - Local browser execution outside CI: **not performed**.
 - Production integration and deployment: **not performed**.
 
 ## 6. Next engineering gates
 
-1. Add explicit completion-journal input-shape validation tests and malformed/cyclic payload cases.
-2. Verify cross-tab checkpoint ordering and session-epoch replacement under competing real browser tabs.
-3. Execute the full storage contract suite in Firefox and WebKit; current coverage in those engines is smoke-only.
-4. Review the complete recovery-state schema against Phase 92–98 behavior and add complete revision preconditions.
-5. Specify cross-tab notification semantics and rollback/downgrade policy.
-6. Only after the isolated contract suite and recovery review are stable, prepare a separate integration proposal. Production cutover remains a separate user approval gate.
+1. Review and implement the recovery-state schema against Phase 92–98 precedence rules; distinguish missing, invalid, recoverable and unavailable records without inventing validity from mere object presence.
+2. Add complete expected-revision and source-snapshot preconditions to completion and import operations.
+3. Define cross-tab notification semantics and decide how BroadcastChannel advisory messages interact with authoritative IndexedDB reads and Web Locks.
+4. Specify and test rollback/downgrade behavior for older cached app/Service Worker versions.
+5. Keep genuine browser quota exhaustion as an explicit unverified item; simulated quota failure is not equivalent.
+6. Only after the recovery/revision/compatibility review is stable, prepare a separate integration proposal. Production cutover remains a separate user approval gate.
