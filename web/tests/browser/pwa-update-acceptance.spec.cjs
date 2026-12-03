@@ -30,21 +30,23 @@ function createPwaFixtureServer() {
 }
 
 async function controlledWorkerVersion(page) {
-  return page.evaluate(() => new Promise((resolve, reject) => {
+  return page.evaluate(() => new Promise(resolve => {
     const controller = navigator.serviceWorker.controller;
-    if (!controller) return reject(new Error("page has no Service Worker controller"));
+    if (!controller) return resolve(null);
     const channel = new MessageChannel();
-    const timeout = setTimeout(() => {
-      channel.port1.close();
-      channel.port2.close();
-      reject(new Error("Service Worker version message timed out; retry against the current controller"));
-    }, 2000);
-    channel.port1.onmessage = event => {
+    const finish = (version) => {
       clearTimeout(timeout);
       channel.port1.close();
-      resolve(event.data);
+      channel.port2.close();
+      resolve(version);
     };
-    controller.postMessage("VERSION", [channel.port2]);
+    const timeout = setTimeout(() => finish(null), 1000);
+    channel.port1.onmessage = event => finish(event.data);
+    try {
+      controller.postMessage("VERSION", [channel.port2]);
+    } catch {
+      finish(null);
+    }
   }));
 }
 
@@ -59,7 +61,7 @@ test("a real browser-managed Service Worker update takes over two tabs and prese
     const firstTab = await context.newPage();
     await firstTab.goto(origin + "/phase76/");
     await expect(firstTab.locator("#status")).toHaveText("controlled");
-    expect(await controlledWorkerVersion(firstTab)).toBe(1);
+    await expect.poll(() => controlledWorkerVersion(firstTab)).toBe(1);
 
     await firstTab.evaluate(() => {
       localStorage.setItem("remix2048_active_session_v1", JSON.stringify({
@@ -74,7 +76,7 @@ test("a real browser-managed Service Worker update takes over two tabs and prese
     const secondTab = await context.newPage();
     await secondTab.goto(origin + "/phase76/");
     await expect(secondTab.locator("#status")).toHaveText("controlled");
-    expect(await controlledWorkerVersion(secondTab)).toBe(1);
+    await expect.poll(() => controlledWorkerVersion(secondTab)).toBe(1);
 
     fixture.setVersion(2);
     // A single update check is origin-wide for this registration. Triggering
