@@ -351,6 +351,7 @@ test("four concurrent tabs serialize ownership and prevent competing game writes
   }));
   expect(afterObserverActions).toEqual(beforeObserverActions);
 
+  await owner.bringToFront();
   for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
     await owner.keyboard.press(direction);
     if (await owner.locator("#steps").textContent() !== "0") break;
