@@ -43,7 +43,7 @@ jobs:
         run: npm install --no-save --no-package-lock @playwright/test
       - name: Install browser and system dependencies
         run: npx playwright install --with-deps ${{ matrix.browser }}
-      - name: Run cross-browser smoke tests
+      - name: Run storage contract and cross-browser smoke tests
         run: npx playwright test --config=playwright.compat.config.cjs
       - name: Upload compatibility test report
         if: always()
