@@ -568,3 +568,102 @@ test("a replacement session epoch supersedes the previous tab owner", async ({ c
   expect(records.activeSession.snapshot.score).toBe(60);
   expect(records.activeSessionBackup.sessionEpoch).toBe("epoch-A");
 });
+
+test("inspection never labels unvalidated stored objects as valid", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const name = "phase100b-integrity-classification-" + crypto.randomUUID();
+    const seed = await new Promise((resolve, reject) => {
+      const request = indexedDB.open(name, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("records");
+      request.onsuccess = () => {
+        const db = request.result, tx = db.transaction("records", "readwrite");
+        tx.objectStore("records").put({ arbitrary: "object" }, "progress");
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onabort = () => reject(tx.error);
+      };
+      request.onerror = () => reject(request.error);
+    });
+    const unverified = window.Remix2048ProgressStorage.createProgressStorage({ databaseName: name });
+    await unverified.open();
+    const unverifiedState = await unverified.inspect();
+    unverified.close();
+    const invalid = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: name, validateRecords: () => false
+    });
+    await invalid.open();
+    const invalidState = await invalid.inspect();
+    invalid.close();
+    const valid = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: name, validateRecords: records => records.progress.arbitrary === "object"
+    });
+    await valid.open();
+    const validState = await valid.inspect();
+    valid.close();
+    return { seed: Boolean(seed), unverifiedState, invalidState, validState };
+  });
+  expect(result.seed).toBe(true);
+  expect(result.unverifiedState.status).toBe("unverified");
+  expect(result.unverifiedState.integrity).toBe("unverified");
+  expect(result.invalidState.status).toBe("invalid");
+  expect(result.validState.status).toBe("valid");
+});
+
+test("readRecoveryState exposes canonical record presence without claiming unverified integrity", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const name = "phase100b-recovery-state-" + crypto.randomUUID();
+    const service = window.Remix2048ProgressStorage.createProgressStorage({ databaseName: name });
+    await service.open();
+    await service.checkpointActiveSession(
+      { board: [[2]], score: 2 },
+      { ownerId: "owner", sessionEpoch: "epoch" },
+      1
+    );
+    const state = await service.readRecoveryState();
+    service.close();
+    return state;
+  });
+  expect(result.status).toBe("unverified");
+  expect(result.integrity).toBe("unverified");
+  expect(result.presence.activeSession).toBe(true);
+  expect(result.presence.activeSessionBackup).toBe(false);
+  expect(result.presence.progress).toBe(false);
+  expect(result.records.activeSession.snapshot.score).toBe(2);
+});
+
+test("subscriptions receive committed changes and stop after unsubscribe", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: "phase100b-subscribe-" + crypto.randomUUID(),
+      validateOwner: () => true
+    });
+    await service.open();
+    const events = [];
+    const unsubscribe = service.subscribe(event => events.push(event));
+    await service.checkpointActiveSession(
+      { score: 1 },
+      { ownerId: "owner", sessionEpoch: "epoch" },
+      1
+    );
+    const countAfterCommit = events.length;
+    unsubscribe();
+    await service.checkpointActiveSession(
+      { score: 2 },
+      { ownerId: "owner", sessionEpoch: "epoch" },
+      2
+    );
+    const result = { countAfterCommit, finalCount: events.length, firstEvent: events[0] };
+    service.close();
+    return result;
+  });
+  expect(result.countAfterCommit).toBe(1);
+  expect(result.finalCount).toBe(1);
+  expect(result.firstEvent.type).toBe("committed");
+  expect(result.firstEvent.operation).toBe("checkpointActiveSession");
+  expect(result.firstEvent.result.sequence).toBe(1);
+});
