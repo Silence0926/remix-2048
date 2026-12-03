@@ -1,0 +1,244 @@
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  if (root) root.Remix2048IndexedDB = api;
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  const DB_NAME = "remix2048-indexeddb-prototype";
+  const DB_VERSION = 1;
+  const STORE_NAME = "records";
+  const MIGRATION_VERSION = 1;
+
+  function requestResult(request) {
+    return new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("IndexedDB request failed."));
+    });
+  }
+
+  function transactionResult(transaction) {
+    return new Promise((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error || new Error("IndexedDB transaction aborted."));
+      transaction.onerror = () => reject(transaction.error || new Error("IndexedDB transaction failed."));
+    });
+  }
+
+  function openDatabase(options = {}) {
+    const indexedDBImpl = options.indexedDB || (typeof indexedDB !== "undefined" ? indexedDB : null);
+    const name = options.name || DB_NAME;
+    if (!indexedDBImpl || typeof indexedDBImpl.open !== "function") {
+      return Promise.reject(new Error("IndexedDB is unavailable in this environment."));
+    }
+
+    return new Promise((resolve, reject) => {
+      let request;
+      try {
+        request = indexedDBImpl.open(name, DB_VERSION);
+      } catch (error) {
+        reject(error);
+        return;
+      }
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME);
+        }
+      };
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => db.close();
+        resolve(db);
+      };
+      request.onerror = () => reject(request.error || new Error("Unable to open IndexedDB."));
+      request.onblocked = () => reject(new Error("IndexedDB upgrade is blocked by another open connection."));
+    });
+  }
+
+  async function readRecord(db, key) {
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const done = transactionResult(tx);
+    const value = await requestResult(tx.objectStore(STORE_NAME).get(key));
+    await done;
+    return value === undefined ? null : value;
+  }
+
+  async function readAllRecords(db) {
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const done = transactionResult(tx);
+    const store = tx.objectStore(STORE_NAME);
+    const keys = await requestResult(store.getAllKeys());
+    const values = await requestResult(store.getAll());
+    await done;
+    return Object.fromEntries(keys.map((key, index) => [key, values[index]]));
+  }
+
+  async function writeActiveSession(db, snapshot) {
+    if (!snapshot || typeof snapshot !== "object") throw new TypeError("A valid active-session snapshot is required.");
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const done = transactionResult(tx);
+    const store = tx.objectStore(STORE_NAME);
+    const currentRequest = store.get("activeSession");
+    currentRequest.onsuccess = () => {
+      try {
+        if (currentRequest.result !== undefined) store.put(currentRequest.result, "activeSessionBackup");
+        store.put(snapshot, "activeSession");
+      } catch (error) {
+        try { tx.abort(); } catch {}
+      }
+    };
+    currentRequest.onerror = () => { try { tx.abort(); } catch {} };
+    await done;
+    return { committed: true };
+  }
+
+  async function finalizeCompletion(db, completionId, nextProgress) {
+    if (typeof completionId !== "string" || !completionId.trim()) {
+      throw new TypeError("completionId must be a non-empty string.");
+    }
+    if (!nextProgress || typeof nextProgress !== "object" || Array.isArray(nextProgress)) {
+      throw new TypeError("nextProgress must be a validated progression object.");
+    }
+
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const done = transactionResult(tx);
+    const store = tx.objectStore(STORE_NAME);
+    const pendingRequest = store.get("pendingCompletion");
+    const progressRequest = store.get("progress");
+    let pendingReady = false;
+    let progressReady = false;
+    let pending;
+    let progress;
+
+    const apply = () => {
+      if (!pendingReady || !progressReady) return;
+      try {
+        if (pending === undefined) {
+          if (progress && progress.lastCompletionId === completionId) {
+            tx.__prototypeResult = "already-completed";
+          } else {
+            tx.__prototypeResult = "no-pending-completion";
+          }
+          return;
+        }
+        if (!pending || pending.completionId !== completionId) {
+          tx.abort();
+          return;
+        }
+        if (progress && progress.lastCompletionId === completionId) {
+          store.delete("pendingCompletion");
+          store.delete("activeSession");
+          store.delete("activeSessionBackup");
+          tx.__prototypeResult = "already-completed";
+          return;
+        }
+        if (progress !== undefined) store.put(progress, "progressBackup");
+        store.put({ ...nextProgress, lastCompletionId: completionId }, "progress");
+        store.delete("activeSession");
+        store.delete("activeSessionBackup");
+        store.delete("pendingCompletion");
+        tx.__prototypeResult = "committed";
+      } catch (error) {
+        try { tx.abort(); } catch {}
+      }
+    };
+
+    pendingRequest.onsuccess = () => { pending = pendingRequest.result; pendingReady = true; apply(); };
+    progressRequest.onsuccess = () => { progress = progressRequest.result; progressReady = true; apply(); };
+    pendingRequest.onerror = () => { try { tx.abort(); } catch {} };
+    progressRequest.onerror = () => { try { tx.abort(); } catch {} };
+    await done;
+    return { status: tx.__prototypeResult || "committed" };
+  }
+
+  async function replaceSaveState(db, snapshot) {
+    if (!snapshot || typeof snapshot !== "object" || !snapshot.progress || typeof snapshot.progress !== "object") {
+      throw new TypeError("A validated save snapshot with progress is required.");
+    }
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const done = transactionResult(tx);
+    const store = tx.objectStore(STORE_NAME);
+    const current = store.get("progress");
+    current.onsuccess = () => {
+      try {
+        if (current.result !== undefined) store.put(current.result, "progressBackup");
+        store.put(snapshot.progress, "progress");
+        if (snapshot.activeSession) store.put(snapshot.activeSession, "activeSession");
+        else store.delete("activeSession");
+        if (snapshot.activeSessionBackup) store.put(snapshot.activeSessionBackup, "activeSessionBackup");
+        else store.delete("activeSessionBackup");
+        if (snapshot.pendingCompletion) store.put(snapshot.pendingCompletion, "pendingCompletion");
+        else store.delete("pendingCompletion");
+      } catch (error) {
+        try { tx.abort(); } catch {}
+      }
+    };
+    current.onerror = () => { try { tx.abort(); } catch {} };
+    await done;
+    return { committed: true };
+  }
+
+  async function migrateValidatedSnapshot(db, snapshot, sourceDigest) {
+    if (!snapshot || typeof snapshot !== "object" || !snapshot.progress || typeof snapshot.progress !== "object") {
+      throw new TypeError("A validated legacy snapshot with progress is required.");
+    }
+    if (typeof sourceDigest !== "string" || !sourceDigest.trim()) {
+      throw new TypeError("A source digest is required to identify the migration input.");
+    }
+
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const done = transactionResult(tx);
+    const store = tx.objectStore(STORE_NAME);
+    const metadataRequest = store.get("migrationMetadata");
+    metadataRequest.onsuccess = () => {
+      try {
+        const metadata = metadataRequest.result;
+        if (metadata && metadata.version >= MIGRATION_VERSION) {
+          tx.__prototypeResult = "already-migrated";
+          return;
+        }
+        const progressRequest = store.get("progress");
+        progressRequest.onsuccess = () => {
+          try {
+            if (progressRequest.result !== undefined) {
+              tx.abort();
+              return;
+            }
+            store.put(snapshot.progress, "progress");
+            if (snapshot.activeSession) store.put(snapshot.activeSession, "activeSession");
+            if (snapshot.activeSessionBackup) store.put(snapshot.activeSessionBackup, "activeSessionBackup");
+            if (snapshot.pendingCompletion) store.put(snapshot.pendingCompletion, "pendingCompletion");
+            store.put({
+              version: MIGRATION_VERSION,
+              sourceDigest,
+              migratedAt: new Date().toISOString()
+            }, "migrationMetadata");
+            tx.__prototypeResult = "migrated";
+          } catch (error) {
+            try { tx.abort(); } catch {}
+          }
+        };
+        progressRequest.onerror = () => { try { tx.abort(); } catch {} };
+      } catch (error) {
+        try { tx.abort(); } catch {}
+      }
+    };
+    metadataRequest.onerror = () => { try { tx.abort(); } catch {} };
+    await done;
+    return { status: tx.__prototypeResult || "migrated" };
+  }
+
+  return Object.freeze({
+    DB_NAME,
+    DB_VERSION,
+    STORE_NAME,
+    openDatabase,
+    readRecord,
+    readAllRecords,
+    writeActiveSession,
+    finalizeCompletion,
+    replaceSaveState,
+    migrateValidatedSnapshot
+  });
+});
