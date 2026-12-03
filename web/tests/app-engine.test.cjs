@@ -4787,6 +4787,60 @@ test("save backup import refuses to overwrite a pending round-completion journal
 });
 
 
+test("save backup import preserves an external progression update instead of rolling it back", () => {
+  const incoming = makeBackupTestGame().createSaveBackupPayload();
+  const game = makeBackupTestGame();
+  const currentData = game.createSaveBackupPayload().progression.data;
+  const currentPrimary = JSON.stringify({
+    version: 3, revision: 5,
+    checksum: game.checksumProgressPayload(currentData),
+    data: currentData
+  });
+  const currentBackup = JSON.stringify({
+    version: 3, revision: 4,
+    checksum: game.checksumProgressPayload(currentData),
+    data: currentData
+  });
+  const externalPrimary = JSON.stringify({
+    version: 3, revision: 6,
+    checksum: game.checksumProgressPayload({
+      ...currentData,
+      stats: { ...currentData.stats, games: currentData.stats.games + 1 }
+    }),
+    data: {
+      ...currentData,
+      stats: { ...currentData.stats, games: currentData.stats.games + 1 }
+    }
+  });
+  const values = new Map([
+    [game.getActiveSessionKey(), "previous-active"],
+    [game.getActiveSessionBackupKey(), "previous-active-backup"],
+    [game.getLocalProgressKey(), currentPrimary],
+    [game.getLocalProgressBackupKey(), currentBackup]
+  ]);
+  sandbox.localStorage.values = values;
+  let injected = false;
+  game.storageRemove = (key) => {
+    values.delete(key);
+    if (!injected && key === game.getActiveSessionKey()) {
+      injected = true;
+      values.set(game.getLocalProgressKey(), externalPrimary);
+    }
+    return true;
+  };
+
+  assert.equal(game.importSaveBackup(incoming), false);
+  assert.equal(injected, true);
+  assert.equal(values.get(game.getLocalProgressKey()), externalPrimary,
+    "the external revision 6 remains untouched");
+  assert.equal(values.get(game.getActiveSessionKey()), "previous-active",
+    "the import's own active-session removal is rolled back");
+  assert.equal(values.get(game.getActiveSessionBackupKey()), "previous-active-backup",
+    "the import's own backup-session removal is rolled back");
+  assert.equal(values.get(game.getLocalProgressBackupKey()), currentBackup);
+  assert.match(game.refs.saveImportStatus.textContent, /another tab changed a save/i);
+});
+
 test("save backup import rolls back all four canonical slots when any individual write fails", () => {
   const source = makeBackupTestGame().createSaveBackupPayload();
   const keys = [
