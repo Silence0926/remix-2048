@@ -521,6 +521,54 @@ test("quota exhaustion during round completion preserves the journal and recover
   expect(afterSecondReload.journal).toBeNull();
 });
 
+test("cleared site data starts a clean profile without resurrecting stale progress", async ({ page }) => {
+  const completion = {
+    id: "phase93-site-data-cleared",
+    at: "2026-12-03T08:20:00.000Z",
+    score: 1280,
+    mode: "Classic",
+    size: 4,
+    moves: 20,
+    highestTile: 256,
+    bestCombo: 3,
+    merges: 14,
+    tasksCompleted: 1,
+    dailySeed: null
+  };
+  await page.evaluate((record) => {
+    window.name = JSON.stringify({ remix2048Fixture: true, pendingCompletion: record });
+  }, completion);
+  await page.reload({ waitUntil: "domcontentloaded" });
+
+  const beforeClear = await page.evaluate(() => {
+    const envelope = JSON.parse(localStorage.getItem("remix2048_progress_v2") || "null");
+    return {
+      games: envelope && envelope.data.stats.games,
+      journal: localStorage.getItem("remix2048_pending_completion_v1")
+    };
+  });
+  expect(beforeClear.games).toBe(1);
+  expect(beforeClear.journal).toBeNull();
+
+  await page.evaluate(() => localStorage.clear());
+  await page.reload({ waitUntil: "domcontentloaded" });
+
+  await expect(page.locator("#board .cell")).toHaveCount(16);
+  await expect(page.locator("#localStats .progress-stat").first().locator("strong")).toHaveText("0");
+  await expect(page.locator("#progressSaveNotice")).toBeHidden();
+
+  const afterClear = await page.evaluate(() => ({
+    progress: localStorage.getItem("remix2048_progress_v2"),
+    progressBackup: localStorage.getItem("remix2048_progress_v2_backup"),
+    journal: localStorage.getItem("remix2048_pending_completion_v1"),
+    activeSession: localStorage.getItem("remix2048_active_session_v1")
+  }));
+  expect(afterClear.progress).toBeNull();
+  expect(afterClear.progressBackup).toBeNull();
+  expect(afterClear.journal).toBeNull();
+  expect(afterClear.activeSession).not.toBeNull();
+});
+
 test("PWA manifest and Service Worker register under a secure local origin", async ({ page }) => {
   const manifestResponse = await page.request.get("/manifest.webmanifest");
   expect(manifestResponse.ok()).toBeTruthy();
