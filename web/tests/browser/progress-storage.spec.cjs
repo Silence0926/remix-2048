@@ -90,6 +90,81 @@ test("owner revocation during a checkpoint transaction aborts without writing", 
   expect(result.active).toBeUndefined();
 });
 
+test("Web Locks ownership prevents a second tab from writing the same game session", async ({ context }) => {
+  const lockName = "phase100b-owner-lock-" + Date.now();
+  const databaseName = "phase100b-two-tab-" + Date.now();
+  const owner = { ownerId: "tab-A", sessionEpoch: "epoch-A" };
+  const ownerPage = await context.newPage();
+  const observerPage = await context.newPage();
+
+  await ownerPage.goto("/");
+  await ownerPage.addScriptTag({ url: "/progress-storage.js" });
+  await ownerPage.evaluate(({ lockName }) => {
+    window.phase100bLockAcquired = false;
+    window.phase100bReleaseLock = null;
+    window.phase100bLockReady = new Promise(resolve => {
+      window.phase100bResolveLockReady = resolve;
+    });
+    window.phase100bLockHold = new Promise(resolve => {
+      window.phase100bReleaseLock = resolve;
+    });
+    navigator.locks.request(lockName, { mode: "exclusive" }, async lock => {
+      window.phase100bLockAcquired = Boolean(lock);
+      window.phase100bResolveLockReady();
+      await window.phase100bLockHold;
+    });
+  }, { lockName });
+  await ownerPage.evaluate(() => window.phase100bLockReady);
+
+  await observerPage.goto("/");
+  await observerPage.addScriptTag({ url: "/progress-storage.js" });
+  const observerResult = await observerPage.evaluate(async ({ lockName, databaseName }) => {
+    let ownsLock = false;
+    await navigator.locks.request(lockName, { mode: "exclusive", ifAvailable: true }, async lock => {
+      ownsLock = Boolean(lock);
+    });
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName,
+      validateOwner: () => ownsLock
+    });
+    await service.open();
+    let code;
+    try {
+      await service.checkpointActiveSession(
+        { score: 1 },
+        { ownerId: "tab-B", sessionEpoch: "epoch-B" },
+        1
+      );
+    } catch (error) { code = error.code; }
+    const inspection = await service.inspect();
+    service.close();
+    return { ownsLock, code, active: inspection.records.activeSession };
+  }, { lockName, databaseName });
+
+  const ownerResult = await ownerPage.evaluate(async ({ databaseName, owner }) => {
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName,
+      validateOwner: token => window.phase100bLockAcquired &&
+        token.ownerId === owner.ownerId &&
+        token.sessionEpoch === owner.sessionEpoch
+    });
+    await service.open();
+    const result = await service.checkpointActiveSession({ score: 42 }, owner, 1);
+    service.close();
+    return result;
+  }, { databaseName, owner });
+
+  await ownerPage.evaluate(() => window.phase100bReleaseLock());
+  await ownerPage.close();
+  await observerPage.close();
+
+  expect(observerResult.ownsLock).toBe(false);
+  expect(observerResult.code).toBe("STORAGE_NOT_OWNER");
+  expect(observerResult.active).toBeUndefined();
+  expect(ownerResult.status).toBe("committed");
+  expect(ownerResult.sequence).toBe(1);
+});
+
 test("structured-clone failure aborts a checkpoint and leaves no partial record", async ({ page }) => {
   await page.goto("/");
   await page.addScriptTag({ url: "/progress-storage.js" });
