@@ -745,3 +745,62 @@ test("completion refuses a stale expected progress revision", async ({ page }) =
   expect(result.progress).toEqual({ revision: 5, gamesPlayed: 4 });
   expect(result.journal.completionId).toBe("stale-revision");
 });
+
+test("save replacement requires an exact previously-read snapshot and increments revision atomically", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const owner = { ownerId: "owner", sessionEpoch: "import-epoch" };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: "phase100b-import-precondition-" + crypto.randomUUID(),
+      validateOwner: () => true
+    });
+    await service.open();
+    const before = await service.readRecoveryState();
+    const imported = await service.replaceSaveState({
+      progress: { gamesPlayed: 12, bestScore: 1200 },
+      activeSession: { snapshot: { score: 1200 }, sequence: 2, sessionEpoch: "import-epoch" }
+    }, owner, before.records);
+    let staleCode;
+    try {
+      await service.replaceSaveState({ progress: { gamesPlayed: 99, bestScore: 9900 } }, owner, before.records);
+    } catch (error) { staleCode = error.code; }
+    const after = await service.readRecoveryState();
+    service.close();
+    return { imported, staleCode, after };
+  });
+  expect(result.imported.status).toBe("committed");
+  expect(result.imported.revision).toBe(1);
+  expect(result.staleCode).toBe("STORAGE_CONFLICT");
+  expect(result.after.records.progress.revision).toBe(1);
+  expect(result.after.records.progress.gamesPlayed).toBe(12);
+  expect(result.after.records.activeSession.snapshot.score).toBe(1200);
+});
+
+test("save replacement refuses while a completion journal is pending", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const code = await page.evaluate(async () => {
+    const name = "phase100b-import-pending-journal-" + crypto.randomUUID();
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: name,
+      validateOwner: () => true
+    });
+    await service.open();
+    await service.prepareCompletion({
+      completionId: "pending-round",
+      expectedRevision: 0,
+      progress: { gamesPlayed: 1 }
+    }, { ownerId: "owner", sessionEpoch: "epoch" });
+    const current = await service.readRecoveryState();
+    let result;
+    try {
+      await service.replaceSaveState({ progress: { gamesPlayed: 100 } }, {
+        ownerId: "owner", sessionEpoch: "epoch"
+      }, current.records);
+    } catch (error) { result = error.code; }
+    service.close();
+    return result;
+  });
+  expect(code).toBe("STORAGE_CONFLICT");
+});
