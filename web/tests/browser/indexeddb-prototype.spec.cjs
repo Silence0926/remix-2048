@@ -1,6 +1,9 @@
 "use strict";
 
-const { test, expect } = require("@playwright/test");
+const { test, expect, chromium } = require("@playwright/test");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
 
 async function openPrototype(page) {
   await page.goto("/");
@@ -264,7 +267,7 @@ test("quota-style IndexedDB write failure is propagated without reporting a comm
         };
       },
       abort() {
-        this.error = this.__prototypeError || quotaError;
+        this.error = quotaError;
         if (typeof this.onabort === "function") this.onabort();
       }
     };
@@ -283,4 +286,62 @@ test("quota-style IndexedDB write failure is propagated without reporting a comm
   });
   expect(outcome.committed).toBe(false);
   expect(outcome.errorName).toBe("QuotaExceededError");
+});
+
+
+test("IndexedDB records survive a full Chromium process close and relaunch with the same profile", async ({}, testInfo) => {
+  const userDataDir = await fs.mkdtemp(path.join(os.tmpdir(), "remix2048-idb-restart-"));
+  const databaseName = "remix2048-phase99-process-restart-" + crypto.randomUUID();
+  const baseURL = testInfo.project.use.baseURL;
+  let context;
+
+  try {
+    context = await chromium.launchPersistentContext(userDataDir, { headless: true });
+    const firstPage = await context.newPage();
+    await firstPage.goto(baseURL);
+    await firstPage.addScriptTag({ url: "/indexeddb-store.js" });
+    const seeded = await firstPage.evaluate(async name => {
+      const api = window.Remix2048IndexedDB;
+      const db = await api.openDatabase({ name });
+      const tx = db.transaction(api.STORE_NAME, "readwrite");
+      const store = tx.objectStore(api.STORE_NAME);
+      store.put({ revision: 17, gamesPlayed: 42, bestScore: 8192 }, "progress");
+      store.put({ revision: 16, gamesPlayed: 41, bestScore: 4096 }, "progressBackup");
+      store.put({ roundId: "restart-round-7", board: [[2, 4], [8, 0]] }, "activeSession");
+      store.put({ id: "restart-round-7", score: 8192 }, "pendingCompletion");
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+      return true;
+    }, databaseName);
+    expect(seeded).toBe(true);
+
+    // Closing a persistent context shuts down the dedicated Chromium process.
+    await context.close();
+    context = undefined;
+
+    // Relaunch Chromium against the exact same on-disk browser profile.
+    context = await chromium.launchPersistentContext(userDataDir, { headless: true });
+    const secondPage = await context.newPage();
+    await secondPage.goto(baseURL);
+    await secondPage.addScriptTag({ url: "/indexeddb-store.js" });
+    const records = await secondPage.evaluate(async name => {
+      const api = window.Remix2048IndexedDB;
+      const db = await api.openDatabase({ name });
+      const saved = await api.readAllRecords(db);
+      db.close();
+      return saved;
+    }, databaseName);
+
+    expect(records.progress).toEqual({ revision: 17, gamesPlayed: 42, bestScore: 8192 });
+    expect(records.progressBackup).toEqual({ revision: 16, gamesPlayed: 41, bestScore: 4096 });
+    expect(records.activeSession).toEqual({ roundId: "restart-round-7", board: [[2, 4], [8, 0]] });
+    expect(records.pendingCompletion).toEqual({ id: "restart-round-7", score: 8192 });
+  } finally {
+    if (context) await context.close();
+    await fs.rm(userDataDir, { recursive: true, force: true });
+  }
 });
