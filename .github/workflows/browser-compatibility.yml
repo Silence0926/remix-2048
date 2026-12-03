@@ -3,6 +3,7 @@ name: Cross-browser Compatibility
 # This workflow validates the adapter contract independently of production integration.
 # The matrix includes recovery-state classification and subscription commit-boundary tests.
 # The contract suite also checks retry behavior after an aborted checkpoint.
+# Completion and import mutations must match their expected revision/source snapshot.
 
 on:
   push:
