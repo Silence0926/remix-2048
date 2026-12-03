@@ -65,6 +65,52 @@ test("checkpoint sequences are monotonic and stale snapshots cannot replace newe
   expect(result.backup.snapshot.score).toBe(10);
 });
 
+test("owner revocation during a checkpoint transaction aborts without writing", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const name = "phase100b-owner-revoke-" + crypto.randomUUID();
+    const owner = { ownerId: "owner", sessionEpoch: "epoch" };
+    let validations = 0;
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: name,
+      validateOwner: () => ++validations < 3
+    });
+    await service.open();
+    let code;
+    try { await service.checkpointActiveSession({ score: 999 }, owner, 1); }
+    catch (error) { code = error.code; }
+    const inspection = await service.inspect();
+    service.close();
+    return { code, active: inspection.records.activeSession };
+  });
+  expect(result.code).toBe("STORAGE_NOT_OWNER");
+  expect(result.active).toBeUndefined();
+});
+
+test("structured-clone failure aborts a checkpoint and leaves no partial record", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const name = "phase100b-clone-failure-" + crypto.randomUUID();
+    const owner = { ownerId: "owner", sessionEpoch: "epoch" };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: name,
+      validateOwner: () => true
+    });
+    await service.open();
+    let code;
+    try { await service.checkpointActiveSession({ invalid: () => "not cloneable" }, owner, 1); }
+    catch (error) { code = error.code; }
+    const inspection = await service.inspect();
+    service.close();
+    return { code, active: inspection.records.activeSession, backup: inspection.records.activeSessionBackup };
+  });
+  expect(result.code).toBe("STORAGE_WRITE_FAILED");
+  expect(result.active).toBeUndefined();
+  expect(result.backup).toBeUndefined();
+});
+
 test("completion journal is durably prepared before finalization and conflicting journals are refused", async ({ page }) => {
   await page.goto("/");
   await page.addScriptTag({ url: "/progress-storage.js" });
