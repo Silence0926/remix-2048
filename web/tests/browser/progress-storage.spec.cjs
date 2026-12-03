@@ -423,6 +423,15 @@ test("completion journal rejects non-JSON, cyclic, and accessor payloads before 
     cyclic.self = cyclic;
     const accessor = { completionId: "accessor", expectedRevision: 0 };
     Object.defineProperty(accessor, "score", { enumerable: true, get() { return 1; } });
+    const hiddenProperty = { completionId: "hidden", expectedRevision: 0 };
+    Object.defineProperty(hiddenProperty, "score", { enumerable: false, value: 1 });
+    const customArray = [1];
+    customArray.extra = 2;
+    const symbolArray = [1];
+    symbolArray[Symbol("extra")] = 2;
+    const accessorArray = [];
+    Object.defineProperty(accessorArray, "0", { enumerable: true, configurable: true, get() { return 1; } });
+    accessorArray.length = 1;
     const invalidPayloads = [
       { completionId: "bigint", expectedRevision: 0, score: 1n },
       { completionId: "date", expectedRevision: 0, timestamp: new Date() },
@@ -430,7 +439,11 @@ test("completion journal rejects non-JSON, cyclic, and accessor payloads before 
       { completionId: "nan", expectedRevision: 0, score: Number.NaN },
       { completionId: "infinity", expectedRevision: 0, score: Number.POSITIVE_INFINITY },
       { completionId: "cyclic", expectedRevision: 0, data: cyclic },
-      accessor
+      accessor,
+      hiddenProperty,
+      { completionId: "custom-array", expectedRevision: 0, values: customArray },
+      { completionId: "symbol-array", expectedRevision: 0, values: symbolArray },
+      { completionId: "accessor-array", expectedRevision: 0, values: accessorArray }
     ];
     const prepareCodes = [];
     for (const payload of invalidPayloads) {
@@ -449,7 +462,7 @@ test("completion journal rejects non-JSON, cyclic, and accessor payloads before 
     service.close();
     return { prepareCodes, finalizeCode, journal: inspection.records.pendingCompletion };
   });
-  expect(result.prepareCodes).toHaveLength(7);
+  expect(result.prepareCodes).toHaveLength(11);
   expect(result.prepareCodes.every(code => code === "STORAGE_INVALID_DATA")).toBe(true);
   expect(result.finalizeCode).toBe("STORAGE_INVALID_DATA");
   expect(result.journal).toBeUndefined();
@@ -803,4 +816,33 @@ test("save replacement refuses while a completion journal is pending", async ({ 
     return result;
   });
   expect(code).toBe("STORAGE_CONFLICT");
+});
+
+test("completion payload equality preserves own __proto__ data keys safely", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const owner = { ownerId: "owner", sessionEpoch: "epoch" };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: "phase100b-proto-key-" + crypto.randomUUID(),
+      validateOwner: () => true
+    });
+    await service.open();
+    const first = JSON.parse('{"completionId":"proto-key","expectedRevision":0,"payload":{"__proto__":{"polluted":true}}}');
+    const reordered = JSON.parse('{"payload":{"__proto__":{"polluted":true}},"expectedRevision":0,"completionId":"proto-key"}');
+    const prepared = await service.prepareCompletion(first, owner);
+    const retry = await service.prepareCompletion(reordered, owner);
+    const inspection = await service.inspect();
+    service.close();
+    return {
+      prepared,
+      retry,
+      payloadOwnKey: Object.prototype.hasOwnProperty.call(inspection.records.pendingCompletion.payload, "__proto__"),
+      globalPrototypePolluted: Object.prototype.polluted === true
+    };
+  });
+  expect(result.prepared.status).toBe("prepared");
+  expect(result.retry.status).toBe("already-prepared");
+  expect(result.payloadOwnKey).toBe(true);
+  expect(result.globalPrototypePolluted).toBe(false);
 });
