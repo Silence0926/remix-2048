@@ -346,9 +346,15 @@
     }
 
     function readProgress() {
-      return readRecords("readProgress").then(records => records.progress === undefined
-        ? { status: "empty" }
-        : { status: "found", progress: records.progress, revision: records.progress.revision || 0 });
+      return readRecords("readProgress").then(records => {
+        if (records.progress === undefined) return { status: "empty" };
+        const progress = records.progress;
+        if (!progress || typeof progress !== "object" || Array.isArray(progress) ||
+            !Number.isSafeInteger(progress.revision) || progress.revision < 0) {
+          return { status: "invalid", progress };
+        }
+        return { status: "found", progress, revision: progress.revision };
+      });
     }
 
     function writeTransaction(operation, queueRequests) {
@@ -499,7 +505,8 @@
             if (!pending || pending.completionId !== completion.completionId || !samePendingPayload) {
               throw fail("STORAGE_CONFLICT", "finalizeCompletion", null, "The pending completion journal does not match the completion payload.");
             }
-            const currentRevision = progress === undefined ? 0 : progress.revision;
+            const currentRevision = progress === undefined ? 0
+              : (progress && typeof progress === "object" && !Array.isArray(progress) ? progress.revision : null);
             if (!Number.isSafeInteger(currentRevision) || currentRevision < 0) {
               throw fail("STORAGE_INVALID_DATA", "finalizeCompletion", null, "The current progress revision is invalid.");
             }
@@ -566,7 +573,10 @@
               throw fail("STORAGE_CONFLICT", "replaceSaveState", null, "A pending completion must be recovered before import.");
             }
             const currentProgress = currentRecords.progress;
-            const currentRevision = currentProgress === undefined ? 0 : currentProgress.revision;
+            const currentRevision = currentProgress === undefined ? 0
+              : (currentProgress && typeof currentProgress === "object" && !Array.isArray(currentProgress)
+                ? currentProgress.revision
+                : null);
             if (!Number.isSafeInteger(currentRevision) || currentRevision < 0 ||
                 currentRevision >= Number.MAX_SAFE_INTEGER) {
               throw fail("STORAGE_INVALID_DATA", "replaceSaveState", null, "The current progress revision is invalid or exhausted.");
@@ -624,7 +634,10 @@
             if (progress !== undefined) {
               throw fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot", null, "Canonical progress already exists.");
             }
-            store.put(snapshot.progress, "progress");
+            const migratedRevision = Number.isSafeInteger(snapshot.progress.revision) && snapshot.progress.revision >= 0
+              ? snapshot.progress.revision
+              : 1;
+            store.put({ ...snapshot.progress, revision: migratedRevision }, "progress");
             if (snapshot.activeSession !== undefined) store.put(snapshot.activeSession, "activeSession");
             if (snapshot.activeSessionBackup !== undefined) store.put(snapshot.activeSessionBackup, "activeSessionBackup");
             if (snapshot.pendingCompletion !== undefined) store.put(snapshot.pendingCompletion, "pendingCompletion");
