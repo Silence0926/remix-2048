@@ -38,6 +38,25 @@
     }
   }
 
+  function stableStringify(value) {
+    const ancestors = new WeakSet();
+    function normalize(item) {
+      if (item === null || typeof item !== "object") return item;
+      if (ancestors.has(item)) throw new TypeError("Cyclic completion data is not supported.");
+      ancestors.add(item);
+      let normalized;
+      if (Array.isArray(item)) {
+        normalized = item.map(normalize);
+      } else {
+        normalized = {};
+        for (const key of Object.keys(item).sort()) normalized[key] = normalize(item[key]);
+      }
+      ancestors.delete(item);
+      return normalized;
+    }
+    return JSON.stringify(normalize(value));
+  }
+
   function validateOwner(owner, validate, operation) {
     if (!owner || typeof owner.ownerId !== "string" || !owner.ownerId ||
         typeof owner.sessionEpoch !== "string" || !owner.sessionEpoch) {
@@ -296,9 +315,13 @@
           try {
             validateOwner(owner, validateOwnerToken, "prepareCompletion");
             const current = currentRequest.result;
-            if (current && (current.completionId !== completion.completionId ||
-                JSON.stringify(current) !== JSON.stringify(completion))) {
-              throw fail("STORAGE_CONFLICT", "prepareCompletion", null, "A different completion payload is already pending.");
+            if (current) {
+              let samePayload = false;
+              try { samePayload = stableStringify(current) === stableStringify(completion); }
+              catch (error) { throw fail("STORAGE_INVALID_DATA", "prepareCompletion", error); }
+              if (current.completionId !== completion.completionId || !samePayload) {
+                throw fail("STORAGE_CONFLICT", "prepareCompletion", null, "A different completion payload is already pending.");
+              }
             }
             if (!current) store.put(completion, "pendingCompletion");
             context.result = { status: current ? "already-prepared" : "prepared", completionId: completion.completionId };
@@ -337,8 +360,11 @@
               context.result = { status: "already-completed", completionId: completion.completionId, progress };
               return;
             }
-            if (!pending || pending.completionId !== completion.completionId) {
-              throw fail("STORAGE_CONFLICT", "finalizeCompletion", null, "The pending completion journal does not match.");
+            let samePendingPayload = false;
+            try { samePendingPayload = pending !== undefined && stableStringify(pending) === stableStringify(completion); }
+            catch (error) { throw fail("STORAGE_INVALID_DATA", "finalizeCompletion", error); }
+            if (!pending || pending.completionId !== completion.completionId || !samePendingPayload) {
+              throw fail("STORAGE_CONFLICT", "finalizeCompletion", null, "The pending completion journal does not match the completion payload.");
             }
             if (progress !== undefined) store.put(progress, "progressBackup");
             const nextProgress = {
