@@ -8,7 +8,9 @@ async function openPrototype(page) {
   return page.evaluate(async () => {
     const api = window.Remix2048IndexedDB;
     const db = await api.openDatabase({ name: "remix2048-phase99-test-" + crypto.randomUUID() });
-    return { name: db.name, version: db.version };
+    const result = { name: db.name, version: db.version };
+    db.close();
+    return result;
   });
 }
 
@@ -20,12 +22,6 @@ test("IndexedDB prototype opens an isolated versioned database", async ({ page }
 
 test("round completion atomically updates progress and removes session and journal", async ({ page }) => {
   await openPrototype(page);
-  const result = await page.evaluate(async () => {
-    const api = window.Remix2048IndexedDB;
-    const db = await api.openDatabase({ name: window.__phase99DbName });
-    return db;
-  }).catch(() => null);
-  // Use one browser context database name so every operation addresses the same database.
   const outcome = await page.evaluate(async () => {
     const api = window.Remix2048IndexedDB;
     const name = "remix2048-phase99-completion";
@@ -115,6 +111,7 @@ test("legacy migration is additive, idempotent and refuses to overwrite an exist
 
 test("prototype reports unavailable IndexedDB rather than silently falling back", async ({ page }) => {
   await page.goto("/");
+  await page.addScriptTag({ url: "/indexeddb-store.js" });
   const message = await page.evaluate(async () => {
     try {
       await window.Remix2048IndexedDB.openDatabase({ indexedDB: null });
