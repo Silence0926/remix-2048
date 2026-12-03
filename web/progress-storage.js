@@ -59,7 +59,7 @@
       tx.onabort = () => {
         if (settled) return;
         settled = true;
-        reject(fail(
+        reject(transactionErrors.get(tx) || fail(
           tx.error && tx.error.name === "QuotaExceededError" ? "STORAGE_QUOTA_EXCEEDED" : "STORAGE_WRITE_FAILED",
           operation,
           tx.error || undefined
@@ -68,7 +68,7 @@
       tx.onerror = () => {
         if (settled) return;
         settled = true;
-        reject(fail("STORAGE_WRITE_FAILED", operation, tx.error || undefined));
+        reject(transactionErrors.get(tx) || fail("STORAGE_WRITE_FAILED", operation, tx.error || undefined));
       };
     });
   }
@@ -89,6 +89,7 @@
       : 10000;
 
     let db = null;
+    const transactionErrors = new WeakMap();
     let state = "uninitialized";
     let closed = false;
     let checkpointQueue = Promise.resolve();
@@ -267,8 +268,8 @@
             }, "activeSession");
             context.result = { status: "committed", sequence, sessionEpoch: epochKey };
           } catch (error) {
+            transactionErrors.set(tx, error instanceof StorageError ? error : requestError(error, "checkpointActiveSession"));
             try { tx.abort(); } catch {}
-            if (error instanceof StorageError) context.error = error;
           }
         };
         currentRequest.onerror = () => { try { tx.abort(); } catch {} };
@@ -294,6 +295,9 @@
           try {
             validateOwner(owner, validateOwnerToken, "finalizeCompletion");
             if (progress && progress.lastCompletionId === completion.completionId) {
+              store.delete("activeSession");
+              store.delete("activeSessionBackup");
+              store.delete("pendingCompletion");
               context.result = { status: "already-completed", completionId: completion.completionId, progress };
               return;
             }
@@ -312,7 +316,7 @@
             store.delete("pendingCompletion");
             context.result = { status: "committed", completionId: completion.completionId, progress: nextProgress };
           } catch (error) {
-            context.error = error;
+            transactionErrors.set(tx, error instanceof StorageError ? error : requestError(error, "storageTransaction"));
             try { tx.abort(); } catch {}
           }
         };
