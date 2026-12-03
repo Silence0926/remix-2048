@@ -306,6 +306,63 @@ test("Hammer and Freeze charges, frozen state and Undo remain consistent in a li
   await expect(firstOccupiedCell).not.toHaveText("");
 });
 
+test("four concurrent tabs serialize ownership and prevent competing game writes", async ({ page, context }) => {
+  await expect(page.locator("#pauseBtn")).toBeEnabled();
+  await page.close();
+
+  const tabs = await Promise.all(Array.from({ length: 4 }, () => context.newPage()));
+  await Promise.all(tabs.map((tab) => tab.goto("/")));
+  for (const tab of tabs) {
+    await expect(tab.locator("#board .cell")).toHaveCount(16);
+  }
+
+  await expect.poll(async () => {
+    const enabled = await Promise.all(tabs.map((tab) => tab.locator("#pauseBtn").isEnabled()));
+    return enabled.filter(Boolean).length;
+  }).toBe(1);
+
+  const enabled = await Promise.all(tabs.map((tab) => tab.locator("#pauseBtn").isEnabled()));
+  const ownerIndex = enabled.findIndex(Boolean);
+  const owner = tabs[ownerIndex];
+  const observers = tabs.filter((_, index) => index !== ownerIndex);
+  await expect(owner.locator(".session-ownership-notice")).toHaveCount(0);
+  for (const observer of observers) {
+    await expect(observer.locator(".session-ownership-notice")).toContainText("read-only");
+    await expect(observer.locator("#pauseBtn")).toBeDisabled();
+    await expect(observer.locator("#restartBtn")).toBeDisabled();
+    await expect(observer.locator("#gridSize")).toBeDisabled();
+  }
+
+  const beforeObserverActions = await owner.evaluate(() => ({
+    active: localStorage.getItem("remix2048_active_session_v1"),
+    activeBackup: localStorage.getItem("remix2048_active_session_backup_v1"),
+    progress: localStorage.getItem("remix2048_progress_v2"),
+    steps: document.querySelector("#steps").textContent
+  }));
+  for (const observer of observers) {
+    await observer.keyboard.press("ArrowLeft");
+    await observer.evaluate(() => document.getElementById("restartBtn").click());
+  }
+  const afterObserverActions = await owner.evaluate(() => ({
+    active: localStorage.getItem("remix2048_active_session_v1"),
+    activeBackup: localStorage.getItem("remix2048_active_session_backup_v1"),
+    progress: localStorage.getItem("remix2048_progress_v2"),
+    steps: document.querySelector("#steps").textContent
+  }));
+  expect(afterObserverActions).toEqual(beforeObserverActions);
+
+  for (const direction of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
+    await owner.keyboard.press(direction);
+    if (await owner.locator("#steps").textContent() !== "0") break;
+  }
+  await expect(owner.locator("#steps")).toHaveText("1");
+  for (const observer of observers) {
+    await expect.poll(() => observer.locator("#steps").textContent()).toBe("1");
+  }
+
+  await Promise.all(tabs.map((tab) => tab.close()));
+});
+
 test("Timed mode expires in the browser and commits one completed round", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-02T03:00:00Z") });
   await page.getByLabel("Game mode").selectOption("Timed");
