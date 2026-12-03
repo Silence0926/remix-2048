@@ -345,3 +345,62 @@ test("IndexedDB records survive a full Chromium process close and relaunch with 
     await fs.rm(userDataDir, { recursive: true, force: true });
   }
 });
+
+
+test("Chromium-enforced origin quota rejects an oversized IndexedDB write atomically", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/indexeddb-store.js" });
+  const client = await page.context().newCDPSession(page);
+  const origin = new URL(page.url()).origin;
+  const name = "remix2048-phase99-browser-quota-" + await page.evaluate(() => crypto.randomUUID());
+
+  try {
+    await page.evaluate(async name => {
+      const api = window.Remix2048IndexedDB;
+      const db = await api.openDatabase({ name });
+      const tx = db.transaction(api.STORE_NAME, "readwrite");
+      tx.objectStore(api.STORE_NAME).put({ marker: "before-quota" }, "activeSession");
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+      });
+      db.close();
+    }, name);
+
+    await client.send("Storage.overrideQuotaForOrigin", { origin, quotaSize: 1024 });
+    const quota = await client.send("Storage.getUsageAndQuota", { origin });
+    expect(quota.overrideActive).toBe(true);
+    expect(quota.quota).toBe(1024);
+
+    const failure = await page.evaluate(async name => {
+      const api = window.Remix2048IndexedDB;
+      const db = await api.openDatabase({ name });
+      let errorName = null;
+      try {
+        await api.writeActiveSession(db, {
+          marker: "oversized",
+          payload: "x".repeat(2 * 1024 * 1024)
+        });
+      } catch (error) {
+        errorName = error.name;
+      }
+      db.close();
+      return errorName;
+    }, name);
+
+    expect(failure).toBe("QuotaExceededError");
+  } finally {
+    await client.send("Storage.overrideQuotaForOrigin", { origin }).catch(() => {});
+    await client.detach();
+  }
+
+  const records = await page.evaluate(async name => {
+    const api = window.Remix2048IndexedDB;
+    const db = await api.openDatabase({ name });
+    const saved = await api.readAllRecords(db);
+    db.close();
+    return saved;
+  }, name);
+  expect(records.activeSession).toEqual({ marker: "before-quota" });
+  expect(records.activeSessionBackup).toBeUndefined();
+});
