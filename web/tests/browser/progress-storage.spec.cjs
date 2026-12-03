@@ -389,6 +389,7 @@ test("migration is idempotent only for the exact same source fingerprint", async
   expect(result.retry.status).toBe("already-migrated");
   expect(result.changedCode).toBe("STORAGE_MIGRATION_REFUSED");
   expect(result.records.progress.gamesPlayed).toBe(12);
+  expect(result.records.progress.revision).toBe(1);
   expect(result.records.migrationMetadata.sourceFingerprint).toBe("sha256:source-A");
 });
 
@@ -845,4 +846,46 @@ test("completion payload equality preserves own __proto__ data keys safely", asy
   expect(result.retry.status).toBe("already-prepared");
   expect(result.payloadOwnKey).toBe(true);
   expect(result.globalPrototypePolluted).toBe(false);
+});
+
+test("malformed stored progress revisions are reported invalid and block completion", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const name = "phase100b-invalid-progress-revision-" + crypto.randomUUID();
+    const owner = { ownerId: "owner", sessionEpoch: "epoch" };
+    const completion = {
+      completionId: "cannot-finalize",
+      expectedRevision: 0,
+      progress: { gamesPlayed: 1 }
+    };
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open(name, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("records");
+      request.onsuccess = () => {
+        const db = request.result, tx = db.transaction("records", "readwrite");
+        tx.objectStore("records").put(null, "progress");
+        tx.objectStore("records").put(completion, "pendingCompletion");
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onabort = () => reject(tx.error);
+      };
+      request.onerror = () => reject(request.error);
+    });
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: name,
+      validateOwner: () => true
+    });
+    await service.open();
+    const read = await service.readProgress();
+    let finalizeCode;
+    try { await service.finalizeCompletion(completion, owner); }
+    catch (error) { finalizeCode = error.code; }
+    const inspection = await service.inspect();
+    service.close();
+    return { read, finalizeCode, progress: inspection.records.progress, journal: inspection.records.pendingCompletion };
+  });
+  expect(result.read.status).toBe("invalid");
+  expect(result.finalizeCode).toBe("STORAGE_INVALID_DATA");
+  expect(result.progress).toBeNull();
+  expect(result.journal.completionId).toBe("cannot-finalize");
 });
