@@ -26,7 +26,9 @@
   }
 
   function openDatabase(options = {}) {
-    const indexedDBImpl = options.indexedDB || (typeof indexedDB !== "undefined" ? indexedDB : null);
+    const indexedDBImpl = Object.prototype.hasOwnProperty.call(options, "indexedDB")
+      ? options.indexedDB
+      : (typeof indexedDB !== "undefined" ? indexedDB : null);
     const name = options.name || DB_NAME;
     if (!indexedDBImpl || typeof indexedDBImpl.open !== "function") {
       return Promise.reject(new Error("IndexedDB is unavailable in this environment."));
