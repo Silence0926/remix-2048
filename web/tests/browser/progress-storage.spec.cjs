@@ -188,6 +188,74 @@ test("structured-clone failure aborts a checkpoint and leaves no partial record"
   expect(result.backup).toBeUndefined();
 });
 
+test("simulated quota errors retain the typed quota failure and abort the transaction", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const name = "phase100b-quota-" + Date.now();
+    const owner = { ownerId: "owner", sessionEpoch: "epoch" };
+    const originalPut = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (key === "activeSession") throw new DOMException("Injected quota failure", "QuotaExceededError");
+      return originalPut.call(this, value, key);
+    };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: name,
+      validateOwner: () => true
+    });
+    let code;
+    try {
+      await service.open();
+      try { await service.checkpointActiveSession({ score: 7 }, owner, 1); }
+      catch (error) { code = error.code; }
+    } finally {
+      IDBObjectStore.prototype.put = originalPut;
+    }
+    const inspection = await service.inspect();
+    service.close();
+    return { code, active: inspection.records.activeSession };
+  });
+  expect(result.code).toBe("STORAGE_QUOTA_EXCEEDED");
+  expect(result.active).toBeUndefined();
+});
+
+test("blocked database open times out and closes a connection that opens late", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    let connectionClosed = false;
+    const request = {};
+    const fakeDatabase = {
+      version: 1,
+      objectStoreNames: { contains: () => true },
+      close() { connectionClosed = true; }
+    };
+    const fakeIndexedDB = {
+      open() {
+        queueMicrotask(() => request.onblocked && request.onblocked());
+        setTimeout(() => {
+          request.result = fakeDatabase;
+          if (request.onsuccess) request.onsuccess();
+        }, 25);
+        return request;
+      }
+    };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      indexedDB: fakeIndexedDB,
+      databaseName: "phase100b-blocked",
+      blockedTimeoutMs: 5
+    });
+    let code;
+    try { await service.open(); }
+    catch (error) { code = error.code; }
+    await new Promise(resolve => setTimeout(resolve, 40));
+    return { code, connectionClosed, status: service.getStatus() };
+  });
+  expect(result.code).toBe("STORAGE_BLOCKED");
+  expect(result.connectionClosed).toBe(true);
+  expect(result.status).toBe("blocked");
+});
+
 test("completion journal is durably prepared before finalization and conflicting journals are refused", async ({ page }) => {
   await page.goto("/");
   await page.addScriptTag({ url: "/progress-storage.js" });
