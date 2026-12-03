@@ -97,7 +97,6 @@
     let closed = false;
     let checkpointQueue = Promise.resolve();
     let latestQueuedSequence = new Map();
-    let localRevision = 0;
 
     function setState(next) {
       state = next;
@@ -418,6 +417,9 @@
         const apply = () => {
           if (!metadataReady || !progressReady) return;
           try {
+            if (validateMigrationLease(migrationLease, sourceFingerprint) !== true) {
+              throw fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot", null, "Migration lease is no longer valid.");
+            }
             if (metadata && metadata.version >= MIGRATION_VERSION) {
               if (metadata.sourceFingerprint !== sourceFingerprint) {
                 throw fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot", null, "Migration source fingerprint changed.");
