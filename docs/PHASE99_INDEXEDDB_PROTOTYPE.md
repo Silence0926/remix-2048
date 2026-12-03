@@ -36,7 +36,7 @@ The prototype's migration helper requires a caller-supplied source digest and a 
 9. database deletion followed by recreation yields a clean empty database;
 10. an injected quota-style write exception is propagated as `QuotaExceededError` and is never reported as a successful commit.
 
-**Verified CI result (2026-12-03):** the latest Browser Acceptance Tests workflow completed successfully on commit `020cb36ee7b8e1354556c791985b4b76ce2b19b0`. Playwright reported **59 passed, 0 failed** in Chromium, including all nine IndexedDB prototype cases and the existing browser acceptance coverage. The report artifact is `remix-2048-browser-acceptance-report` (artifact ID `15707831786`).
+**Verified CI result (2026-12-03):** the latest Browser Acceptance Tests workflow completed successfully on commit `4e09282f36727bbeeef3c4d0165883904764af6d`. Playwright reported **59 passed, 0 failed** in Chromium, including the IndexedDB prototype cases and existing browser acceptance coverage. The report artifact is `remix-2048-browser-acceptance-report` (artifact ID `15707078420`).
 
 ## Extended boundary tests (verified)
 
@@ -46,7 +46,7 @@ The current branch adds four additional Playwright cases:
 3. Two tabs concurrently checkpoint active-session state; both the latest snapshot and its predecessor must remain present.
 4. Deleting the isolated prototype database and reopening it creates a clean empty database.
 
-All four additions passed in the latest Chromium browser acceptance run. They remain prototype tests and do not constitute production runtime integration.
+All four additions passed in the Chromium browser acceptance run. The latest run on commit `4e09282f36727bbeeef3c4d0165883904764af6d` also passed the full browser suite (59 passed, 0 failed). They remain prototype tests and do not constitute production runtime integration.
 
 
 ## Production LocalStorage mapping inventory (research only)
@@ -88,6 +88,7 @@ The current application source on `redesign/visual-foundation` uses the followin
 ## Known prototype limitations
 
 - The prototype has no production data-shape adapter yet.
+- Transaction result/error metadata is held in a module-private `WeakMap`; the adapter does not attach custom expando properties to native `IDBTransaction` objects. Synchronous write failures, including migration-write failures, are preserved as the originating error when the transaction aborts.
 - No actual localStorage migration is performed.
 - No multi-tab Web Lock integration is included.
 - Cross-browser compatibility workflow completed successfully on the same commit: Chromium, Firefox and WebKit smoke-test jobs all passed. This is compatibility smoke coverage, not a full execution of the IndexedDB acceptance suite in all three engines.
@@ -104,8 +105,8 @@ The current application source on `redesign/visual-foundation` uses the followin
 
 | Workflow | Run | Result |
 |---|---:|---|
-| Web Game Logic Tests | [47082956990](https://github.com/Silence0926/remix-2048/actions/runs/47082956990) | 271 passed, 0 failed |
-| Browser Acceptance Tests | [47082956972](https://github.com/Silence0926/remix-2048/actions/runs/47082956972) | 59 passed, 0 failed (Chromium) |
-| Cross-browser Compatibility | [47082956966](https://github.com/Silence0926/remix-2048/actions/runs/47082956966) | Chromium, Firefox, WebKit smoke jobs passed |
+| Web Game Logic Tests | [47084297380](https://github.com/Silence0926/remix-2048/actions/runs/47084297380) | 271 tests passed |
+| Browser Acceptance Tests | [47084297626](https://github.com/Silence0926/remix-2048/actions/runs/47084297626) | 59 passed, 0 failed (Chromium) |
+| Cross-browser Compatibility | [47084297193](https://github.com/Silence0926/remix-2048/actions/runs/47084297193) | Chromium, Firefox, WebKit smoke jobs passed |
 
 The cross-browser workflow is a smoke test matrix; it should not be interpreted as proof that all IndexedDB acceptance cases ran in every engine.
