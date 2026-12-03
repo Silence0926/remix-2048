@@ -29,11 +29,15 @@ The prototype's migration helper requires a caller-supplied source digest and a 
 2. atomic round completion and duplicate completion idempotency;
 3. transaction abort after a structured-clone failure, verifying old canonical data remains;
 4. additive, idempotent migration and refusal to overwrite existing progress;
-5. explicit unavailable-IndexedDB behavior.
+5. explicit unavailable-IndexedDB behavior;
+6. blocked schema upgrade resumes after the older connection closes;
+7. committed records survive database connection closure and page reload;
+8. concurrent tabs checkpoint active-session state without losing the previous snapshot;
+9. database deletion followed by recreation yields a clean empty database.
 
-**Verified CI result (2026-12-03):** the Browser Acceptance Tests workflow completed successfully on commit `229520980c8cf6ea96590f827c91d8fb2b58e90f`. Playwright reported **55 passed, 0 failed** in Chromium, including the five IndexedDB prototype tests and the existing browser acceptance coverage. The test report artifact was uploaded as `remix-2048-browser-acceptance-report` (artifact ID `15707091233`, retained until 2026-12-17).
+**Verified CI result (2026-12-03):** the latest Browser Acceptance Tests workflow completed successfully on commit `020cb36ee7b8e1354556c791985b4b76ce2b19b0`. Playwright reported **59 passed, 0 failed** in Chromium, including all nine IndexedDB prototype cases and the existing browser acceptance coverage. The report artifact is `remix-2048-browser-acceptance-report` (artifact ID `15707831786`).
 
-## Extended boundary tests (new; awaiting CI)
+## Extended boundary tests (verified)
 
 The current branch adds four additional Playwright cases:
 1. A blocked schema upgrade resumes after the older connection closes; the adapter now accepts an explicit positive schema version and an optional `onBlocked` notification callback.
@@ -41,7 +45,7 @@ The current branch adds four additional Playwright cases:
 3. Two tabs concurrently checkpoint active-session state; both the latest snapshot and its predecessor must remain present.
 4. Deleting the isolated prototype database and reopening it creates a clean empty database.
 
-These additions are committed but **not yet validated by CI**. They are not production runtime integration.
+All four additions passed in the latest Chromium browser acceptance run. They remain prototype tests and do not constitute production runtime integration.
 
 ## Known prototype limitations
 
@@ -49,7 +53,7 @@ These additions are committed but **not yet validated by CI**. They are not prod
 - No actual localStorage migration is performed.
 - No multi-tab Web Lock integration is included.
 - Cross-browser compatibility workflow completed successfully on the same commit: Chromium, Firefox and WebKit smoke-test jobs all passed. This is compatibility smoke coverage, not a full execution of the IndexedDB acceptance suite in all three engines.
-- Quota exhaustion, blocked upgrades, process restart and database deletion remain for later test expansion. Multi-tab concurrency and production data-shape mapping also remain unverified.
+- Quota exhaustion and full browser-process restart for the IndexedDB database remain for later test expansion. The current close/reopen test covers connection closure and page reload only, not browser process termination. Production data-shape mapping and integration with the application's Web Locks ownership protocol also remain unverified.
 - The structured-clone abort test verifies transaction rollback, not browser quota behavior.
 
 ## Release state
@@ -62,8 +66,8 @@ These additions are committed but **not yet validated by CI**. They are not prod
 
 | Workflow | Run | Result |
 |---|---:|---|
-| Web Game Logic Tests | [47081552331](https://github.com/Silence0926/remix-2048/actions/runs/47081552331) | 271 passed, 0 failed |
-| Browser Acceptance Tests | [47081552310](https://github.com/Silence0926/remix-2048/actions/runs/47081552310) | 55 passed, 0 failed (Chromium) |
-| Cross-browser Compatibility | [47081552318](https://github.com/Silence0926/remix-2048/actions/runs/47081552318) | Chromium, Firefox, WebKit smoke jobs passed |
+| Web Game Logic Tests | [47082956990](https://github.com/Silence0926/remix-2048/actions/runs/47082956990) | 271 passed, 0 failed |
+| Browser Acceptance Tests | [47082956972](https://github.com/Silence0926/remix-2048/actions/runs/47082956972) | 59 passed, 0 failed (Chromium) |
+| Cross-browser Compatibility | [47082956966](https://github.com/Silence0926/remix-2048/actions/runs/47082956966) | Chromium, Firefox, WebKit smoke jobs passed |
 
 The cross-browser workflow is a smoke test matrix; it should not be interpreted as proof that all IndexedDB acceptance cases ran in every engine.
