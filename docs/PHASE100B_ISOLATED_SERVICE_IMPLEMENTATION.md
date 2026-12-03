@@ -1,6 +1,6 @@
 # Phase 100B — Isolated Progress Storage Service Implementation
 
-**Status:** Implementation committed to the Phase 100B draft branch; browser CI evidence pending  
+**Status:** Implementation committed to the Phase 100B draft branch; logic and cross-browser smoke CI passed; dedicated Chromium browser acceptance queued  
 **Branch:** `phase100/production-storage-integration-design`  
 **Runtime integration:** None  
 **Production LocalStorage changes:** None  
@@ -47,12 +47,12 @@ The service does not read, write, or delete LocalStorage keys. It is not importe
 
 ## 5. Verification status
 
-The repository's browser acceptance workflow is configured to run Playwright Chromium tests for changes under `web/**`. The GitHub workflow-run lookup did not return a run for the implementation commits at the time of this record. Therefore:
+The CI workflows ran against code/test commit `23693ebd5cb14ce0f604ef68a1372e7c05882f48`:
 
-- Source files and tests are committed.
-- CI status: **not verified / no run returned**.
-- Local browser execution: **not performed**.
-- Firefox/WebKit full contract execution: **not performed**.
+- Web Game Logic Tests — run `47091402074`: **271 passed, 0 failed**.
+- Cross-browser Compatibility — run `47091402182`: Chromium, Firefox, and WebKit smoke jobs all **passed**. This is compatibility smoke coverage, not the complete new storage contract suite in all three engines.
+- Browser Acceptance Tests — run `47091402112`: **pending / queued** at the time of this update; no job had started yet. This workflow is the one that runs the Playwright browser tests, including the new Phase 100B spec.
+- Local browser execution outside CI: **not performed**.
 - Production integration and deployment: **not performed**.
 
 ## 6. Next engineering gates
