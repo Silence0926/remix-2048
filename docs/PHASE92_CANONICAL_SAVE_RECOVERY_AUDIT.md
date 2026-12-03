@@ -262,3 +262,35 @@ The first test attempt exposed a test-harness confirmation-dialog issue: the bro
 The new observer test verifies that an import initiated by a read-only tab is refused and does not mutate the owner tab's canonical saves. It does not yet simulate two independent writers racing in the same event loop, simultaneous commits across separate browser processes, or a browser that does not implement Web Locks. Those remain separate concurrency/fallback test targets.
 
 No production merge or deployment was performed. PR #1 remains open, draft, and unmerged pending explicit user approval.
+
+
+### Storage-unavailable browser verification — 2026-12-03
+
+A new Chromium acceptance test injects a `SecurityError` when the canonical progress primary key is read. It verifies:
+
+1. The Progress & keepsakes panel displays the explicit `Storage unavailable` notice.
+2. A portable backup import attempted while canonical storage cannot be read is rejected with `Current saves could not be read safely. Nothing was imported.`
+3. All four canonical save slots remain byte-for-byte unchanged across the attempted import. The comparison baseline is captured after reload/startup autosave has completed, so ordinary active-session timestamp refresh is not misclassified as import mutation.
+
+The first attempt at this test compared active-session slots from before reload. The app legitimately refreshed their save timestamps during startup, so the test failed at the final equality assertion even though the import was blocked. The fixture was corrected to capture its baseline after reload and before import. The corrected test passed. No application runtime change was needed for this test-harness correction.
+
+#### Latest CI — exact head `c5e73f907ab2e519c415a3dd64d72b6ce78a4d4f`
+
+- Web Game Logic Tests (run [47063218877](https://github.com/Silence0926/remix-2048/actions/runs/47063218877)): **268 passed, 0 failed**.
+- Chromium Browser Acceptance (run [47063218575](https://github.com/Silence0926/remix-2048/actions/runs/47063218575)): **43 passed, 0 failed**. This includes quota exhaustion, read-only observer import rejection, and canonical storage-unavailable import rejection.
+- Cross-browser Compatibility (run [47063218776](https://github.com/Silence0926/remix-2048/actions/runs/47063218776)): **Chromium, Firefox, and WebKit all passed**.
+
+The previous cross-browser run on head `44bd50630cd918e87a7edcd7a127a6f05c4ecf41` also passed all three engines. The 2026-12-03 run confirms compatibility again on the latest test head.
+
+The storage-unavailable test simulates a denied Storage API read for a canonical progress key. It does not represent every browser privacy mode, real site-data eviction, device storage corruption, or operating-system-level storage failure.
+
+#### Current recovery test boundary
+
+Current automated coverage includes canonical data read failure during progress display and import preflight, import write failure, quota exhaustion, rollback write/read verification failures, stale legacy mirrors, damaged canonical copies, and read-only cross-tab import refusal.
+
+Remaining targets:
+- Quota exhaustion during a normal round-completion progression commit, including pending-journal retention and successful recovery on a later reload.
+- Simultaneous independent writer races and stale revision conflict handling across tabs.
+- Browser-managed storage eviction / cleared site data behavior, documented as best-effort because actual eviction is browser-controlled and not deterministically reproducible in CI.
+
+No production merge or deployment was performed. PR #1 remains open, draft, and unmerged pending explicit user approval.
