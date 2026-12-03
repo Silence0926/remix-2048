@@ -60,7 +60,7 @@ No method may return a success-shaped empty profile when opening or reading fail
 
 | Method | Inputs | Success result | Required transaction |
 |---|---|---|---|
-| `readProgress()` | none | `{ status: "found", progress, revision }` or `{ status: "empty" }` | readonly |
+| `readProgress()` | none | `{ status: "found", progress, revision }`, `{ status: "empty" }`, or `{ status: "invalid" }` for malformed revision envelopes | readonly |
 | `readRecoveryState()` | none | Progress, backup, active session, journal, migration metadata and integrity status | readonly |
 | `checkpointActiveSession()` | validated snapshot, owner token, checkpoint sequence | `{ status: "committed", sequence }` | active primary + previous snapshot |
 | `prepareCompletion()` | completion journal including `expectedRevision`, owner token | `{ status: "prepared" | "already-prepared", completionId }` | owner-gated journal transaction |
@@ -100,6 +100,12 @@ The data inspection result is separate from connection state:
 | `invalid` | Records exist but no valid canonical state can be selected | Read-only diagnosis/export where possible; no automatic reset |
 | `unavailable` | Database could not be opened/read or browser storage is unavailable | Fail closed; do not interpret as empty |
 | `blocked` | Schema upgrade cannot proceed because another connection is still open | Show recovery/loading state; do not start a blank game |
+
+The isolated adapter's `validateRecords(records)` callback may return `true`, `false`, or a structured verdict with `status: "valid" | "recoverable" | "invalid"`. If no domain validator is injected, non-empty records are `unverified`, not `valid`. The callback must apply the Phase 92–98 game validators; record presence alone is not an integrity check. Read failures remain typed storage errors.
+
+`readRecoveryState()` reports the complete record map and presence of progress, backup, active-session, journal, and migration records. A `recoverable` verdict means a deterministic backup or journal recovery path exists; it does not authorize an automatic repair outside the owner-gated recovery transaction.
+
+Connection lifecycle callbacks and data subscriptions are separate. `onStateChange` reports connection states. `subscribe()` reports committed data changes only, after the IndexedDB transaction's `complete` event; it does not emit connection-state notifications and is not a durable source of truth.
 
 ### 3.2 Error codes
 
