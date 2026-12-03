@@ -30,6 +30,10 @@
       ? options.indexedDB
       : (typeof indexedDB !== "undefined" ? indexedDB : null);
     const name = options.name || DB_NAME;
+    const version = options.version === undefined ? DB_VERSION : options.version;
+    if (!Number.isInteger(version) || version < 1) {
+      return Promise.reject(new TypeError("IndexedDB version must be a positive integer."));
+    }
     if (!indexedDBImpl || typeof indexedDBImpl.open !== "function") {
       return Promise.reject(new Error("IndexedDB is unavailable in this environment."));
     }
@@ -37,7 +41,7 @@
     return new Promise((resolve, reject) => {
       let request;
       try {
-        request = indexedDBImpl.open(name, DB_VERSION);
+        request = indexedDBImpl.open(name, version);
       } catch (error) {
         reject(error);
         return;
@@ -54,7 +58,11 @@
         resolve(db);
       };
       request.onerror = () => reject(request.error || new Error("Unable to open IndexedDB."));
-      request.onblocked = () => reject(new Error("IndexedDB upgrade is blocked by another open connection."));
+      request.onblocked = () => {
+        if (typeof options.onBlocked === "function") {
+          try { options.onBlocked(); } catch {}
+        }
+      };
     });
   }
 
