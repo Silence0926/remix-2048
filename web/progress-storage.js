@@ -166,6 +166,9 @@
     const validateRecords = typeof options.validateRecords === "function"
       ? options.validateRecords
       : null;
+    const BroadcastChannelImpl = Object.prototype.hasOwnProperty.call(options, "BroadcastChannel")
+      ? options.BroadcastChannel
+      : (typeof BroadcastChannel !== "undefined" ? BroadcastChannel : null);
     const onStateChange = typeof options.onStateChange === "function"
       ? options.onStateChange
       : () => {};
@@ -180,6 +183,47 @@
     let latestQueuedSequence = new Map();
     let latestCommittedSequence = new Map();
     const subscribers = new Set();
+    let broadcastChannel = null;
+    const instanceId = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : "storage-instance-" + Math.random().toString(36).slice(2);
+
+    function connectBroadcastChannel() {
+      if (broadcastChannel || !BroadcastChannelImpl) return;
+      try {
+        broadcastChannel = new BroadcastChannelImpl("remix2048-storage:" + databaseName);
+        broadcastChannel.onmessage = event => {
+          const message = event && event.data;
+          if (!message || message.protocol !== 1 || message.type !== "commit" ||
+              message.databaseName !== databaseName || message.senderId === instanceId ||
+              typeof message.operation !== "string") return;
+          notifySubscribers({
+            type: "remote-commit",
+            operation: message.operation,
+            databaseName,
+            requiresRefresh: true
+          });
+        };
+      } catch {
+        broadcastChannel = null;
+      }
+    }
+
+    function broadcastCommit(operation) {
+      if (!broadcastChannel) return;
+      try {
+        broadcastChannel.postMessage({
+          protocol: 1,
+          type: "commit",
+          databaseName,
+          senderId: instanceId,
+          operation
+        });
+      } catch {
+        try { broadcastChannel.close(); } catch {}
+        broadcastChannel = null;
+      }
+    }
 
     function notifySubscribers(event) {
       for (const listener of subscribers) {
@@ -254,6 +298,7 @@
             db = null;
             setState("unavailable");
           };
+          connectBroadcastChannel();
           setState("ready");
           resolve({ status: "opened", schemaVersion: db.version });
         };
@@ -382,6 +427,7 @@
         }
         done.then(() => {
           notifySubscribers({ type: "committed", operation, result: context.result });
+          broadcastCommit(operation);
           resolve(context.result);
         }, reject);
       });
@@ -673,6 +719,10 @@
       closed = true;
       if (db) db.close();
       db = null;
+      if (broadcastChannel) {
+        try { broadcastChannel.close(); } catch {}
+        broadcastChannel = null;
+      }
       setState("closed");
       subscribers.clear();
       latestQueuedSequence.clear();
