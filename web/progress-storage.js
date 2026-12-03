@@ -229,7 +229,7 @@
           queueRequests(tx, context);
         } catch (error) {
           try { tx.abort(); } catch {}
-          reject(fail("STORAGE_WRITE_FAILED", operation, error));
+          reject(error instanceof StorageError ? error : fail("STORAGE_WRITE_FAILED", operation, error));
           return;
         }
         done.then(() => resolve(context.result), reject);
