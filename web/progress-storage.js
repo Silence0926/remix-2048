@@ -38,7 +38,7 @@
     }
   }
 
-  function validateCompletionData(value, operation) {
+  function validateJsonData(value, operation) {
     const ancestors = new WeakSet();
     function visit(item) {
       if (item === null || typeof item === "string" || typeof item === "boolean") return;
@@ -419,10 +419,11 @@
     function prepareCompletion(completion, owner) {
       validateSnapshot(completion, "prepareCompletion");
       validateOwner(owner, validateOwnerToken, "prepareCompletion");
-      if (typeof completion.completionId !== "string" || !completion.completionId) {
+      if (typeof completion.completionId !== "string" || !completion.completionId ||
+          !Number.isSafeInteger(completion.expectedRevision) || completion.expectedRevision < 0) {
         return Promise.reject(fail("STORAGE_INVALID_DATA", "prepareCompletion"));
       }
-      try { validateCompletionData(completion, "prepareCompletion"); }
+      try { validateJsonData(completion, "prepareCompletion"); }
       catch (error) { return Promise.reject(error); }
       const task = checkpointQueue.then(() => writeTransaction("prepareCompletion", (tx, context) => {
         validateOwner(owner, validateOwnerToken, "prepareCompletion");
@@ -457,10 +458,11 @@
       validateSnapshot(completion, "finalizeCompletion");
       validateOwner(owner, validateOwnerToken, "finalizeCompletion");
       if (typeof completion.completionId !== "string" || !completion.completionId ||
-          !completion.progress || typeof completion.progress !== "object" || Array.isArray(completion.progress)) {
+          !completion.progress || typeof completion.progress !== "object" || Array.isArray(completion.progress) ||
+          !Number.isSafeInteger(completion.expectedRevision) || completion.expectedRevision < 0) {
         return Promise.reject(fail("STORAGE_INVALID_DATA", "finalizeCompletion"));
       }
-      try { validateCompletionData(completion, "finalizeCompletion"); }
+      try { validateJsonData(completion, "finalizeCompletion"); }
       catch (error) { return Promise.reject(error); }
       const task = checkpointQueue.then(() => writeTransaction("finalizeCompletion", (tx, context) => {
         validateOwner(owner, validateOwnerToken, "finalizeCompletion");
@@ -484,6 +486,13 @@
             catch (error) { throw fail("STORAGE_INVALID_DATA", "finalizeCompletion", error); }
             if (!pending || pending.completionId !== completion.completionId || !samePendingPayload) {
               throw fail("STORAGE_CONFLICT", "finalizeCompletion", null, "The pending completion journal does not match the completion payload.");
+            }
+            const currentRevision = progress === undefined ? 0 : progress.revision;
+            if (!Number.isSafeInteger(currentRevision) || currentRevision < 0) {
+              throw fail("STORAGE_INVALID_DATA", "finalizeCompletion", null, "The current progress revision is invalid.");
+            }
+            if (currentRevision !== completion.expectedRevision) {
+              throw fail("STORAGE_CONFLICT", "finalizeCompletion", null, "Progress changed after the completion journal was prepared.");
             }
             if (progress !== undefined) store.put(progress, "progressBackup");
             const nextProgress = {
@@ -512,32 +521,57 @@
       return task;
     }
 
-    function replaceSaveState(snapshot, owner) {
+    function replaceSaveState(snapshot, owner, expectedState) {
       validateSnapshot(snapshot, "replaceSaveState");
       validateOwner(owner, validateOwnerToken, "replaceSaveState");
-      if (!snapshot.progress || typeof snapshot.progress !== "object") {
+      if (!snapshot.progress || typeof snapshot.progress !== "object" || Array.isArray(snapshot.progress)) {
         return Promise.reject(fail("STORAGE_INVALID_DATA", "replaceSaveState"));
+      }
+      try {
+        validateJsonData(snapshot, "replaceSaveState");
+        validateJsonData(expectedState, "replaceSaveState");
+      } catch (error) {
+        return Promise.reject(error);
       }
       const task = checkpointQueue.then(() => writeTransaction("replaceSaveState", (tx, context) => {
         validateOwner(owner, validateOwnerToken, "replaceSaveState");
         const store = tx.objectStore(STORE);
-        const progressRequest = store.get("progress");
-        progressRequest.onsuccess = () => {
+        const keysRequest = store.getAllKeys();
+        const valuesRequest = store.getAll();
+        let keysReady = false, valuesReady = false, keys, values;
+        const apply = () => {
+          if (!keysReady || !valuesReady) return;
           try {
             validateOwner(owner, validateOwnerToken, "replaceSaveState");
-            if (progressRequest.result !== undefined) store.put(progressRequest.result, "progressBackup");
-            store.put({ ...snapshot.progress, revision: Math.max(0, Number(progressRequest.result && progressRequest.result.revision) || 0) + 1 }, "progress");
+            const currentRecords = Object.fromEntries(keys.map((key, index) => [key, values[index]]));
+            if (stableStringify(currentRecords) !== stableStringify(expectedState)) {
+              throw fail("STORAGE_CONFLICT", "replaceSaveState", null, "The canonical save snapshot changed before import.");
+            }
+            if (currentRecords.pendingCompletion !== undefined) {
+              throw fail("STORAGE_CONFLICT", "replaceSaveState", null, "A pending completion must be recovered before import.");
+            }
+            const currentProgress = currentRecords.progress;
+            if (currentProgress !== undefined) store.put(currentProgress, "progressBackup");
+            store.put({
+              ...snapshot.progress,
+              revision: Math.max(0, Number(currentProgress && currentProgress.revision) || 0) + 1
+            }, "progress");
             for (const key of ["activeSession", "activeSessionBackup", "pendingCompletion"]) {
               if (snapshot[key] === undefined || snapshot[key] === null) store.delete(key);
               else store.put(snapshot[key], key);
             }
-            context.result = { status: "committed" };
+            context.result = {
+              status: "committed",
+              revision: Math.max(0, Number(currentProgress && currentProgress.revision) || 0) + 1
+            };
           } catch (error) {
             transactionErrors.set(tx, error instanceof StorageError ? error : requestError(error, "replaceSaveState"));
             try { tx.abort(); } catch {}
           }
         };
-        progressRequest.onerror = () => { try { tx.abort(); } catch {} };
+        keysRequest.onsuccess = () => { keys = keysRequest.result; keysReady = true; apply(); };
+        valuesRequest.onsuccess = () => { values = valuesRequest.result; valuesReady = true; apply(); };
+        keysRequest.onerror = valuesRequest.onerror = () => { try { tx.abort(); } catch {} };
       }));
       checkpointQueue = task.catch(() => {});
       return task;
