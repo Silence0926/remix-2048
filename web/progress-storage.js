@@ -280,6 +280,36 @@
       return task;
     }
 
+    function prepareCompletion(completion, owner) {
+      validateSnapshot(completion, "prepareCompletion");
+      validateOwner(owner, validateOwnerToken, "prepareCompletion");
+      if (typeof completion.completionId !== "string" || !completion.completionId) {
+        return Promise.reject(fail("STORAGE_INVALID_DATA", "prepareCompletion"));
+      }
+      const task = checkpointQueue.then(() => writeTransaction("prepareCompletion", (tx, context) => {
+        validateOwner(owner, validateOwnerToken, "prepareCompletion");
+        const store = tx.objectStore(STORE);
+        const currentRequest = store.get("pendingCompletion");
+        currentRequest.onsuccess = () => {
+          try {
+            validateOwner(owner, validateOwnerToken, "prepareCompletion");
+            const current = currentRequest.result;
+            if (current && current.completionId !== completion.completionId) {
+              throw fail("STORAGE_CONFLICT", "prepareCompletion", null, "A different completion is already pending.");
+            }
+            if (!current) store.put(completion, "pendingCompletion");
+            context.result = { status: current ? "already-prepared" : "prepared", completionId: completion.completionId };
+          } catch (error) {
+            transactionErrors.set(tx, error instanceof StorageError ? error : requestError(error, "prepareCompletion"));
+            try { tx.abort(); } catch {}
+          }
+        };
+        currentRequest.onerror = () => { try { tx.abort(); } catch {} };
+      }));
+      checkpointQueue = task.catch(() => {});
+      return task;
+    }
+
     function finalizeCompletion(completion, owner) {
       validateSnapshot(completion, "finalizeCompletion");
       validateOwner(owner, validateOwnerToken, "finalizeCompletion");
@@ -339,7 +369,7 @@
       if (!snapshot.progress || typeof snapshot.progress !== "object") {
         return Promise.reject(fail("STORAGE_INVALID_DATA", "replaceSaveState"));
       }
-      return checkpointQueue.then(() => writeTransaction("replaceSaveState", (tx, context) => {
+      const task = checkpointQueue.then(() => writeTransaction("replaceSaveState", (tx, context) => {
         validateOwner(owner, validateOwnerToken, "replaceSaveState");
         const store = tx.objectStore(STORE);
         const progressRequest = store.get("progress");
@@ -360,6 +390,8 @@
         };
         progressRequest.onerror = () => { try { tx.abort(); } catch {} };
       }));
+      checkpointQueue = task.catch(() => {});
+      return task;
     }
 
     function migrateValidatedSnapshot(snapshot, sourceFingerprint, migrationLease) {
@@ -369,7 +401,7 @@
           !migrationLease || migrationLease.validatedSource !== true) {
         return Promise.reject(fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot"));
       }
-      return writeTransaction("migrateValidatedSnapshot", (tx, context) => {
+      const task = checkpointQueue.then(() => writeTransaction("migrateValidatedSnapshot", (tx, context) => {
         const store = tx.objectStore(STORE);
         const metadataRequest = store.get("migrationMetadata");
         const progressRequest = store.get("progress");
@@ -405,7 +437,9 @@
         metadataRequest.onsuccess = () => { metadata = metadataRequest.result; metadataReady = true; apply(); };
         progressRequest.onsuccess = () => { progress = progressRequest.result; progressReady = true; apply(); };
         metadataRequest.onerror = progressRequest.onerror = () => { try { tx.abort(); } catch {} };
-      });
+      }));
+      checkpointQueue = task.catch(() => {});
+      return task;
     }
 
     function close() {
@@ -421,6 +455,7 @@
       inspect,
       readProgress,
       checkpointActiveSession,
+      prepareCompletion,
       finalizeCompletion,
       replaceSaveState,
       migrateValidatedSnapshot,
