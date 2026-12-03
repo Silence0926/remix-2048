@@ -35,7 +35,8 @@ const storage = createProgressStorage({
 await storage.open();
 const state = await storage.inspect();
 await storage.migrateValidatedSnapshot(snapshot, sourceFingerprint);
-const result = await storage.checkpointActiveSession(snapshot, ownership);
+const result = await storage.checkpointActiveSession(snapshot, ownership, sequence);
+await storage.prepareCompletion(completionRecord, ownership);
 const completion = await storage.finalizeCompletion(record, ownership);
 const imported = await storage.replaceSaveState(validatedBackup, ownership);
 const progress = await storage.readProgress();
@@ -62,9 +63,10 @@ No method may return a success-shaped empty profile when opening or reading fail
 | `readProgress()` | none | `{ status: "found", progress, revision }` or `{ status: "empty" }` | readonly |
 | `readRecoveryState()` | none | Progress, backup, active session, journal, migration metadata and integrity status | readonly |
 | `checkpointActiveSession()` | validated snapshot, owner token, checkpoint sequence | `{ status: "committed", sequence }` | active primary + previous snapshot |
+| `prepareCompletion()` | completion journal, owner token | `{ status: "prepared" | "already-prepared", completionId }` | owner-gated journal transaction |
 | `finalizeCompletion()` | validated completion, owner token | `{ status: "committed" | "already-completed", completionId, progress }` | progress + backup + active records + completion journal |
 | `replaceSaveState()` | validated portable backup, owner token | `{ status: "committed", revision }` | all imported canonical records |
-| `migrateValidatedSnapshot()` | validated source snapshot, fingerprint, migration lease | `{ status: "migrated" | "already-migrated" }` | progress + optional active records + migration metadata |
+| `migrateValidatedSnapshot()` | validated source snapshot, fingerprint, verifier-approved migration lease | `{ status: "migrated" | "already-migrated" }` | progress + optional active records + migration metadata |
 | `subscribe()` | callback | unsubscribe function | In-memory notification only; never a durable source of truth |
 
 A read result must distinguish `empty` from `unavailable` and `invalid`. A write result must never resolve before transaction completion.
@@ -173,7 +175,7 @@ Migration is allowed only when:
 - the source fingerprint matches the exact validated snapshot;
 - caller holds the migration lease/serialization mechanism.
 
-The migration transaction must refuse to overwrite any existing canonical progress. It writes migration metadata and the canonical records together. LocalStorage source keys are never removed by the adapter. A retry with the same completed fingerprint returns `already-migrated`; a changed fingerprint must be inspected and explicitly reconciled rather than silently treated as the same source.
+The service must validate the migration lease through an injected synchronous verifier; a caller-supplied boolean flag is not proof of eligibility. The migration transaction must refuse to overwrite any existing canonical progress. It writes migration metadata and the canonical records together. LocalStorage source keys are never removed by the adapter. A retry with the same completed fingerprint returns `already-migrated`; a changed fingerprint must be inspected and explicitly reconciled rather than silently treated as the same source.
 
 ## 5. Ownership and multi-tab contract
 
@@ -234,6 +236,7 @@ Required policy:
 - each snapshot receives a monotonically increasing sequence before enqueue;
 - older queued snapshots are superseded, not written after a newer snapshot;
 - a failed write remains observable and does not advance the committed sequence;
+- completion journal preparation and finalization are serialized with checkpoints and imports;
 - completion finalization supersedes and drains/cancels pending checkpoints before its transaction starts;
 - after completion, no stale checkpoint may recreate an active session.
 
@@ -296,7 +299,7 @@ A production adapter is not contract-complete until the following tests exist an
 | 100B-1 | Finalize stable record schema and ownership token shape | Schema and key invariants reviewed |
 | 100B-2 | Implement isolated service factory and lifecycle/read API | Deterministic open/inspect/close and error mapping tests pass |
 | 100B-3 | Implement checkpoint queue and sequence checks | Stale/out-of-order writes cannot replace newer snapshots |
-| 100B-4 | Implement completion transaction | Idempotency and abort recovery tests pass |
+| 100B-4 | Implement durable completion-journal preparation and finalization transactions | Idempotency, ownership and abort recovery tests pass |
 | 100B-5 | Implement import/migration domain transactions | Atomic replacement and non-destructive migration tests pass |
 | 100B-6 | Run cross-browser conformance suite | Critical acceptance tests pass in Chromium, Firefox and WebKit |
 
