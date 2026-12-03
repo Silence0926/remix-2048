@@ -36,7 +36,7 @@ The prototype's migration helper requires a caller-supplied source digest and a 
 9. database deletion followed by recreation yields a clean empty database;
 10. an injected quota-style write exception is propagated as `QuotaExceededError` and is never reported as a successful commit.
 
-**Verified CI result (2026-12-03):** the latest Browser Acceptance Tests workflow completed successfully on commit `4e09282f36727bbeeef3c4d0165883904764af6d`. Playwright reported **59 passed, 0 failed** in Chromium, including the IndexedDB prototype cases and existing browser acceptance coverage. The report artifact is `remix-2048-browser-acceptance-report` (artifact ID `15707078420`).
+**Verified CI result (2026-12-03):** the Browser Acceptance Tests workflow completed successfully on commit `47b115f79cc68ed785645c8a1f2874dfe9131c80`. Playwright reported **61 passed, 0 failed** in Chromium. This includes the dedicated full Chromium process close/relaunch test, which reopened the exact same persistent profile and verified progression, backup, active-session, and pending-completion records. The report artifact is `remix-2048-browser-acceptance-report` (artifact ID `15707078420`).
 
 ## Extended boundary tests (verified)
 
@@ -46,7 +46,7 @@ The current branch adds four additional Playwright cases:
 3. Two tabs concurrently checkpoint active-session state; both the latest snapshot and its predecessor must remain present.
 4. Deleting the isolated prototype database and reopening it creates a clean empty database.
 
-All four additions passed in the Chromium browser acceptance run. The latest run on commit `4e09282f36727bbeeef3c4d0165883904764af6d` also passed the full browser suite (59 passed, 0 failed). They remain prototype tests and do not constitute production runtime integration.
+All four additions passed in the Chromium browser acceptance run. The run on commit `47b115f79cc68ed785645c8a1f2874dfe9131c80` passed the full browser suite (61 passed, 0 failed). They remain prototype tests and do not constitute production runtime integration.
 
 
 ## Production LocalStorage mapping inventory (research only)
@@ -92,8 +92,8 @@ The current application source on `redesign/visual-foundation` uses the followin
 - No actual localStorage migration is performed.
 - No multi-tab Web Lock integration is included.
 - Cross-browser compatibility workflow completed successfully on the same commit: Chromium, Firefox and WebKit smoke-test jobs all passed. This is compatibility smoke coverage, not a full execution of the IndexedDB acceptance suite in all three engines.
-- The quota-style test injects a `QuotaExceededError` from a fake object-store write; it verifies error propagation and fail-closed reporting, but it is **not** a real browser quota-exhaustion test. A browser-enforced quota experiment using Chromium's DevTools Protocol remains a separate follow-up; it must be described as an origin quota override, not as filling the user's disk or exhausting a physical device.
-- A new Playwright test was added in commit `47b115f79cc68ed785645c8a1f2874dfe9131c80` to close a dedicated persistent Chromium context (and its browser process), relaunch Chromium with the exact same on-disk profile, and verify IndexedDB records. CI for this new process-restart test is pending at the time of this documentation update. Earlier connection-close/page-reload coverage remains distinct from this process-restart test.
+- The fake-store quota-style test injects a `QuotaExceededError`; it verifies error propagation but is **not** a browser quota enforcement test. A second test added in commit `df0689eea470c9ebcb16b65d051c8055f499a607` uses Chromium DevTools Protocol `Storage.overrideQuotaForOrigin` to impose a controlled 1 KiB origin quota, verifies the reported override, attempts a 2 MiB IndexedDB write, and checks that the old record survives the failed transaction. Its CI result is pending at the time of this documentation update. This is a real browser-enforced origin quota override, not physical disk exhaustion or a test of every browser's native quota policy. Protocol reference: [Chrome DevTools Protocol — Storage.overrideQuotaForOrigin](https://chromedevtools.github.io/devtools-protocol/tot/Storage/#method-overrideQuotaForOrigin).
+- A Playwright test added in commit `47b115f79cc68ed785645c8a1f2874dfe9131c80` closes a dedicated persistent Chromium context (and its browser process), relaunches Chromium with the exact same on-disk profile, and verifies IndexedDB records. It passed in 1.2 seconds. Earlier connection-close/page-reload coverage remains distinct from this process-restart test.
 - Production data-shape mapping and integration with the application's Web Locks ownership protocol also remain unverified.
 - The structured-clone abort test verifies transaction rollback, not browser quota behavior.
 
@@ -107,8 +107,8 @@ The current application source on `redesign/visual-foundation` uses the followin
 
 | Workflow | Run | Result |
 |---|---:|---|
-| Web Game Logic Tests | [47084297380](https://github.com/Silence0926/remix-2048/actions/runs/47084297380) | 271 tests passed |
-| Browser Acceptance Tests | [47084297626](https://github.com/Silence0926/remix-2048/actions/runs/47084297626) | 59 passed, 0 failed (Chromium) |
-| Cross-browser Compatibility | [47084297193](https://github.com/Silence0926/remix-2048/actions/runs/47084297193) | Chromium, Firefox, WebKit smoke jobs passed |
+| Web Game Logic Tests | [47085889212](https://github.com/Silence0926/remix-2048/actions/runs/47085889212) | 271 tests passed |
+| Browser Acceptance Tests | [47085889199](https://github.com/Silence0926/remix-2048/actions/runs/47085889199) | 61 passed, 0 failed (Chromium) |
+| Cross-browser Compatibility | [47085889193](https://github.com/Silence0926/remix-2048/actions/runs/47085889193) | Chromium, Firefox, WebKit smoke jobs passed |
 
-The cross-browser workflow is a smoke test matrix; it should not be interpreted as proof that all IndexedDB acceptance cases ran in every engine. The run IDs in the table validate code commit `4e09282f36727bbeeef3c4d0165883904764af6d`; they do not yet validate the newer process-restart test commit.
+The cross-browser workflow is a smoke test matrix; it should not be interpreted as proof that all IndexedDB acceptance cases ran in every engine. The run IDs in the table validate code commit `47b115f79cc68ed785645c8a1f2874dfe9131c80`; they do not yet validate the newer Chromium-enforced quota test commit.
