@@ -7,6 +7,7 @@ name: Cross-browser Compatibility
 # JSON journal validation also rejects hidden array data and preserves special object keys.
 # Persisted progress revisions are validated before recovery or completion.
 # BroadcastChannel messages are advisory cross-tab invalidation hints, never state payloads.
+# Cross-tab delivery tests await the event rather than relying on an arbitrary delay.
 # Recovery validators may distinguish valid, recoverable, and invalid snapshots.
 # Validate the structured recoverable verdict path in the browser matrix.
 
