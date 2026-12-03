@@ -2279,19 +2279,20 @@ class Remix2048Web {
     const backupRaw = this.storageGet(this.getLocalProgressBackupKey());
     if (this.lastStorageReadSucceeded === false) return { envelope: null, source: "unavailable" };
 
+    const snapshot = { primaryRaw, backupRaw };
     const primary = this.parseUnifiedProgress(primaryRaw);
     const backup = this.parseUnifiedProgress(backupRaw);
     if (!primary) {
-      if (backup) return { envelope: backup, source: "backup" };
+      if (backup) return { envelope: backup, source: "backup", ...snapshot };
       return primaryRaw !== null || backupRaw !== null
-        ? { envelope: null, source: "invalid" }
-        : { envelope: null, source: "empty" };
+        ? { envelope: null, source: "invalid", ...snapshot }
+        : { envelope: null, source: "empty", ...snapshot };
     }
     if (!backup) {
-      return { envelope: primary, source: "primary" };
+      return { envelope: primary, source: "primary", ...snapshot };
     }
-    if (backup.revision > primary.revision) return { envelope: backup, source: "backup" };
-    return { envelope: primary, source: "primary" };
+    if (backup.revision > primary.revision) return { envelope: backup, source: "backup", ...snapshot };
+    return { envelope: primary, source: "primary", ...snapshot };
   }
 
   readUnifiedProgress() {
@@ -2359,46 +2360,89 @@ class Remix2048Web {
     return { stats: normalizedStats, history: normalizedHistory, achievements: normalizedAchievements, completedRoundIds: [], records: this.createEmptyPersonalRecords() };
   }
 
-  commitUnifiedProgress(payload) {
+  commitUnifiedProgress(payload, expectedRevision = null) {
+    this.lastProgressCommitConflict = false;
     const envelopeVersion = payload && Object.prototype.hasOwnProperty.call(payload, "records") ? 3 : 2;
     if (!this.canMutateSession() || !this.validateProgressPayload(payload, envelopeVersion)) return false;
     const selected = this.readUnifiedProgressEnvelope();
     if (selected && ["unavailable", "invalid"].includes(selected.source)) return false;
     const previous = selected && selected.envelope ? selected.envelope : null;
+    const currentRevision = previous ? previous.revision : 0;
+    if (expectedRevision !== null && expectedRevision !== currentRevision) {
+      this.lastProgressCommitConflict = true;
+      return false;
+    }
     if (previous && previous.revision >= Number.MAX_SAFE_INTEGER) {
       // Do not wrap a monotonic revision counter and make new data appear older.
       return false;
     }
-    const revision = previous ? previous.revision + 1 : 1;
+
+    const primaryKey = this.getLocalProgressKey();
+    const backupKey = this.getLocalProgressBackupKey();
+    const expectedPrimaryRaw = selected.primaryRaw;
+    const expectedBackupRaw = selected.backupRaw;
+    const readCanonicalPair = () => {
+      const primaryRaw = this.storageGet(primaryKey);
+      if (this.lastStorageReadSucceeded === false) return null;
+      const backupRaw = this.storageGet(backupKey);
+      if (this.lastStorageReadSucceeded === false) return null;
+      return { primaryRaw, backupRaw };
+    };
+    const initialPair = readCanonicalPair();
+    if (!initialPair) return false;
+    if (initialPair.primaryRaw !== expectedPrimaryRaw || initialPair.backupRaw !== expectedBackupRaw) {
+      this.lastProgressCommitConflict = true;
+      return false;
+    }
+
+    const revision = currentRevision + 1;
+    let expectedBackupAfterPreparation = expectedBackupRaw;
     if (previous && selected.source === "primary") {
-      // Preserve the newest verified canonical record before replacing primary.
-      const previousRaw = this.storageGet(this.getLocalProgressKey());
-      if (this.lastStorageReadSucceeded === false) return false;
+      // Preserve the exact primary snapshot observed by this transaction.
+      const previousRaw = expectedPrimaryRaw;
       const verifiedPrevious = this.parseUnifiedProgress(previousRaw);
       if (!verifiedPrevious || verifiedPrevious.revision !== previous.revision) return false;
-      if (!this.storageSet(this.getLocalProgressBackupKey(), previousRaw)) return false;
-      const verifiedBackup = this.storageGet(this.getLocalProgressBackupKey());
+      if (!this.storageSet(backupKey, previousRaw)) return false;
+      const verifiedBackup = this.storageGet(backupKey);
       if (this.lastStorageReadSucceeded === false || verifiedBackup !== previousRaw) return false;
+      expectedBackupAfterPreparation = previousRaw;
     }
+
+    // Recheck both slots after backup preparation. This catches an external
+    // writer that changed the primary while this commit was preserving its base.
+    const beforeCommit = readCanonicalPair();
+    if (!beforeCommit) return false;
+    if (beforeCommit.primaryRaw !== expectedPrimaryRaw ||
+      beforeCommit.backupRaw !== expectedBackupAfterPreparation) {
+      this.lastProgressCommitConflict = true;
+      return false;
+    }
+
     const envelope = {
       version: envelopeVersion,
       revision,
       checksum: this.checksumProgressPayload(payload),
       data: payload
     };
-    // One localStorage key is the commit point. Legacy mirrors are compatibility
-    // copies only; readers prefer this canonical envelope whenever it validates.
     const serializedEnvelope = JSON.stringify(envelope);
-    if (!this.storageSet(this.getLocalProgressKey(), serializedEnvelope)) return false;
+    if (!this.storageSet(primaryKey, serializedEnvelope)) return false;
+    const committedPrimary = this.storageGet(primaryKey);
+    if (this.lastStorageReadSucceeded === false || committedPrimary !== serializedEnvelope ||
+      !this.parseUnifiedProgress(committedPrimary)) {
+      this.lastProgressCommitConflict = true;
+      return false;
+    }
+
     if (!previous) {
-      // The first canonical commit has no earlier envelope to preserve. Seed an
-      // initial last-known-good copy so a later primary corruption does not rely
-      // solely on best-effort legacy mirrors. This is deliberately best-effort:
-      // the verified primary commit remains authoritative if backup storage fails.
-      if (this.storageSet(this.getLocalProgressBackupKey(), serializedEnvelope)) {
-        const backupReadback = this.storageGet(this.getLocalProgressBackupKey());
-        if (this.lastStorageReadSucceeded === false || backupReadback !== serializedEnvelope) {
-          // Keep the committed primary; a failed backup verification is not a rollback.
+      // Seed the first backup only if no other writer has created one meanwhile.
+      const currentBackup = this.storageGet(backupKey);
+      if (this.lastStorageReadSucceeded === false) return true;
+      if (currentBackup === expectedBackupRaw) {
+        if (this.storageSet(backupKey, serializedEnvelope)) {
+          const backupReadback = this.storageGet(backupKey);
+          if (this.lastStorageReadSucceeded === false || backupReadback !== serializedEnvelope) {
+            // The verified primary remains authoritative.
+          }
         }
       }
     }
@@ -2612,8 +2656,11 @@ class Remix2048Web {
       if (!previous || completion.score > previous.score) newRecordLabel = `${completion.mode} · ${completion.size}×${completion.size}`;
     }
     const payload = { stats, history, achievements: Array.from(unlocked), completedRoundIds, records };
-    if (!this.commitUnifiedProgress(payload)) {
-      this.toast("Progress could not be saved. Check browser storage space.");
+    const expectedRevision = selected && selected.envelope ? selected.envelope.revision : 0;
+    if (!this.commitUnifiedProgress(payload, expectedRevision)) {
+      this.toast(this.lastProgressCommitConflict
+        ? "Progress changed in another tab before this result could be saved. The pending round was kept for recovery; reload after reviewing the latest save."
+        : "Progress could not be saved. Check browser storage space.");
       return false;
     }
     // Keep the pending journal until the caller has verified active-session cleanup.
