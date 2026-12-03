@@ -453,3 +453,113 @@ test("completion journal rejects non-JSON, cyclic, and accessor payloads before 
   expect(result.finalizeCode).toBe("STORAGE_INVALID_DATA");
   expect(result.journal).toBeUndefined();
 });
+
+test("checkpoint sequence ordering is enforced across independent tab services", async ({ context }) => {
+  const databaseName = "phase100b-cross-tab-sequence-" + crypto.randomUUID();
+  const firstTab = await context.newPage();
+  const secondTab = await context.newPage();
+  for (const page of [firstTab, secondTab]) {
+    await page.goto("/");
+    await page.addScriptTag({ url: "/progress-storage.js" });
+  }
+  const first = await firstTab.evaluate(async databaseName => {
+    const owner = { ownerId: "shared-owner", sessionEpoch: "shared-epoch" };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName, validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch
+    });
+    await service.open();
+    const result = await service.checkpointActiveSession({ score: 10 }, owner, 1);
+    window.phase100bService = service;
+    return result;
+  }, databaseName);
+  const second = await secondTab.evaluate(async databaseName => {
+    const owner = { ownerId: "shared-owner", sessionEpoch: "shared-epoch" };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName, validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch
+    });
+    await service.open();
+    const result = await service.checkpointActiveSession({ score: 20 }, owner, 2);
+    window.phase100bService = service;
+    return result;
+  }, databaseName);
+  const third = await firstTab.evaluate(async () => {
+    const owner = { ownerId: "shared-owner", sessionEpoch: "shared-epoch" };
+    return window.phase100bService.checkpointActiveSession({ score: 30 }, owner, 3);
+  });
+  const stale = await secondTab.evaluate(async () => {
+    const owner = { ownerId: "shared-owner", sessionEpoch: "shared-epoch" };
+    try {
+      await window.phase100bService.checkpointActiveSession({ score: 15 }, owner, 2);
+      return null;
+    } catch (error) { return error.code; }
+  });
+  const records = await firstTab.evaluate(async () => {
+    const result = await window.phase100bService.inspect();
+    window.phase100bService.close();
+    return result.records;
+  });
+  await secondTab.evaluate(() => window.phase100bService.close());
+  await firstTab.close();
+  await secondTab.close();
+  expect(first.sequence).toBe(1);
+  expect(second.sequence).toBe(2);
+  expect(third.sequence).toBe(3);
+  expect(stale).toBe("STORAGE_STALE_CHECKPOINT");
+  expect(records.activeSession.sequence).toBe(3);
+  expect(records.activeSession.snapshot.score).toBe(30);
+});
+
+test("a replacement session epoch supersedes the previous tab owner", async ({ context }) => {
+  const databaseName = "phase100b-epoch-replacement-" + crypto.randomUUID();
+  const oldOwnerTab = await context.newPage();
+  const newOwnerTab = await context.newPage();
+  for (const page of [oldOwnerTab, newOwnerTab]) {
+    await page.goto("/");
+    await page.addScriptTag({ url: "/progress-storage.js" });
+  }
+  await oldOwnerTab.evaluate(databaseName => {
+    window.phase100bCurrentEpoch = "epoch-A";
+    window.phase100bService = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName,
+      validateOwner: token => token.ownerId === "owner-A" && token.sessionEpoch === window.phase100bCurrentEpoch
+    });
+  }, databaseName);
+  await oldOwnerTab.evaluate(() => window.phase100bService.open());
+  const oldWrite = await oldOwnerTab.evaluate(async () => window.phase100bService.checkpointActiveSession(
+    { score: 50 }, { ownerId: "owner-A", sessionEpoch: "epoch-A" }, 5
+  ));
+  await newOwnerTab.evaluate(databaseName => {
+    window.phase100bService = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName,
+      validateOwner: token => token.ownerId === "owner-B" && token.sessionEpoch === "epoch-B"
+    });
+  }, databaseName);
+  await newOwnerTab.evaluate(() => window.phase100bService.open());
+  const newWrite = await newOwnerTab.evaluate(async () => window.phase100bService.checkpointActiveSession(
+    { score: 60 }, { ownerId: "owner-B", sessionEpoch: "epoch-B" }, 1
+  ));
+  await oldOwnerTab.evaluate(() => { window.phase100bCurrentEpoch = "epoch-B"; });
+  const revokedCode = await oldOwnerTab.evaluate(async () => {
+    try {
+      await window.phase100bService.checkpointActiveSession(
+        { score: 999 }, { ownerId: "owner-A", sessionEpoch: "epoch-A" }, 6
+      );
+      return null;
+    } catch (error) { return error.code; }
+  });
+  const records = await newOwnerTab.evaluate(async () => {
+    const result = await window.phase100bService.inspect();
+    window.phase100bService.close();
+    return result.records;
+  });
+  await oldOwnerTab.evaluate(() => window.phase100bService.close());
+  await oldOwnerTab.close();
+  await newOwnerTab.close();
+  expect(oldWrite.sequence).toBe(5);
+  expect(newWrite.sequence).toBe(1);
+  expect(revokedCode).toBe("STORAGE_NOT_OWNER");
+  expect(records.activeSession.sessionEpoch).toBe("epoch-B");
+  expect(records.activeSession.sequence).toBe(1);
+  expect(records.activeSession.snapshot.score).toBe(60);
+  expect(records.activeSessionBackup.sessionEpoch).toBe("epoch-A");
+});
