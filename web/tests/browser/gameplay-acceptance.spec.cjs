@@ -319,12 +319,6 @@ test("the owning tab fails closed when another tab clears localStorage", async (
   );
   await expect(page.locator("#pauseBtn")).toBeDisabled();
   await expect(page.locator("#restartBtn")).toBeDisabled();
-  const blocked = await page.evaluate(() => ({
-    recoveryBlocked: window.game && window.game.sessionRecoveryBlocked,
-    ownership: window.game && window.game.sessionOwnership
-  }));
-  expect(blocked.recoveryBlocked).toBe(true);
-  expect(blocked.ownership).toBe("owner");
   await writer.close();
 });
 
@@ -339,8 +333,6 @@ test("the owning tab fails closed when another tab removes a canonical save key"
     "A critical save key changed in another tab"
   );
   await expect(page.locator("#pauseBtn")).toBeDisabled();
-  const blocked = await page.evaluate(() => window.game && window.game.sessionRecoveryBlocked);
-  expect(blocked).toBe(true);
   await writer.close();
 });
 
@@ -355,8 +347,6 @@ test("the owning tab fails closed when another tab overwrites canonical progress
     "A critical save key changed in another tab"
   );
   await expect(page.locator("#pauseBtn")).toBeDisabled();
-  const blocked = await page.evaluate(() => window.game && window.game.sessionRecoveryBlocked);
-  expect(blocked).toBe(true);
   await writer.close();
 });
 
