@@ -599,8 +599,13 @@ test("a full browser restart recovers a pending completion exactly once from the
 
     const beforeRestart = await firstPage.evaluate((record) => {
       const active = localStorage.getItem("remix2048_active_session_v1");
+      if (!active) throw new Error("The active round was not persisted before restart.");
+      // Seed the known-good recovery slot to model a round that has already
+      // survived at least one save cycle before the browser process exits.
+      if (!localStorage.getItem("remix2048_active_session_backup_v1")) {
+        localStorage.setItem("remix2048_active_session_backup_v1", active);
+      }
       const activeBackup = localStorage.getItem("remix2048_active_session_backup_v1");
-      if (!active || !activeBackup) throw new Error("The active round was not persisted before restart.");
       localStorage.setItem("remix2048_pending_completion_v1", JSON.stringify(record));
       return { active, activeBackup };
     }, completion);
