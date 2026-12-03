@@ -366,7 +366,34 @@ class Remix2048Web {
   bindStorageOwnershipListener() {
     if (this.storageOwnershipHandler) return false;
     this.storageOwnershipHandler = (event) => {
-      if (event.key === this.getActiveSessionKey() && this.sessionOwnership !== "owner") {
+      let isLocalStorageEvent = true;
+      try {
+        isLocalStorageEvent = !event.storageArea || event.storageArea === window.localStorage;
+      } catch {
+        isLocalStorageEvent = true;
+      }
+      if (!isLocalStorageEvent) return;
+
+      const activeKeys = [this.getActiveSessionKey(), this.getActiveSessionBackupKey()];
+      const canonicalKeys = [
+        ...activeKeys,
+        this.getLocalProgressKey(),
+        this.getLocalProgressBackupKey(),
+        this.getPendingCompletionKey()
+      ];
+      const isClearEvent = event.key === null;
+      const isCanonicalMutation = canonicalKeys.includes(event.key);
+
+      if (this.sessionOwnership === "owner" && (isClearEvent || isCanonicalMutation)) {
+        this.blockSessionRecovery(
+          isClearEvent
+            ? "Browser storage was cleared or replaced in another tab. This game is now read-only; reload only after checking or restoring a validated backup."
+            : "A critical save key changed in another tab. This game is now read-only to prevent overwriting externally changed progress. Check or restore a validated backup before reloading."
+        );
+        return;
+      }
+
+      if (this.sessionOwnership !== "owner" && activeKeys.includes(event.key)) {
         this.showSessionOwnershipNotice("The active round changed in another tab. This tab remains read-only.");
       }
     };
