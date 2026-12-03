@@ -9,6 +9,7 @@
   const DB_VERSION = 1;
   const STORE = "records";
   const MIGRATION_VERSION = 1;
+  const transactionErrors = new WeakMap();
 
   class StorageError extends Error {
     constructor(code, operation, cause, message) {
@@ -89,7 +90,6 @@
       : 10000;
 
     let db = null;
-    const transactionErrors = new WeakMap();
     let state = "uninitialized";
     let closed = false;
     let checkpointQueue = Promise.resolve();
