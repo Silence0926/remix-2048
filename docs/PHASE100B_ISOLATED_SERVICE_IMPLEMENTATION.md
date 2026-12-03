@@ -65,3 +65,11 @@ The latest verified code/test head is `a5b336e3c604b250ee2d93531c562dcae3112478`
 4. Specify and test rollback/downgrade behavior for older cached app/Service Worker versions.
 5. Keep genuine browser quota exhaustion as an explicit unverified item; simulated quota failure is not equivalent.
 6. Only after the recovery/revision/compatibility review is stable, prepare a separate integration proposal. Production cutover remains a separate user approval gate.
+
+## Cross-tab invalidation notifications
+
+The service now opens an optional `BroadcastChannel` scoped to the database name. A committed write emits a small invalidation message containing protocol version, database identity, sender identity, and operation name. Other service instances emit a `remote-commit` subscription event with `requiresRefresh: true`.
+
+The message deliberately excludes progress snapshots, completion payloads, owner tokens, and record contents. A receiving tab must reread IndexedDB before acting. BroadcastChannel is advisory only: it does not grant ownership, serialize writes, establish durable state, or replace Web Locks/transaction checks. If the API is unavailable or posting fails, the service remains usable with local subscriptions; callers must refresh on focus/visibility as a fallback.
+
+The added browser tests cover cross-instance delivery after a committed checkpoint and graceful operation with BroadcastChannel disabled. The first test now awaits the event rather than relying on a fixed sleep. These tests are present in the current branch, but their latest browser CI runs were cancelled before job execution; they are **not yet reported as passed**.
