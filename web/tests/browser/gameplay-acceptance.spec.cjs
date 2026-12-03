@@ -1,6 +1,9 @@
 "use strict";
 
-const { test, expect } = require("@playwright/test");
+const { test, expect, chromium } = require("@playwright/test");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 
 async function restoreDeterministicRound(page, grid) {
   await page.evaluate((savedGrid) => {
@@ -566,6 +569,97 @@ test("quota exhaustion during round completion preserves the journal and recover
   expect(afterSecondReload.historyCount).toBe(1);
   expect(afterSecondReload.journal).toBeNull();
   await reopened.close();
+});
+
+test("a full browser restart recovers a pending completion exactly once from the persistent profile", async () => {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "remix2048-restart-"));
+  const completion = {
+    id: "phase96-browser-restart-recovery",
+    at: "2026-12-03T09:30:00.000Z",
+    score: 1440,
+    mode: "Classic",
+    size: 4,
+    moves: 22,
+    highestTile: 256,
+    bestCombo: 4,
+    merges: 14,
+    tasksCompleted: 1,
+    dailySeed: null
+  };
+  let persistentContext = null;
+
+  try {
+    // A persistent context gives this test a real browser profile on disk.
+    // Closing it shuts down the browser process; the next launch reuses that profile.
+    persistentContext = await chromium.launchPersistentContext(userDataDir, { headless: true });
+    const firstPage = await persistentContext.newPage();
+    await firstPage.goto("http://127.0.0.1:4173/");
+    await expect(firstPage.locator("#board .cell")).toHaveCount(16);
+    await expect(firstPage.locator("#pauseBtn")).toBeEnabled();
+
+    const beforeRestart = await firstPage.evaluate((record) => {
+      const active = localStorage.getItem("remix2048_active_session_v1");
+      const activeBackup = localStorage.getItem("remix2048_active_session_backup_v1");
+      if (!active || !activeBackup) throw new Error("The active round was not persisted before restart.");
+      localStorage.setItem("remix2048_pending_completion_v1", JSON.stringify(record));
+      return { active, activeBackup };
+    }, completion);
+
+    await persistentContext.close();
+    persistentContext = null;
+
+    // Re-launch a new browser process with the exact same on-disk user profile.
+    persistentContext = await chromium.launchPersistentContext(userDataDir, { headless: true });
+    const restartedPage = await persistentContext.newPage();
+    await restartedPage.goto("http://127.0.0.1:4173/");
+    await expect.poll(() => restartedPage.evaluate(() => {
+      const envelope = JSON.parse(localStorage.getItem("remix2048_progress_v2") || "null");
+      const journal = localStorage.getItem("remix2048_pending_completion_v1");
+      return Boolean(envelope && envelope.data.completedRoundIds.includes("phase96-browser-restart-recovery") && journal === null);
+    })).toBe(true);
+
+    const recovered = await restartedPage.evaluate(() => {
+      const envelope = JSON.parse(localStorage.getItem("remix2048_progress_v2") || "null");
+      return {
+        games: envelope.data.stats.games,
+        totalScore: envelope.data.stats.totalScore,
+        historyCount: envelope.data.history.length,
+        completionCount: envelope.data.completedRoundIds.filter((id) => id === "phase96-browser-restart-recovery").length,
+        journal: localStorage.getItem("remix2048_pending_completion_v1"),
+        active: localStorage.getItem("remix2048_active_session_v1"),
+        activeBackup: localStorage.getItem("remix2048_active_session_backup_v1")
+      };
+    });
+
+    expect(recovered.games).toBe(1);
+    expect(recovered.totalScore).toBe(1440);
+    expect(recovered.historyCount).toBe(1);
+    expect(recovered.completionCount).toBe(1);
+    expect(recovered.journal).toBeNull();
+    expect(recovered.active).toBeTruthy();
+    expect(recovered.activeBackup).toBeTruthy();
+    expect(recovered.active).not.toBe(beforeRestart.active);
+    expect(recovered.activeBackup).not.toBe(beforeRestart.activeBackup);
+
+    await restartedPage.reload({ waitUntil: "domcontentloaded" });
+    await expect.poll(() => restartedPage.evaluate(() => {
+      const envelope = JSON.parse(localStorage.getItem("remix2048_progress_v2") || "null");
+      return {
+        games: envelope.data.stats.games,
+        historyCount: envelope.data.history.length,
+        completionCount: envelope.data.completedRoundIds.filter((id) => id === "phase96-browser-restart-recovery").length,
+        journal: localStorage.getItem("remix2048_pending_completion_v1")
+      };
+    })).toEqual({
+      games: 1,
+      historyCount: 1,
+      completionCount: 1,
+      journal: null
+    });
+  } finally {
+    if (persistentContext) await persistentContext.close();
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+  }
 });
 
 test("cleared site data starts a clean profile without resurrecting stale progress", async ({ page }) => {
