@@ -241,3 +241,46 @@ test("deleted prototype database can be recreated as a clean empty database", as
   });
   expect(result).toEqual({});
 });
+
+
+test("quota-style IndexedDB write failure is propagated without reporting a commit", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/indexeddb-store.js" });
+  const outcome = await page.evaluate(async () => {
+    const api = window.Remix2048IndexedDB;
+    const quotaError = new DOMException("Injected storage quota exhaustion", "QuotaExceededError");
+    let request;
+    const tx = {
+      error: null,
+      objectStore() {
+        return {
+          get() {
+            request = {};
+            return request;
+          },
+          put() {
+            throw quotaError;
+          }
+        };
+      },
+      abort() {
+        this.error = this.__prototypeError || quotaError;
+        if (typeof this.onabort === "function") this.onabort();
+      }
+    };
+    const fakeDb = { transaction() { return tx; } };
+    const pending = api.writeActiveSession(fakeDb, { board: [[2, 0], [0, 0]] });
+    queueMicrotask(() => {
+      request.result = { board: [[0, 0], [0, 0]] };
+      request.onsuccess();
+    });
+    try {
+      await pending;
+      return { committed: true, errorName: null };
+    } catch (error) {
+      return { committed: false, errorName: error.name, message: error.message };
+    }
+  });
+  expect(outcome.committed).toBe(false);
+  expect(outcome.errorName).toBe("QuotaExceededError");
+});
