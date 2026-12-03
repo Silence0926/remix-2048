@@ -244,6 +244,7 @@
             }, "migrationMetadata");
             getTransactionMetadata(tx).result = "migrated";
           } catch (error) {
+            getTransactionMetadata(tx).error = error;
             try { tx.abort(); } catch {}
           }
         };
