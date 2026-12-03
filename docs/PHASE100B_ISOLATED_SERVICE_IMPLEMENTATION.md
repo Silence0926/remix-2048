@@ -1,6 +1,6 @@
 # Phase 100B — Isolated Progress Storage Service Implementation
 
-**Status:** Latest-head logic CI and Chromium acceptance passed; full 17-test storage contract suite passed in Chromium, Firefox and WebKit  
+**Status:** Latest code-head logic CI passed; full 20-test storage contract suite passed in Chromium, Firefox and WebKit; Chromium acceptance passed with one pre-existing PWA-update retry  
 **Branch:** `phase100/production-storage-integration-design`  
 **Runtime integration:** None  
 **Production LocalStorage changes:** None  
@@ -47,19 +47,19 @@ The service does not read, write, or delete LocalStorage keys. It is not importe
 
 ## 5. Verification status
 
-The latest verified CI run is against PR head `e948bfcec15d15aabbe94f6cf2d385545c8245fc`:
+The latest verified code/test head is `701c67a8569d352ba3791bdfc689f22b1bd33d56`:
 
-- Web Game Logic Tests — run `47102766247`, job `144240517560`: **271 passed, 0 failed**.
-- Browser Acceptance Tests — run `47102766288`, job `144240700336`: **77 passed, 0 failed** in Chromium. This includes all **13 Phase 100B storage-service tests** and the existing browser acceptance suite.
-- Cross-browser Compatibility — run `47102766347`: Chromium job `144240671333`, Firefox job `144240670799`, and WebKit job `144240671404` all **passed**. Each engine executed the complete Phase 100B storage contract file plus the existing compatibility smoke tests.
-- The 17 Phase 100B tests cover service lifecycle, owner validation, monotonic checkpoints, owner revocation, real two-tab Web Locks ownership, structured-clone abort handling, simulated quota-error propagation, blocked-open timeout/late-connection cleanup, durable completion journal preparation, stable completion-payload equality, atomic/idempotent completion, journal mismatch rejection, strict migration fingerprint behavior, malformed completion payload rejection, cross-tab checkpoint sequence enforcement, and session-epoch replacement/revocation. All 17 passed in Chromium, Firefox, and WebKit.
-- The latest Chromium acceptance job completed in one run with **77 passed, 0 failed**. The PWA update acceptance coverage and all 17 Phase 100B storage tests passed.
+- Web Game Logic Tests — run `47103997264`, job `144244834616`: **271 passed, 0 failed**.
+- Browser Acceptance Tests — run `47103997230`, job `144245045335`: **79 passed, 0 failed after retry** in Chromium. One existing PWA Service Worker two-tab update test initially timed out waiting for both tabs to be controlled by the new worker; the automatic retry passed. This is recorded as one flaky test, not a clean first-attempt pass. This includes all **13 Phase 100B storage-service tests** and the existing browser acceptance suite.
+- Cross-browser Compatibility — run `47103997169`: Chromium job `144244914858`, Firefox job `144244914945`, and WebKit job `144244914373` all **passed**. Each engine executed the complete 20-test Phase 100B storage contract file plus the existing compatibility smoke test.
+- The 20 Phase 100B tests cover service lifecycle, owner validation, monotonic checkpoints, owner revocation, real two-tab Web Locks ownership, structured-clone abort handling, simulated quota-error propagation, blocked-open timeout/late-connection cleanup, durable completion journal preparation, stable completion-payload equality, atomic/idempotent completion, journal mismatch rejection, strict migration fingerprint behavior, malformed completion payload rejection, cross-tab checkpoint sequence enforcement, session-epoch replacement/revocation, recovery-state classification, recovery record-presence reporting, and post-commit subscription/unsubscription behavior. All 20 passed in Chromium, Firefox, and WebKit.
+- The latest Chromium acceptance job reports **79 passed, 0 final failures**, with one flaky PWA update test that passed on automatic retry. All 20 Phase 100B storage tests passed.
 - Local browser execution outside CI: **not performed**.
 - Production integration and deployment: **not performed**.
 
 ## 6. Next engineering gates
 
-1. Review and implement the recovery-state schema against Phase 92–98 precedence rules; distinguish missing, invalid, recoverable and unavailable records without inventing validity from mere object presence.
+1. Bind the injected `validateRecords` function to the actual Phase 92–98 primary/backup/journal validators; the adapter intentionally returns `unverified` when no domain validator is supplied. Presence reporting is not itself proof of recoverability.
 2. Add complete expected-revision and source-snapshot preconditions to completion and import operations.
 3. Define cross-tab notification semantics and decide how BroadcastChannel advisory messages interact with authoritative IndexedDB reads and Web Locks.
 4. Specify and test rollback/downgrade behavior for older cached app/Service Worker versions.
