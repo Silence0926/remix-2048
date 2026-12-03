@@ -82,6 +82,9 @@
     const validateOwnerToken = typeof options.validateOwner === "function"
       ? options.validateOwner
       : () => false;
+    const validateMigrationLease = typeof options.validateMigrationLease === "function"
+      ? options.validateMigrationLease
+      : () => false;
     const onStateChange = typeof options.onStateChange === "function"
       ? options.onStateChange
       : () => {};
@@ -294,8 +297,9 @@
           try {
             validateOwner(owner, validateOwnerToken, "prepareCompletion");
             const current = currentRequest.result;
-            if (current && current.completionId !== completion.completionId) {
-              throw fail("STORAGE_CONFLICT", "prepareCompletion", null, "A different completion is already pending.");
+            if (current && (current.completionId !== completion.completionId ||
+                JSON.stringify(current) !== JSON.stringify(completion))) {
+              throw fail("STORAGE_CONFLICT", "prepareCompletion", null, "A different completion payload is already pending.");
             }
             if (!current) store.put(completion, "pendingCompletion");
             context.result = { status: current ? "already-prepared" : "prepared", completionId: completion.completionId };
@@ -313,7 +317,8 @@
     function finalizeCompletion(completion, owner) {
       validateSnapshot(completion, "finalizeCompletion");
       validateOwner(owner, validateOwnerToken, "finalizeCompletion");
-      if (typeof completion.completionId !== "string" || !completion.completionId) {
+      if (typeof completion.completionId !== "string" || !completion.completionId ||
+          !completion.progress || typeof completion.progress !== "object" || Array.isArray(completion.progress)) {
         return Promise.reject(fail("STORAGE_INVALID_DATA", "finalizeCompletion"));
       }
       const task = checkpointQueue.then(() => writeTransaction("finalizeCompletion", (tx, context) => {
@@ -398,9 +403,13 @@
       validateSnapshot(snapshot, "migrateValidatedSnapshot");
       if (!snapshot.progress || typeof snapshot.progress !== "object" ||
           typeof sourceFingerprint !== "string" || !sourceFingerprint ||
-          !migrationLease || migrationLease.validatedSource !== true) {
+          !migrationLease) {
         return Promise.reject(fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot"));
       }
+      let leaseValid = false;
+      try { leaseValid = validateMigrationLease(migrationLease, sourceFingerprint) === true; }
+      catch (error) { return Promise.reject(fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot", error)); }
+      if (!leaseValid) return Promise.reject(fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot"));
       const task = checkpointQueue.then(() => writeTransaction("migrateValidatedSnapshot", (tx, context) => {
         const store = tx.objectStore(STORE);
         const metadataRequest = store.get("migrationMetadata");
