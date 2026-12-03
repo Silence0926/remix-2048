@@ -20,8 +20,8 @@
   function transactionResult(transaction) {
     return new Promise((resolve, reject) => {
       transaction.oncomplete = () => resolve();
-      transaction.onabort = () => reject(transaction.error || new Error("IndexedDB transaction aborted."));
-      transaction.onerror = () => reject(transaction.error || new Error("IndexedDB transaction failed."));
+      transaction.onabort = () => reject(transaction.__prototypeError || transaction.error || new Error("IndexedDB transaction aborted."));
+      transaction.onerror = () => reject(transaction.__prototypeError || transaction.error || new Error("IndexedDB transaction failed."));
     });
   }
 
@@ -100,6 +100,7 @@
         if (currentRequest.result !== undefined) store.put(currentRequest.result, "activeSessionBackup");
         store.put(snapshot, "activeSession");
       } catch (error) {
+        tx.__prototypeError = error;
         try { tx.abort(); } catch {}
       }
     };
@@ -155,6 +156,7 @@
         store.delete("pendingCompletion");
         tx.__prototypeResult = "committed";
       } catch (error) {
+        tx.__prototypeError = error;
         try { tx.abort(); } catch {}
       }
     };
@@ -186,6 +188,7 @@
         if (snapshot.pendingCompletion) store.put(snapshot.pendingCompletion, "pendingCompletion");
         else store.delete("pendingCompletion");
       } catch (error) {
+        tx.__prototypeError = error;
         try { tx.abort(); } catch {}
       }
     };
@@ -236,6 +239,7 @@
         };
         progressRequest.onerror = () => { try { tx.abort(); } catch {} };
       } catch (error) {
+        tx.__prototypeError = error;
         try { tx.abort(); } catch {}
       }
     };
