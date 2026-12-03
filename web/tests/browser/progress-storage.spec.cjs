@@ -923,3 +923,60 @@ test("recovery validator can distinguish a valid backup-only recoverable state",
   expect(result.presence.progress).toBe(false);
   expect(result.presence.progressBackup).toBe(true);
 });
+
+test("BroadcastChannel notifies other storage instances only after commit and as an invalidation hint", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const name = "phase100b-cross-tab-invalidation-" + crypto.randomUUID();
+    const owner = { ownerId: "owner", sessionEpoch: "epoch" };
+    const first = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: name,
+      validateOwner: () => true
+    });
+    const second = window.Remix2048ProgressStorage.createProgressStorage({ databaseName: name });
+    await Promise.all([first.open(), second.open()]);
+    const events = [];
+    const unsubscribe = second.subscribe(event => events.push(event));
+    await first.checkpointActiveSession({ score: 42 }, owner, 1);
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const remote = events.find(event => event.type === "remote-commit");
+    const state = await second.readRecoveryState();
+    unsubscribe();
+    first.close();
+    second.close();
+    return {
+      remote,
+      state: state.status,
+      score: state.records.activeSession.snapshot.score,
+      includesSnapshotInMessage: Boolean(remote && Object.prototype.hasOwnProperty.call(remote, "snapshot"))
+    };
+  });
+  expect(result.remote.operation).toBe("checkpointActiveSession");
+  expect(result.remote.requiresRefresh).toBe(true);
+  expect(result.remote.databaseName).toContain("phase100b-cross-tab-invalidation-");
+  expect(result.state).toBe("unverified");
+  expect(result.score).toBe(42);
+  expect(result.includesSnapshotInMessage).toBe(false);
+});
+
+test("storage service remains functional when BroadcastChannel is unavailable", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: "phase100b-no-broadcast-channel-" + crypto.randomUUID(),
+      BroadcastChannel: null,
+      validateOwner: () => true
+    });
+    await service.open();
+    let count = 0;
+    service.subscribe(() => { count += 1; });
+    await service.checkpointActiveSession({ score: 7 }, {
+      ownerId: "owner", sessionEpoch: "epoch"
+    }, 1);
+    service.close();
+    return count;
+  });
+  expect(result).toBe(1);
+});
