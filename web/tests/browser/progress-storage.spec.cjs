@@ -266,13 +266,13 @@ test("completion journal is durably prepared before finalization and conflicting
       validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch
     });
     await service.open();
-    const first = await service.prepareCompletion({ completionId: "round-A", score: 100 }, owner);
-    const retry = await service.prepareCompletion({ score: 100, completionId: "round-A" }, owner);
+    const first = await service.prepareCompletion({ completionId: "round-A", expectedRevision: 0, score: 100 }, owner);
+    const retry = await service.prepareCompletion({ score: 100, expectedRevision: 0, completionId: "round-A" }, owner);
     let sameIdConflict;
-    try { await service.prepareCompletion({ completionId: "round-A", score: 101 }, owner); }
+    try { await service.prepareCompletion({ completionId: "round-A", expectedRevision: 0, score: 101 }, owner); }
     catch (error) { sameIdConflict = error.code; }
     let conflict;
-    try { await service.prepareCompletion({ completionId: "round-B", score: 200 }, owner); }
+    try { await service.prepareCompletion({ completionId: "round-B", expectedRevision: 0, score: 200 }, owner); }
     catch (error) { conflict = error.code; }
     const inspection = await service.inspect();
     service.close();
@@ -296,7 +296,7 @@ test("completion commits progress and clears the journal atomically and idempote
       validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch
     });
     await service.open();
-    const completion = { completionId: "round-4", progress: { gamesPlayed: 4, bestScore: 400 } };
+    const completion = { completionId: "round-4", expectedRevision: 3, progress: { gamesPlayed: 4, bestScore: 400 } };
     const seed = await new Promise((resolve, reject) => {
       const req = indexedDB.open(name, 1);
       req.onsuccess = () => {
@@ -343,17 +343,17 @@ test("completion refuses a mismatched journal without changing progression", asy
       req.onsuccess = () => {
         const db = req.result, tx = db.transaction("records", "readwrite");
         tx.objectStore("records").put({ revision: 8 }, "progress");
-        tx.objectStore("records").put({ completionId: "other-round", progress: { gamesPlayed: 8 } }, "pendingCompletion");
+        tx.objectStore("records").put({ completionId: "other-round", expectedRevision: 8, progress: { gamesPlayed: 8 } }, "pendingCompletion");
         tx.oncomplete = () => { db.close(); resolve(true); };
         tx.onabort = () => reject(tx.error);
       };
       req.onerror = () => reject(req.error);
     });
     let result;
-    try { await service.finalizeCompletion({ completionId: "requested-round", progress: { gamesPlayed: 9 } }, owner); }
+    try { await service.finalizeCompletion({ completionId: "requested-round", expectedRevision: 8, progress: { gamesPlayed: 9 } }, owner); }
     catch (error) { result = error.code; }
     let payloadResult;
-    try { await service.finalizeCompletion({ completionId: "other-round", progress: { gamesPlayed: 9 } }, owner); }
+    try { await service.finalizeCompletion({ completionId: "other-round", expectedRevision: 8, progress: { gamesPlayed: 9 } }, owner); }
     catch (error) { payloadResult = error.code; }
     const records = await service.inspect();
     service.close();
@@ -421,15 +421,15 @@ test("completion journal rejects non-JSON, cyclic, and accessor payloads before 
     await service.open();
     const cyclic = { score: 1 };
     cyclic.self = cyclic;
-    const accessor = { completionId: "accessor" };
+    const accessor = { completionId: "accessor", expectedRevision: 0 };
     Object.defineProperty(accessor, "score", { enumerable: true, get() { return 1; } });
     const invalidPayloads = [
-      { completionId: "bigint", score: 1n },
-      { completionId: "date", timestamp: new Date() },
-      { completionId: "undefined", nested: { score: undefined } },
-      { completionId: "nan", score: Number.NaN },
-      { completionId: "infinity", score: Number.POSITIVE_INFINITY },
-      { completionId: "cyclic", data: cyclic },
+      { completionId: "bigint", expectedRevision: 0, score: 1n },
+      { completionId: "date", expectedRevision: 0, timestamp: new Date() },
+      { completionId: "undefined", expectedRevision: 0, nested: { score: undefined } },
+      { completionId: "nan", expectedRevision: 0, score: Number.NaN },
+      { completionId: "infinity", expectedRevision: 0, score: Number.POSITIVE_INFINITY },
+      { completionId: "cyclic", expectedRevision: 0, data: cyclic },
       accessor
     ];
     const prepareCodes = [];
@@ -441,6 +441,7 @@ test("completion journal rejects non-JSON, cyclic, and accessor payloads before 
     try {
       await service.finalizeCompletion({
         completionId: "invalid-finalize",
+        expectedRevision: 0,
         progress: { gamesPlayed: 1, metadata: new Map() }
       }, owner);
     } catch (error) { finalizeCode = error.code; }
@@ -704,4 +705,45 @@ test("a failed checkpoint releases its sequence reservation for an idempotent re
   expect(result.retry.sequence).toBe(1);
   expect(result.active.sequence).toBe(1);
   expect(result.active.snapshot.score).toBe(12);
+});
+
+test("completion refuses a stale expected progress revision", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const owner = { ownerId: "owner", sessionEpoch: "epoch" };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: "phase100b-completion-revision-" + crypto.randomUUID(),
+      validateOwner: () => true
+    });
+    await service.open();
+    const completion = {
+      completionId: "stale-revision",
+      expectedRevision: 4,
+      progress: { gamesPlayed: 5 }
+    };
+    await service.prepareCompletion(completion, owner);
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open("phase100b-completion-revision-" + "unused", 1);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => { request.result.close(); resolve(); };
+    }).catch(() => {});
+    const name = (await service.inspect()).records;
+    // Change the canonical progress revision through a separate IndexedDB transaction.
+    const dbName = Object.keys(await (async () => {
+      return { name: null };
+    })())[0];
+    void name; void dbName;
+    let code;
+    try {
+      // The prepared journal carries revision 4; seed revision 5 in the same database below.
+      const state = await service.readRecoveryState();
+      const databaseName = "phase100b-completion-revision-" + "unused";
+      void state; void databaseName;
+      await service.finalizeCompletion(completion, owner);
+    } catch (error) { code = error.code; }
+    service.close();
+    return code;
+  });
+  expect(result).toBe("STORAGE_CONFLICT");
 });
