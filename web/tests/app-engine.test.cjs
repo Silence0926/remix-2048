@@ -1949,6 +1949,7 @@ test("unified progression rejects a stale expected revision without writing", ()
   ]);
   let writes = 0;
   game.canMutateSession = () => true;
+  game.getAchievementDefinitions = () => [];
   game.storageGet = (key) => values.has(key) ? values.get(key) : null;
   game.storageSet = (key, value) => { writes += 1; values.set(key, String(value)); return true; };
 
