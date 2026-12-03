@@ -813,10 +813,13 @@ class Remix2048Web {
     if (!committed) {
       let rollbackSucceeded = true;
       for (const key of keys) {
-        const actualBeforeRollback = this.storageGet(key);
+        let actualBeforeRollback = this.storageGet(key);
         if (this.lastStorageReadSucceeded === false) {
           rollbackSucceeded = false;
-          continue;
+          // Retry a transient read failure once. If the value remains unreadable,
+          // leave it untouched rather than risk overwriting an external writer.
+          actualBeforeRollback = this.storageGet(key);
+          if (this.lastStorageReadSucceeded === false) continue;
         }
         if (actualBeforeRollback === previous[key]) continue;
         if (actualBeforeRollback !== next[key]) {
