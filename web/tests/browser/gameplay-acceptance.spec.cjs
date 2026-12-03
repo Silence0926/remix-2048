@@ -382,6 +382,84 @@ test("a pending Timed completion journal recovers exactly once across reloads", 
   expect(secondRecovery.journal).toBeNull();
 });
 
+test("quota exhaustion during round completion preserves the journal and recovers exactly once after storage returns", async ({ page }) => {
+  const completion = {
+    id: "phase93-quota-round-completion",
+    at: "2026-12-03T08:00:00.000Z",
+    score: 920,
+    mode: "Classic",
+    size: 4,
+    moves: 18,
+    highestTile: 128,
+    bestCombo: 3,
+    merges: 11,
+    tasksCompleted: 1,
+    dailySeed: null
+  };
+
+  await page.evaluate((record) => {
+    window.name = JSON.stringify({ remix2048Fixture: true, pendingCompletion: record });
+  }, completion);
+  await page.addInitScript(() => {
+    const usedKey = "__remix2048_round_commit_quota_used";
+    const alreadyUsed = sessionStorage.getItem(usedKey) === "true";
+    if (alreadyUsed) return;
+    sessionStorage.setItem(usedKey, "true");
+
+    const originalSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "remix2048_progress_v2") {
+        throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      }
+      return originalSetItem.call(this, key, value);
+    };
+  });
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator(".session-ownership-notice")).toContainText(
+    "A previous round is still awaiting progress recovery"
+  );
+
+  const blocked = await page.evaluate(() => ({
+    journal: JSON.parse(localStorage.getItem("remix2048_pending_completion_v1") || "null"),
+    progress: localStorage.getItem("remix2048_progress_v2")
+  }));
+  expect(blocked.journal).toEqual(completion);
+  expect(blocked.progress).toBeNull();
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator("#toast")).toContainText(
+    "A previously pending round has been recovered."
+  );
+
+  const recovered = await page.evaluate(() => {
+    const envelope = JSON.parse(localStorage.getItem("remix2048_progress_v2") || "null");
+    return {
+      games: envelope && envelope.data.stats.games,
+      totalScore: envelope && envelope.data.stats.totalScore,
+      completedIds: envelope && envelope.data.completedRoundIds,
+      journal: localStorage.getItem("remix2048_pending_completion_v1")
+    };
+  });
+  expect(recovered.games).toBe(1);
+  expect(recovered.totalScore).toBe(920);
+  expect(recovered.completedIds).toContain(completion.id);
+  expect(recovered.journal).toBeNull();
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const afterSecondReload = await page.evaluate(() => {
+    const envelope = JSON.parse(localStorage.getItem("remix2048_progress_v2") || "null");
+    return {
+      games: envelope.data.stats.games,
+      historyCount: envelope.data.history.length,
+      journal: localStorage.getItem("remix2048_pending_completion_v1")
+    };
+  });
+  expect(afterSecondReload.games).toBe(1);
+  expect(afterSecondReload.historyCount).toBe(1);
+  expect(afterSecondReload.journal).toBeNull();
+});
+
 test("PWA manifest and Service Worker register under a secure local origin", async ({ page }) => {
   const manifestResponse = await page.request.get("/manifest.webmanifest");
   expect(manifestResponse.ok()).toBeTruthy();
