@@ -6,6 +6,7 @@ name: Cross-browser Compatibility
 # Completion and import mutations must match their expected revision/source snapshot.
 # JSON journal validation also rejects hidden array data and preserves special object keys.
 # Persisted progress revisions are validated before recovery or completion.
+# BroadcastChannel messages are advisory cross-tab invalidation hints, never state payloads.
 # Recovery validators may distinguish valid, recoverable, and invalid snapshots.
 # Validate the structured recoverable verdict path in the browser matrix.
 
