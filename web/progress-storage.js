@@ -300,10 +300,18 @@
         return { status: "unverified", integrity: "unverified" };
       }
       try {
-        const valid = validateRecords(records) === true;
-        return valid
-          ? { status: "valid", integrity: "verified" }
-          : { status: "invalid", integrity: "invalid" };
+        const verdict = validateRecords(records);
+        if (verdict === true) return { status: "valid", integrity: "verified" };
+        if (verdict === false) return { status: "invalid", integrity: "invalid" };
+        if (verdict && typeof verdict === "object" &&
+            ["valid", "recoverable", "invalid"].includes(verdict.status)) {
+          return {
+            status: verdict.status,
+            integrity: verdict.status === "valid" ? "verified" : verdict.status,
+            validation: verdict
+          };
+        }
+        return { status: "unverified", integrity: "unverified" };
       } catch {
         return { status: "invalid", integrity: "invalid" };
       }
