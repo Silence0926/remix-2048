@@ -2,22 +2,7 @@
 
 const { test, expect } = require("@playwright/test");
 
-async function boot(page, name) {
-  await page.goto("/");
-  await page.addScriptTag({ url: "/progress-storage.js" });
-  return page.evaluate(async databaseName => {
-    const owner = { ownerId: "tab-A", sessionEpoch: "epoch-A" };
-    const service = window.Remix2048ProgressStorage.createProgressStorage({
-      databaseName,
-      validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch
-    });
-    await service.open();
-    return { owner, serviceReady: service.getStatus() };
-  }, name);
-}
-
 test("service owns its connection and distinguishes an empty database", async ({ page }) => {
-  await boot(page, "phase100b-empty-" + Date.now());
   const result = await page.evaluate(async () => {
     const api = window.Remix2048ProgressStorage;
     const dbName = "phase100b-empty-check-" + crypto.randomUUID();
