@@ -117,6 +117,7 @@
         let request;
         let blockedTimer = null;
         let blocked = false;
+        let timedOut = false;
         try { request = indexedDBImpl.open(databaseName, DB_VERSION); }
         catch (error) {
           setState("failed");
@@ -137,6 +138,7 @@
           try { onStateChange("blocked"); } catch {}
           blockedTimer = setTimeout(() => {
             if (!db) {
+              timedOut = true;
               setState("blocked");
               reject(fail("STORAGE_BLOCKED", "open"));
             }
@@ -149,7 +151,7 @@
         };
         request.onsuccess = () => {
           clearBlockedTimer();
-          if (closed) {
+          if (closed || timedOut) {
             request.result.close();
             reject(fail("STORAGE_CLOSED", "open"));
             return;
@@ -352,7 +354,7 @@
             }
             context.result = { status: "committed" };
           } catch (error) {
-            context.error = error;
+            transactionErrors.set(tx, error instanceof StorageError ? error : requestError(error, "migrateValidatedSnapshot"));
             try { tx.abort(); } catch {}
           }
         };
