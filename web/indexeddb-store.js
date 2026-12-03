@@ -9,6 +9,16 @@
   const DB_VERSION = 1;
   const STORE_NAME = "records";
   const MIGRATION_VERSION = 1;
+  const transactionMetadata = new WeakMap();
+
+  function getTransactionMetadata(transaction) {
+    let metadata = transactionMetadata.get(transaction);
+    if (!metadata) {
+      metadata = {};
+      transactionMetadata.set(transaction, metadata);
+    }
+    return metadata;
+  }
 
   function requestResult(request) {
     return new Promise((resolve, reject) => {
@@ -20,8 +30,8 @@
   function transactionResult(transaction) {
     return new Promise((resolve, reject) => {
       transaction.oncomplete = () => resolve();
-      transaction.onabort = () => reject(transaction.__prototypeError || transaction.error || new Error("IndexedDB transaction aborted."));
-      transaction.onerror = () => reject(transaction.__prototypeError || transaction.error || new Error("IndexedDB transaction failed."));
+      transaction.onabort = () => reject(getTransactionMetadata(transaction).error || transaction.error || new Error("IndexedDB transaction aborted."));
+      transaction.onerror = () => reject(getTransactionMetadata(transaction).error || transaction.error || new Error("IndexedDB transaction failed."));
     });
   }
 
@@ -100,7 +110,7 @@
         if (currentRequest.result !== undefined) store.put(currentRequest.result, "activeSessionBackup");
         store.put(snapshot, "activeSession");
       } catch (error) {
-        tx.__prototypeError = error;
+        getTransactionMetadata(tx).error = error;
         try { tx.abort(); } catch {}
       }
     };
@@ -132,9 +142,9 @@
       try {
         if (pending === undefined) {
           if (progress && progress.lastCompletionId === completionId) {
-            tx.__prototypeResult = "already-completed";
+            getTransactionMetadata(tx).result = "already-completed";
           } else {
-            tx.__prototypeResult = "no-pending-completion";
+            getTransactionMetadata(tx).result = "no-pending-completion";
           }
           return;
         }
@@ -146,7 +156,7 @@
           store.delete("pendingCompletion");
           store.delete("activeSession");
           store.delete("activeSessionBackup");
-          tx.__prototypeResult = "already-completed";
+          getTransactionMetadata(tx).result = "already-completed";
           return;
         }
         if (progress !== undefined) store.put(progress, "progressBackup");
@@ -154,9 +164,9 @@
         store.delete("activeSession");
         store.delete("activeSessionBackup");
         store.delete("pendingCompletion");
-        tx.__prototypeResult = "committed";
+        getTransactionMetadata(tx).result = "committed";
       } catch (error) {
-        tx.__prototypeError = error;
+        getTransactionMetadata(tx).error = error;
         try { tx.abort(); } catch {}
       }
     };
@@ -166,7 +176,7 @@
     pendingRequest.onerror = () => { try { tx.abort(); } catch {} };
     progressRequest.onerror = () => { try { tx.abort(); } catch {} };
     await done;
-    return { status: tx.__prototypeResult || "committed" };
+    return { status: getTransactionMetadata(tx).result || "committed" };
   }
 
   async function replaceSaveState(db, snapshot) {
@@ -188,7 +198,7 @@
         if (snapshot.pendingCompletion) store.put(snapshot.pendingCompletion, "pendingCompletion");
         else store.delete("pendingCompletion");
       } catch (error) {
-        tx.__prototypeError = error;
+        getTransactionMetadata(tx).error = error;
         try { tx.abort(); } catch {}
       }
     };
@@ -213,7 +223,7 @@
       try {
         const metadata = metadataRequest.result;
         if (metadata && metadata.version >= MIGRATION_VERSION) {
-          tx.__prototypeResult = "already-migrated";
+          getTransactionMetadata(tx).result = "already-migrated";
           return;
         }
         const progressRequest = store.get("progress");
@@ -232,20 +242,20 @@
               sourceDigest,
               migratedAt: new Date().toISOString()
             }, "migrationMetadata");
-            tx.__prototypeResult = "migrated";
+            getTransactionMetadata(tx).result = "migrated";
           } catch (error) {
             try { tx.abort(); } catch {}
           }
         };
         progressRequest.onerror = () => { try { tx.abort(); } catch {} };
       } catch (error) {
-        tx.__prototypeError = error;
+        getTransactionMetadata(tx).error = error;
         try { tx.abort(); } catch {}
       }
     };
     metadataRequest.onerror = () => { try { tx.abort(); } catch {} };
     await done;
-    return { status: tx.__prototypeResult || "migrated" };
+    return { status: getTransactionMetadata(tx).result || "migrated" };
   }
 
   return Object.freeze({
