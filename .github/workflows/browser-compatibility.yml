@@ -7,6 +7,7 @@ name: Cross-browser Compatibility
 # JSON journal validation also rejects hidden array data and preserves special object keys.
 # Persisted progress revisions are validated before recovery or completion.
 # Recovery validators may distinguish valid, recoverable, and invalid snapshots.
+# Validate the structured recoverable verdict path in the browser matrix.
 
 on:
   push:
