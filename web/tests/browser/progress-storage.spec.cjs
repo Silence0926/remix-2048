@@ -3,6 +3,8 @@
 const { test, expect } = require("@playwright/test");
 
 test("service owns its connection and distinguishes an empty database", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
   const result = await page.evaluate(async () => {
     const api = window.Remix2048ProgressStorage;
     const dbName = "phase100b-empty-check-" + crypto.randomUUID();
