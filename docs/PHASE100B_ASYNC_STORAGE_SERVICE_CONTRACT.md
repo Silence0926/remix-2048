@@ -63,9 +63,9 @@ No method may return a success-shaped empty profile when opening or reading fail
 | `readProgress()` | none | `{ status: "found", progress, revision }` or `{ status: "empty" }` | readonly |
 | `readRecoveryState()` | none | Progress, backup, active session, journal, migration metadata and integrity status | readonly |
 | `checkpointActiveSession()` | validated snapshot, owner token, checkpoint sequence | `{ status: "committed", sequence }` | active primary + previous snapshot |
-| `prepareCompletion()` | completion journal, owner token | `{ status: "prepared" | "already-prepared", completionId }` | owner-gated journal transaction |
-| `finalizeCompletion()` | validated completion, owner token | `{ status: "committed" | "already-completed", completionId, progress }` | progress + backup + active records + completion journal |
-| `replaceSaveState()` | validated portable backup, owner token | `{ status: "committed", revision }` | all imported canonical records |
+| `prepareCompletion()` | completion journal including `expectedRevision`, owner token | `{ status: "prepared" | "already-prepared", completionId }` | owner-gated journal transaction |
+| `finalizeCompletion()` | validated completion including `expectedRevision`, owner token | `{ status: "committed" | "already-completed", completionId, progress }` | progress + backup + active records + completion journal; revision must still match inside transaction |
+| `replaceSaveState()` | validated portable backup, owner token, exact previously-read record snapshot | `{ status: "committed", revision }` | compare exact source snapshot, reject pending journal, then replace canonical records atomically |
 | `migrateValidatedSnapshot()` | validated source snapshot, fingerprint, verifier-approved migration lease | `{ status: "migrated" | "already-migrated" }` | progress + optional active records + migration metadata |
 | `subscribe()` | callback | unsubscribe function | In-memory notification only; never a durable source of truth |
 
@@ -101,7 +101,7 @@ The data inspection result is separate from connection state:
 
 ### 3.2 Error codes
 
-The adapter should reject with a stable error object carrying `name`, `code`, `operation`, and optional `cause`. Do not depend on browser-specific message strings for application decisions.
+The adapter should reject with a stable error object carrying `name`, `code`, `operation`, and optional `cause`. Completion finalization must reject with `STORAGE_CONFLICT` if the current progress revision differs from the journal's expected revision. Import replacement must reject if the current record snapshot differs from the caller's previously-read snapshot or a completion journal is pending. Do not depend on browser-specific message strings for application decisions.
 
 | Code | Meaning | Caller action |
 |---|---|---|
