@@ -92,7 +92,9 @@ The current application source on `redesign/visual-foundation` uses the followin
 - No actual localStorage migration is performed.
 - No multi-tab Web Lock integration is included.
 - Cross-browser compatibility workflow completed successfully on the same commit: Chromium, Firefox and WebKit smoke-test jobs all passed. This is compatibility smoke coverage, not a full execution of the IndexedDB acceptance suite in all three engines.
-- The quota-style test injects a `QuotaExceededError` from a fake object-store write; it verifies error propagation and fail-closed reporting, but it is **not** a real browser quota-exhaustion test. Real quota exhaustion and full browser-process restart for the IndexedDB database remain for later test expansion. The current close/reopen test covers connection closure and page reload only, not browser process termination. Production data-shape mapping and integration with the application's Web Locks ownership protocol also remain unverified.
+- The quota-style test injects a `QuotaExceededError` from a fake object-store write; it verifies error propagation and fail-closed reporting, but it is **not** a real browser quota-exhaustion test. A browser-enforced quota experiment using Chromium's DevTools Protocol remains a separate follow-up; it must be described as an origin quota override, not as filling the user's disk or exhausting a physical device.
+- A new Playwright test was added in commit `47b115f79cc68ed785645c8a1f2874dfe9131c80` to close a dedicated persistent Chromium context (and its browser process), relaunch Chromium with the exact same on-disk profile, and verify IndexedDB records. CI for this new process-restart test is pending at the time of this documentation update. Earlier connection-close/page-reload coverage remains distinct from this process-restart test.
+- Production data-shape mapping and integration with the application's Web Locks ownership protocol also remain unverified.
 - The structured-clone abort test verifies transaction rollback, not browser quota behavior.
 
 ## Release state
@@ -109,4 +111,4 @@ The current application source on `redesign/visual-foundation` uses the followin
 | Browser Acceptance Tests | [47084297626](https://github.com/Silence0926/remix-2048/actions/runs/47084297626) | 59 passed, 0 failed (Chromium) |
 | Cross-browser Compatibility | [47084297193](https://github.com/Silence0926/remix-2048/actions/runs/47084297193) | Chromium, Firefox, WebKit smoke jobs passed |
 
-The cross-browser workflow is a smoke test matrix; it should not be interpreted as proof that all IndexedDB acceptance cases ran in every engine.
+The cross-browser workflow is a smoke test matrix; it should not be interpreted as proof that all IndexedDB acceptance cases ran in every engine. The run IDs in the table validate code commit `4e09282f36727bbeeef3c4d0165883904764af6d`; they do not yet validate the newer process-restart test commit.
