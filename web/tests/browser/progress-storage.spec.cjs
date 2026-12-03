@@ -268,15 +268,19 @@ test("completion journal is durably prepared before finalization and conflicting
     await service.open();
     const first = await service.prepareCompletion({ completionId: "round-A", score: 100 }, owner);
     const retry = await service.prepareCompletion({ completionId: "round-A", score: 100 }, owner);
+    let sameIdConflict;
+    try { await service.prepareCompletion({ completionId: "round-A", score: 101 }, owner); }
+    catch (error) { sameIdConflict = error.code; }
     let conflict;
     try { await service.prepareCompletion({ completionId: "round-B", score: 200 }, owner); }
     catch (error) { conflict = error.code; }
     const inspection = await service.inspect();
     service.close();
-    return { first, retry, conflict, journal: inspection.records.pendingCompletion };
+    return { first, retry, sameIdConflict, conflict, journal: inspection.records.pendingCompletion };
   });
   expect(result.first.status).toBe("prepared");
   expect(result.retry.status).toBe("already-prepared");
+  expect(result.sameIdConflict).toBe("STORAGE_CONFLICT");
   expect(result.conflict).toBe("STORAGE_CONFLICT");
   expect(result.journal.completionId).toBe("round-A");
 });
@@ -292,6 +296,7 @@ test("completion commits progress and clears the journal atomically and idempote
       validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch
     });
     await service.open();
+    const completion = { completionId: "round-4", progress: { gamesPlayed: 4, bestScore: 400 } };
     const seed = await new Promise((resolve, reject) => {
       const req = indexedDB.open(name, 1);
       req.onsuccess = () => {
@@ -299,14 +304,13 @@ test("completion commits progress and clears the journal atomically and idempote
         const tx = db.transaction("records", "readwrite");
         const store = tx.objectStore("records");
         store.put({ revision: 3, gamesPlayed: 3 }, "progress");
-        store.put({ completionId: "round-4" }, "pendingCompletion");
+        store.put(completion, "pendingCompletion");
         store.put({ snapshot: { score: 400 }, sequence: 4, sessionEpoch: "epoch" }, "activeSession");
         tx.oncomplete = () => { db.close(); resolve(true); };
         tx.onabort = () => reject(tx.error);
       };
       req.onerror = () => reject(req.error);
     });
-    const completion = { completionId: "round-4", progress: { gamesPlayed: 4, bestScore: 400 } };
     const first = await service.finalizeCompletion(completion, owner);
     const second = await service.finalizeCompletion(completion, owner);
     const inspection = await service.inspect();
@@ -339,7 +343,7 @@ test("completion refuses a mismatched journal without changing progression", asy
       req.onsuccess = () => {
         const db = req.result, tx = db.transaction("records", "readwrite");
         tx.objectStore("records").put({ revision: 8 }, "progress");
-        tx.objectStore("records").put({ completionId: "other-round" }, "pendingCompletion");
+        tx.objectStore("records").put({ completionId: "other-round", progress: { gamesPlayed: 8 } }, "pendingCompletion");
         tx.oncomplete = () => { db.close(); resolve(); };
         tx.onabort = () => reject(tx.error);
       };
@@ -348,11 +352,15 @@ test("completion refuses a mismatched journal without changing progression", asy
     let result;
     try { await service.finalizeCompletion({ completionId: "requested-round", progress: { gamesPlayed: 9 } }, owner); }
     catch (error) { result = error.code; }
+    let payloadResult;
+    try { await service.finalizeCompletion({ completionId: "other-round", progress: { gamesPlayed: 9 } }, owner); }
+    catch (error) { payloadResult = error.code; }
     const records = await service.inspect();
     service.close();
-    return { result, progress: records.records.progress };
+    return { result, payloadResult, progress: records.records.progress };
   });
   expect(code.result).toBe("STORAGE_CONFLICT");
+  expect(code.payloadResult).toBe("STORAGE_CONFLICT");
   expect(code.progress).toEqual({ revision: 8 });
 });
 
