@@ -234,7 +234,6 @@
     function setState(next) {
       state = next;
       try { onStateChange(next); } catch {}
-      notifySubscribers({ type: "state", state: next });
     }
 
     function requireOpen(operation) {
