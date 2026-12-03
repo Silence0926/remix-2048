@@ -51,12 +51,24 @@
       const prototype = Object.getPrototypeOf(item);
       if (Array.isArray(item)) {
         if (prototype !== Array.prototype) throw new TypeError("Completion arrays must be ordinary arrays.");
+        if (Object.getOwnPropertySymbols(item).length) {
+          throw new TypeError("Symbol completion keys are not supported.");
+        }
+        const ownNames = Object.getOwnPropertyNames(item);
+        for (const key of ownNames) {
+          if (key === "length") continue;
+          const index = Number(key);
+          if (!Number.isInteger(index) || index < 0 || String(index) !== key || index >= item.length) {
+            throw new TypeError("Custom array properties are not supported.");
+          }
+        }
         ancestors.add(item);
         for (let index = 0; index < item.length; index += 1) {
-          if (!Object.prototype.hasOwnProperty.call(item, index)) {
-            throw new TypeError("Sparse completion arrays are not supported.");
+          const descriptor = Object.getOwnPropertyDescriptor(item, String(index));
+          if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value") || !descriptor.enumerable) {
+            throw new TypeError("Sparse arrays and array accessors are not supported.");
           }
-          visit(item[index]);
+          visit(descriptor.value);
         }
         ancestors.delete(item);
         return;
@@ -64,14 +76,14 @@
       if (prototype !== Object.prototype && prototype !== null) {
         throw new TypeError("Completion objects must be plain objects.");
       }
-      if (Object.getOwnPropertySymbols(item).length) {
-        throw new TypeError("Symbol completion keys are not supported.");
-      }
       ancestors.add(item);
-      for (const key of Object.keys(item)) {
+      for (const key of Reflect.ownKeys(item)) {
+        if (typeof key !== "string") {
+          throw new TypeError("Symbol completion keys are not supported.");
+        }
         const descriptor = Object.getOwnPropertyDescriptor(item, key);
-        if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
-          throw new TypeError("Completion accessors are not supported.");
+        if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value") || !descriptor.enumerable) {
+          throw new TypeError("Completion accessors and non-enumerable properties are not supported.");
         }
         visit(descriptor.value);
       }
@@ -95,7 +107,7 @@
       if (Array.isArray(item)) {
         normalized = item.map(normalize);
       } else {
-        normalized = {};
+        normalized = Object.create(null);
         for (const key of Object.keys(item).sort()) normalized[key] = normalize(item[key]);
       }
       ancestors.delete(item);
