@@ -889,3 +889,37 @@ test("malformed stored progress revisions are reported invalid and block complet
   expect(result.progress).toBeNull();
   expect(result.journal.completionId).toBe("cannot-finalize");
 });
+
+test("recovery validator can distinguish a valid backup-only recoverable state", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const name = "phase100b-recoverable-verdict-" + crypto.randomUUID();
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open(name, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("records");
+      request.onsuccess = () => {
+        const db = request.result, tx = db.transaction("records", "readwrite");
+        tx.objectStore("records").put({ revision: 4, gamesPlayed: 10 }, "progressBackup");
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onabort = () => reject(tx.error);
+      };
+      request.onerror = () => reject(request.error);
+    });
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: name,
+      validateRecords: records => records.progress === undefined && records.progressBackup
+        ? { status: "recoverable", reason: "valid-backup-only" }
+        : { status: "invalid", reason: "no-valid-canonical-copy" }
+    });
+    await service.open();
+    const state = await service.readRecoveryState();
+    service.close();
+    return state;
+  });
+  expect(result.status).toBe("recoverable");
+  expect(result.integrity).toBe("recoverable");
+  expect(result.validation.reason).toBe("valid-backup-only");
+  expect(result.presence.progress).toBe(false);
+  expect(result.presence.progressBackup).toBe(true);
+});
