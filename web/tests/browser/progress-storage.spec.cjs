@@ -1149,3 +1149,76 @@ test("application validator bridge binds the three real Remix2048Web validator m
   expect(result.invalid.status).toBe("invalid");
   expect(result.missingMethodRejected).toBe(true);
 });
+
+
+test("already-applied completion cleanup atomically clears the journal and active-session copies without rewriting progress", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const id = "legacy-round-already-applied";
+    const owner = { ownerId: "adapter-owner", sessionEpoch: "adapter-epoch" };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: "phase100b-already-applied-" + crypto.randomUUID(),
+      validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch
+    });
+    await service.open();
+    const progress = {
+      stats: { games: 5, totalMoves: 60, bestScore: 200, bestTile: 128, totalScore: 500, bestCombo: 4, totalMerges: 10 },
+      history: [], achievements: [], completedRoundIds: ["older-id", id],
+      records: { byModeSize: {}, dailyByDate: [] }
+    };
+    await service.replaceSaveState({ progress }, owner, {});
+    const before = (await service.inspect()).records.progress;
+    const round = {
+      id, at: "2026-12-04T08:00:00.000Z", score: 100, mode: "Classic", size: 4,
+      moves: 10, highestTile: 64, bestCombo: 2, merges: 4, tasksCompleted: 0
+    };
+    const journal = { completionId: id, expectedRevision: before.revision, progress, round };
+    await service.prepareCompletion(journal, owner);
+    const cleaned = await service.acknowledgeAlreadyAppliedCompletion(id, owner);
+    const after = await service.inspect();
+    const again = await service.acknowledgeAlreadyAppliedCompletion(id, owner);
+    service.close();
+    return { before, cleaned, records: after.records, again };
+  });
+  expect(result.cleaned.status).toBe("cleaned");
+  expect(result.cleaned.progress.revision).toBe(result.before.revision);
+  expect(result.records.progress).toEqual(result.before);
+  expect(result.records.pendingCompletion).toBeUndefined();
+  expect(result.records.activeSession).toBeUndefined();
+  expect(result.records.activeSessionBackup).toBeUndefined();
+  expect(result.again.status).toBe("already-clean");
+});
+
+test("already-applied cleanup refuses a mismatched journal ID and preserves all records", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const owner = { ownerId: "adapter-owner", sessionEpoch: "adapter-epoch" };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: "phase100b-already-applied-conflict-" + crypto.randomUUID(),
+      validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch
+    });
+    await service.open();
+    const progress = {
+      stats: { games: 1, totalMoves: 1, bestScore: 2, bestTile: 2, totalScore: 2, bestCombo: 0, totalMerges: 0 },
+      history: [], achievements: [], completedRoundIds: ["round-a"],
+      records: { byModeSize: {}, dailyByDate: [] }
+    };
+    await service.replaceSaveState({ progress }, owner, {});
+    const round = {
+      id: "round-a", at: "2026-12-04T08:00:00.000Z", score: 2, mode: "Classic", size: 4,
+      moves: 1, highestTile: 2, bestCombo: 0, merges: 0, tasksCompleted: 0
+    };
+    await service.prepareCompletion({ completionId: "round-a", expectedRevision: 1, progress, round }, owner);
+    let code;
+    try { await service.acknowledgeAlreadyAppliedCompletion("round-b", owner); }
+    catch (error) { code = error.code; }
+    const records = (await service.inspect()).records;
+    service.close();
+    return { code, records };
+  });
+  expect(result.code).toBe("STORAGE_CONFLICT");
+  expect(result.records.pendingCompletion.completionId).toBe("round-a");
+  expect(result.records.progress.completedRoundIds).toContain("round-a");
+});
