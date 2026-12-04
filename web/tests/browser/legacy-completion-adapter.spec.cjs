@@ -69,6 +69,22 @@ test("adapter converts a validated v3 completion into the normalized IndexedDB j
   expect(result.unchanged).toBe(true);
 });
 
+test("adapter upgrades a validated v2 payload into the normalized v3 progress shape", async ({ page }) => {
+  await installAdapter(page);
+  const payload = fixture();
+  delete payload.records;
+  const result = await page.evaluate(({ payload, completion }) => {
+    const game = makeFakeGame();
+    const raw = game.makeEnvelope(payload, 2, 2);
+    return window.Remix2048LegacyCompletionAdapter.createLegacyCompletionAdapter(game)
+      .prepare(makeInput(raw, null, completion, "0"));
+  }, { payload, completion: round() });
+  expect(result.status).toBe("prepared");
+  expect(result.completion.expectedRevision).toBe(2);
+  expect(result.completion.progress.records.byModeSize["Classic:4"].score).toBe(256);
+  expect(result.completion.progress.stats.games).toBe(5);
+});
+
 test("adapter selects the newest valid backup when the primary is corrupt", async ({ page }) => {
   await installAdapter(page);
   const older = fixture();
@@ -179,10 +195,11 @@ function makeFakeGame() {
       return (hash >>> 0).toString(16).padStart(8, "0");
     },
     validateProgressPayload(payload, version) {
-      return !!payload && version === 3 && !!payload.stats &&
+      return !!payload && [2, 3].includes(version) && !!payload.stats &&
         Number.isSafeInteger(payload.stats.games) &&
         Array.isArray(payload.history) && Array.isArray(payload.achievements) &&
-        Array.isArray(payload.completedRoundIds) && !!payload.records;
+        Array.isArray(payload.completedRoundIds) &&
+        (version === 2 ? !Object.prototype.hasOwnProperty.call(payload, "records") : !!payload.records);
     },
     validatePendingCompletion(record) {
       return !!record && typeof record.id === "string" && record.id.length > 0 &&
@@ -202,8 +219,8 @@ function makeFakeGame() {
         return envelope;
       } catch { return null; }
     },
-    makeEnvelope(data, revision) {
-      return JSON.stringify({ version: 3, revision, checksum: this.checksumProgressPayload(data), data });
+    makeEnvelope(data, revision, version = 3) {
+      return JSON.stringify({ version, revision, checksum: this.checksumProgressPayload(data), data });
     },
     readNonNegativeInteger(value, fallback = 0) {
       const number = Number(value);
