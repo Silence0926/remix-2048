@@ -333,3 +333,107 @@ test("legacy adapter transforms a completion using the live Remix2048Web domain 
   expect(result.completion.progress.completedRoundIds).toContain("live-domain-round");
   expect(result.completion.progress.records.byModeSize["Classic:4"].score).toBe(320);
 });
+
+
+test("live legacy completion stages into an isolated IndexedDB database and finalizes exactly once", async ({ page }) => {
+  await page.route("**/app.js", async route => {
+    const response = await route.fetch();
+    const source = (await response.text()).replace(
+      "new Remix2048Web();",
+      "window.__phase100LiveGame = new Remix2048Web();"
+    );
+    await route.fulfill({ response, body: source });
+  });
+  await page.goto("/");
+  await page.waitForFunction(() => Boolean(window.__phase100LiveGame));
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  await page.addScriptTag({ url: "/progress-record-validator.js" });
+  await page.addScriptTag({ url: "/legacy-completion-adapter.js" });
+
+  const result = await page.evaluate(async () => {
+    const game = window.__phase100LiveGame;
+    const legacyProgress = game.buildLegacyProgressPayload();
+    const completionRound = {
+      id: "live-idb-migration-round",
+      at: "2026-12-04T08:00:00.000Z",
+      score: 512,
+      mode: "Classic",
+      size: 4,
+      moves: 30,
+      highestTile: 512,
+      bestCombo: 6,
+      merges: 12,
+      tasksCompleted: 1,
+      dailySeed: null
+    };
+    const localBefore = JSON.stringify(Object.fromEntries(
+      Array.from({ length: localStorage.length }, (_, index) => {
+        const key = localStorage.key(index);
+        return [key, localStorage.getItem(key)];
+      })
+    ));
+    const prepared = window.Remix2048LegacyCompletionAdapter
+      .createLegacyCompletionAdapter(game).prepare({
+        primaryProgress: { ok: true, value: localStorage.getItem(game.getLocalProgressKey()) },
+        backupProgress: { ok: true, value: localStorage.getItem(game.getLocalProgressBackupKey()) },
+        legacyBest: { ok: true, value: localStorage.getItem("remix2048_best") },
+        pendingCompletion: { ok: true, value: JSON.stringify(completionRound) },
+        legacyProgress: { ok: true, value: legacyProgress }
+      });
+    const validateRecords = window.Remix2048ProgressRecordValidator
+      .createApplicationProgressValidator(game);
+    const owner = { ownerId: "legacy-adapter-test-owner", sessionEpoch: "legacy-adapter-test-epoch" };
+    const lease = { token: "legacy-adapter-test-lease" };
+    const fingerprint = "legacy-adapter-test-source-fingerprint";
+    const databaseName = "phase100b-live-legacy-flow-" + crypto.randomUUID();
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName,
+      validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch,
+      validateMigrationLease: (candidate, source) => candidate.token === lease.token && source === fingerprint,
+      validateRecords
+    });
+    try {
+      await service.open();
+      const migration = await service.migrateValidatedSnapshot({
+        progress: { ...prepared.baseProgress, revision: prepared.completion.expectedRevision },
+        pendingCompletion: prepared.completion
+      }, fingerprint, lease);
+      const staged = await service.inspect();
+      const finalized = await service.finalizeCompletion(prepared.completion, owner);
+      const completed = await service.inspect();
+      const localAfter = JSON.stringify(Object.fromEntries(
+        Array.from({ length: localStorage.length }, (_, index) => {
+          const key = localStorage.key(index);
+          return [key, localStorage.getItem(key)];
+        })
+      ));
+      return {
+        migration,
+        stagedStatus: staged.status,
+        stagedRevision: staged.records.progress.revision,
+        stagedJournal: staged.records.pendingCompletion.completionId,
+        finalized: finalized.status,
+        completedStatus: completed.status,
+        completedRevision: completed.records.progress.revision,
+        completedGames: completed.records.progress.stats.games,
+        completedId: completed.records.progress.lastCompletionId,
+        pendingAfter: completed.records.pendingCompletion,
+        localStorageUnchanged: localBefore === localAfter
+      };
+    } finally {
+      service.close();
+    }
+  });
+
+  expect(result.migration.status).toBe("migrated");
+  expect(result.stagedStatus).toBe("recoverable");
+  expect(result.stagedRevision).toBe(0);
+  expect(result.stagedJournal).toBe("live-idb-migration-round");
+  expect(result.finalized).toBe("committed");
+  expect(result.completedStatus).toBe("valid");
+  expect(result.completedRevision).toBe(1);
+  expect(result.completedGames).toBe(1);
+  expect(result.completedId).toBe("live-idb-migration-round");
+  expect(result.pendingAfter).toBeUndefined();
+  expect(result.localStorageUnchanged).toBe(true);
+});
