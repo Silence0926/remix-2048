@@ -745,11 +745,10 @@
       const task = checkpointQueue.then(() => writeTransaction("migrateValidatedSnapshot", (tx, context) => {
         const store = tx.objectStore(STORE);
         const metadataRequest = store.get("migrationMetadata");
-        const progressRequest = store.get("progress");
         const keysRequest = store.getAllKeys();
-        let metadataReady = false, progressReady = false, keysReady = false, metadata, progress, keys;
+        let metadataReady = false, keysReady = false, metadata, keys;
         const apply = () => {
-          if (!metadataReady || !progressReady || !keysReady) return;
+          if (!metadataReady || !keysReady) return;
           try {
             if (validateMigrationLease(migrationLease, sourceFingerprint) !== true) {
               throw fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot", null, "Migration lease is no longer valid.");
@@ -784,9 +783,8 @@
           }
         };
         metadataRequest.onsuccess = () => { metadata = metadataRequest.result; metadataReady = true; apply(); };
-        progressRequest.onsuccess = () => { progress = progressRequest.result; progressReady = true; apply(); };
         keysRequest.onsuccess = () => { keys = keysRequest.result; keysReady = true; apply(); };
-        metadataRequest.onerror = progressRequest.onerror = keysRequest.onerror = () => { try { tx.abort(); } catch {} };
+        metadataRequest.onerror = keysRequest.onerror = () => { try { tx.abort(); } catch {} };
       }));
       checkpointQueue = task.catch(() => {});
       return task;
