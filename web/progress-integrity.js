@@ -115,6 +115,12 @@
   async function verifyProgressIntegrity(record, integrity, options = {}) {
     if (!integrity || typeof integrity !== "object" || Array.isArray(integrity) ||
         Object.getOwnPropertyNames(integrity).length !== 3 ||
+        Object.keys(integrity).length !== 3 ||
+        !["algorithm", "canonicalization", "digest"].every(key => {
+          const descriptor = Object.getOwnPropertyDescriptor(integrity, key);
+          return descriptor && descriptor.enumerable &&
+            Object.prototype.hasOwnProperty.call(descriptor, "value");
+        }) ||
         integrity.algorithm !== ALGORITHM ||
         integrity.canonicalization !== CANONICALIZATION ||
         typeof integrity.digest !== "string" || !HEX_DIGEST.test(integrity.digest)) {
