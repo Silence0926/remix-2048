@@ -75,3 +75,5 @@ A browser acceptance test now loads the real application page and captures the a
 - an invalid active-session snapshot rejected by the live game's validator.
 
 This closes the earlier test-double-only gap for validator binding. The legacy completion adapter's own domain calculations are still tested against a domain-contract fixture; it is not yet directly run against the live instance or connected to production storage.
+
+The adapter now also has a browser test using the actual `Remix2048Web` instance and its own `buildLegacyProgressPayload()`, `validatePendingCompletion()`, achievement definitions, personal-record normalization/update, and v3 payload validator. It verifies a revision-zero legacy profile can be transformed into a valid v3 completion payload. This is still a pure preparation test: it does not call `prepareCompletion` or `finalizeCompletion` on the IndexedDB service and does not change live LocalStorage.
