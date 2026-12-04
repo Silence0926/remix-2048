@@ -459,11 +459,17 @@
       ]);
       const valid = record => record && typeof record === "object" && !Array.isArray(record) &&
         Number.isSafeInteger(record.revision) && record.revision >= 0;
-      if (primary.status === "verified" && valid(records.progress))
+      const domainValid = record => {
+        if (!valid(record) || !validateRecords) return false;
+        try { return validateRecords({ progress: record }) === true ||
+          (validateRecords({ progress: record }) && validateRecords({ progress: record }).status === "valid"); }
+        catch { return false; }
+      };
+      if (primary.status === "verified" && valid(records.progress) && domainValid(records.progress))
         return { status: "found", progress: records.progress, revision: records.progress.revision, integrity: "verified" };
-      if (primary.status === "legacy-unverified" && valid(records.progress))
+      if (primary.status === "legacy-unverified" && valid(records.progress) && domainValid(records.progress))
         return { status: "found", progress: records.progress, revision: records.progress.revision, integrity: "legacy-unverified" };
-      if (backup.status === "verified" && valid(records.progressBackup))
+      if (backup.status === "verified" && valid(records.progressBackup) && domainValid(records.progressBackup))
         return { status: "recoverable", progress: records.progressBackup, revision: records.progressBackup.revision,
           integrity: "verified", source: "progressBackup" };
       if (["mismatch", "invalid"].includes(primary.status) || ["mismatch", "invalid"].includes(backup.status))
@@ -600,6 +606,10 @@
       const integrityPreparation = hasIntegrityApi
         ? readRecords("prepareFinalizeCompletionIntegrity").then(async records => {
           const current = records.progress;
+          if (current && (current.lastCompletionId === completion.completionId ||
+              (Array.isArray(current.completedRoundIds) && current.completedRoundIds.includes(completion.completionId)))) {
+            return { alreadyApplied: true };
+          }
           const revision = current === undefined ? 0 : current && current.revision;
           if (!Number.isSafeInteger(revision) || revision < 0 || revision !== completion.expectedRevision)
             throw fail("STORAGE_CONFLICT", "finalizeCompletion", null, "Progress changed before integrity preparation.");
