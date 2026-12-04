@@ -540,9 +540,12 @@
         const store = tx.objectStore(STORE);
         const pendingRequest = store.get("pendingCompletion");
         const progressRequest = store.get("progress");
-        let pendingReady = false, progressReady = false, pending, progress;
+        const activeRequest = store.get("activeSession");
+        const activeBackupRequest = store.get("activeSessionBackup");
+        let pendingReady = false, progressReady = false, activeReady = false, activeBackupReady = false;
+        let pending, progress, active, activeBackup;
         const apply = () => {
-          if (!pendingReady || !progressReady) return;
+          if (!pendingReady || !progressReady || !activeReady || !activeBackupReady) return;
           try {
             validateOwner(owner, validateOwnerToken, "finalizeCompletion");
             if (progress && progress.lastCompletionId === completion.completionId) {
@@ -608,9 +611,13 @@
           if (!pendingReady || !progressReady) return;
           try {
             validateOwner(owner, validateOwnerToken, "acknowledgeAlreadyAppliedCompletion");
-            if (pending !== undefined && pending.completionId !== completionId) {
+            if (pending !== undefined && (!pending || pending.completionId !== completionId)) {
               throw fail("STORAGE_CONFLICT", "acknowledgeAlreadyAppliedCompletion", null,
-                "A different completion journal is pending.");
+                "A different or invalid completion journal is pending.");
+            }
+            if (pending === undefined && (active !== undefined || activeBackup !== undefined)) {
+              throw fail("STORAGE_CONFLICT", "acknowledgeAlreadyAppliedCompletion", null,
+                "Active-session records exist without the matching completion journal.");
             }
             const alreadyApplied = !!progress && (
               progress.lastCompletionId === completionId ||
@@ -643,7 +650,18 @@
           progressReady = true;
           apply();
         };
-        pendingRequest.onerror = progressRequest.onerror = () => { try { tx.abort(); } catch {} };
+        activeRequest.onsuccess = () => {
+          active = activeRequest.result;
+          activeReady = true;
+          apply();
+        };
+        activeBackupRequest.onsuccess = () => {
+          activeBackup = activeBackupRequest.result;
+          activeBackupReady = true;
+          apply();
+        };
+        pendingRequest.onerror = progressRequest.onerror = activeRequest.onerror = activeBackupRequest.onerror =
+          () => { try { tx.abort(); } catch {} };
       }));
       checkpointQueue = task.catch(() => {});
       return task;
