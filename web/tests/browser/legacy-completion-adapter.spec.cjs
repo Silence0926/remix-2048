@@ -230,3 +230,37 @@ function makeInput(primary, backup, completion, legacyBest, legacyProgress) {
     legacyProgress: legacyProgress ? { ok: true, value: legacyProgress } : null
   };
 }
+
+
+test("adapter caps history and completed-round identifiers at the application's limits", async ({ page }) => {
+  await installAdapter(page);
+  const payload = fixture();
+  payload.history = Array.from({ length: 20 }, (_, index) => ({
+    at: `2026-11-${String(20 - index).padStart(2, "0")}T00:00:00.000Z`,
+    score: index, mode: "Classic", size: 4, moves: index,
+    highestTile: 2, bestCombo: 0, merges: 0, tasksCompleted: 0
+  }));
+  payload.completedRoundIds = Array.from({ length: 500 }, (_, index) => `old-${index}`);
+  const result = await page.evaluate(({ payload, completion }) => {
+    const game = makeFakeGame();
+    const input = makeInput(game.makeEnvelope(payload, 21), null, completion, "0");
+    return window.Remix2048LegacyCompletionAdapter.createLegacyCompletionAdapter(game).prepare(input);
+  }, { payload, completion: round() });
+  expect(result.completion.progress.history).toHaveLength(20);
+  expect(result.completion.progress.history[0].score).toBe(256);
+  expect(result.completion.progress.completedRoundIds).toHaveLength(500);
+  expect(result.completion.progress.completedRoundIds).not.toContain("old-0");
+  expect(result.completion.progress.completedRoundIds.at(-1)).toBe("round-2026-12-04-001");
+});
+
+test("repeated preparation from identical legacy bytes is deterministic", async ({ page }) => {
+  await installAdapter(page);
+  const payload = fixture();
+  const result = await page.evaluate(({ payload, completion }) => {
+    const game = makeFakeGame();
+    const input = makeInput(game.makeEnvelope(payload, 3), null, completion, "0");
+    const adapter = window.Remix2048LegacyCompletionAdapter.createLegacyCompletionAdapter(game);
+    return [adapter.prepare(input), adapter.prepare(input)];
+  }, { payload, completion: round() });
+  expect(result[0]).toEqual(result[1]);
+});
