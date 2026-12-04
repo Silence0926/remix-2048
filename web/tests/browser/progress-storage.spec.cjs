@@ -1307,3 +1307,33 @@ test("application validator bridge binds a live Remix2048Web instance", async ({
   expect(result.invalidSession).toBe("invalid");
   expect(result.invalidSessionReason).toBe("invalid-session-snapshot");
 });
+
+
+test("migration refuses a non-empty target database without overwriting orphan records", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const owner = { ownerId: "migration-owner", sessionEpoch: "migration-epoch" };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: "phase100b-migration-nonempty-" + crypto.randomUUID(),
+      validateOwner: () => true,
+      validateMigrationLease: lease => lease && lease.validatedSource === true
+    });
+    await service.open();
+    await service.checkpointActiveSession({ score: 88 }, owner, 1);
+    let code;
+    try {
+      await service.migrateValidatedSnapshot(
+        { progress: { gamesPlayed: 5 } },
+        "sha256:source",
+        { validatedSource: true }
+      );
+    } catch (error) { code = error.code; }
+    const inspection = await service.inspect();
+    service.close();
+    return { code, active: inspection.records.activeSession, progress: inspection.records.progress };
+  });
+  expect(result.code).toBe("STORAGE_MIGRATION_REFUSED");
+  expect(result.active.snapshot.score).toBe(88);
+  expect(result.progress).toBeUndefined();
+});
