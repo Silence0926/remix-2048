@@ -5,6 +5,12 @@ const { test, expect } = require("@playwright/test");
 async function installAdapter(page) {
   await page.goto("/");
   await page.addScriptTag({ url: "/legacy-completion-adapter.js" });
+  // page.evaluate runs in the browser realm; explicitly expose the test
+  // domain fixture and input builder instead of relying on Node closures.
+  await page.addScriptTag({
+    content: `window.makeFakeGame = ${makeFakeGame.toString()};
+window.makeInput = ${makeInput.toString()};`
+  });
 }
 
 function fixture() {
