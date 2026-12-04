@@ -51,17 +51,24 @@ async function controlledWorkerVersion(page) {
 }
 
 async function waitForControlledWorkerVersion(page, expectedVersion) {
-  await expect.poll(async () => {
-    const current = await controlledWorkerVersion(page);
-    if (current === expectedVersion) return current;
-    await page.evaluate(async () => {
-      const registration = window.phase76Registration;
-      if (registration && !registration.installing) {
-        try { await registration.update(); } catch {}
-      }
-    });
-    return controlledWorkerVersion(page);
-  }, { timeout: 30000, intervals: [250, 500, 1000] }).toBe(expectedVersion);
+  try {
+    await expect.poll(() => controlledWorkerVersion(page), {
+      timeout: 5000,
+      intervals: [250, 500, 1000]
+    }).toBe(expectedVersion);
+    return;
+  } catch {
+    // A second sequential update check is safer than overlapping calls from
+    // multiple tabs; the registration is shared by both controlled clients.
+  }
+  await page.evaluate(async () => {
+    const registration = window.phase76Registration;
+    if (registration) await registration.update();
+  });
+  await expect.poll(() => controlledWorkerVersion(page), {
+    timeout: 15000,
+    intervals: [250, 500, 1000]
+  }).toBe(expectedVersion);
 }
 
 test("a real browser-managed Service Worker update takes over two tabs and preserves origin storage", async ({ browser }) => {
