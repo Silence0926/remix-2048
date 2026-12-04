@@ -12,6 +12,11 @@ function createProductionWorkerFixture() {
   let cacheVersion = "v46";
   const server = http.createServer((request, response) => {
     const url = new URL(request.url, "http://127.0.0.1");
+    if (url.pathname === "/phase100b-worker-fixture.html") {
+      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      response.end("<!doctype html><html><head><meta charset='utf-8'><title>Production worker rollback fixture</title></head><body><main>worker rollback fixture</main></body></html>");
+      return;
+    }
     if (url.pathname === "/service-worker.js") {
       const source = PRODUCTION_WORKER.replace(
         'const CACHE_NAME = `${CACHE_PREFIX}v46`;',
@@ -118,7 +123,9 @@ test("the production Service Worker can be rolled back without deleting LocalSto
 
   try {
     const page = await context.newPage();
-    await page.goto(origin + "/");
+    // Keep this harness page independent of app.js so controller changes do not
+    // trigger the production app's optional reload behavior during the test.
+    await page.goto(origin + "/phase100b-worker-fixture.html");
     await page.evaluate(async () => {
       const registration = await navigator.serviceWorker.register("/service-worker.js", {
         scope: "/",
