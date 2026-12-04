@@ -1459,6 +1459,7 @@ test("SHA-256 progress integrity is committed with migration and completion, the
         pendingCompletion: completion }, fingerprint, lease);
       const staged = await service.readVerifiedProgress();
       const finalized = await service.finalizeCompletion(completion, owner);
+      const retried = await service.finalizeCompletion(completion, owner);
       const verified = await service.readVerifiedProgress();
       const raw = await new Promise((resolve, reject) => {
         const request = indexedDB.open(databaseName);
@@ -1477,6 +1478,7 @@ test("SHA-256 progress integrity is committed with migration and completion, the
         migration: migration.status,
         stagedIntegrity: staged.integrity,
         finalized: finalized.status,
+        retry: retried.status,
         verifiedIntegrity: verified.integrity,
         revision: verified.revision,
         primaryDescriptor: Boolean((await service.inspect()).records.progressIntegrity),
@@ -1493,6 +1495,7 @@ test("SHA-256 progress integrity is committed with migration and completion, the
   expect(result.migration).toBe("migrated");
   expect(result.stagedIntegrity).toBe("verified");
   expect(result.finalized).toBe("committed");
+  expect(result.retry).toBe("already-completed");
   expect(result.verifiedIntegrity).toBe("verified");
   expect(result.revision).toBe(1);
   expect(result.primaryDescriptor).toBe(true);
