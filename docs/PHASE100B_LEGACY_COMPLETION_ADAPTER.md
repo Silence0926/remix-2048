@@ -56,3 +56,13 @@ The browser test file `web/tests/browser/legacy-completion-adapter.spec.cjs` exe
 These tests verify the adapter's deterministic contract against a test double. They do **not** instantiate the actual `Remix2048Web` class, prove the adapter is wired to the live application, or verify the IndexedDB transaction. Those remain explicit gates.
 
 No production LocalStorage values are read or changed by this module. It is not imported into the production app and is not used by the live game.
+
+## Atomic duplicate-completion acknowledgement
+
+The isolated storage service now exposes `acknowledgeAlreadyAppliedCompletion(completionId, owner)`. It uses one readwrite transaction to confirm the completion ID already exists in the current progress, ensure any pending journal belongs to that same ID, and clear the pending journal plus active-session primary/backup records without changing progress or its revision.
+
+Safety rules:
+- A mismatched pending journal aborts the transaction.
+- If the journal is absent but either active-session record remains, the operation aborts rather than deleting a potentially live board.
+- A retry after a successful cleanup returns `already-clean` only when progress still proves the completion was applied and both active-session records are absent.
+- This method is still isolated from the live app; no production caller invokes it.
