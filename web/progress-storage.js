@@ -461,9 +461,10 @@
         Number.isSafeInteger(record.revision) && record.revision >= 0;
       const domainValid = record => {
         if (!valid(record) || !validateRecords) return false;
-        try { return validateRecords({ progress: record }) === true ||
-          (validateRecords({ progress: record }) && validateRecords({ progress: record }).status === "valid"); }
-        catch { return false; }
+        try {
+          const verdict = validateRecords({ progress: record });
+          return verdict === true || Boolean(verdict && verdict.status === "valid");
+        } catch { return false; }
       };
       if (primary.status === "verified" && valid(records.progress) && domainValid(records.progress))
         return { status: "found", progress: records.progress, revision: records.progress.revision, integrity: "verified" };
