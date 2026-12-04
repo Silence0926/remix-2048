@@ -122,7 +122,7 @@ The service now calculates digests before opening write transactions and commits
 - round completion finalization, including the previous progress backup;
 - portable save replacement, including the previous progress backup.
 
-Completion retries remain idempotent: an already-applied completion skips digest preparation for a second revision and returns the existing completion result. The readwrite transaction still checks the expected revision before writing the precomputed digest. No Web Crypto promise is awaited while an IndexedDB transaction is active.
+Completion retries remain idempotent: an already-applied completion skips digest preparation for a second revision and returns the existing completion result. The readwrite transaction checks both the expected revision and the exact source-progress snapshot before writing the precomputed digest. This also rejects an older writer that changes payload bytes without advancing the revision. No Web Crypto promise is awaited while an IndexedDB transaction is active.
 
 ### Compatibility and remaining gates
 
