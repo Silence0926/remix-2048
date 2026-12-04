@@ -1222,3 +1222,33 @@ test("already-applied cleanup refuses a mismatched journal ID and preserves all 
   expect(result.records.pendingCompletion.completionId).toBe("round-a");
   expect(result.records.progress.completedRoundIds).toContain("round-a");
 });
+
+
+test("already-applied cleanup refuses to delete an active session when its journal is absent", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const owner = { ownerId: "adapter-owner", sessionEpoch: "adapter-epoch" };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName: "phase100b-orphan-active-" + crypto.randomUUID(),
+      validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch
+    });
+    await service.open();
+    const progress = {
+      stats: { games: 1, totalMoves: 1, bestScore: 2, bestTile: 2, totalScore: 2, bestCombo: 0, totalMerges: 0 },
+      history: [], achievements: [], completedRoundIds: ["round-a"],
+      records: { byModeSize: {}, dailyByDate: [] }
+    };
+    await service.replaceSaveState({ progress }, owner, {});
+    await service.checkpointActiveSession({ score: 99 }, owner, 1);
+    let code;
+    try { await service.acknowledgeAlreadyAppliedCompletion("round-a", owner); }
+    catch (error) { code = error.code; }
+    const records = (await service.inspect()).records;
+    service.close();
+    return { code, active: records.activeSession, progress: records.progress };
+  });
+  expect(result.code).toBe("STORAGE_CONFLICT");
+  expect(result.active.snapshot.score).toBe(99);
+  expect(result.progress.completedRoundIds).toContain("round-a");
+});
