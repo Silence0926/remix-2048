@@ -616,7 +616,8 @@
             throw fail("STORAGE_CONFLICT", "finalizeCompletion", null, "Progress changed before integrity preparation.");
           const next = { ...completion.progress, lastCompletionId: completion.completionId, revision: revision + 1 };
           return { nextIntegrity: await integrityApi.createProgressIntegrity(next),
-            backupIntegrity: current === undefined ? null : await integrityApi.createProgressIntegrity(current) };
+            backupIntegrity: current === undefined ? null : await integrityApi.createProgressIntegrity(current),
+            sourceProgress: current === undefined ? null : stableStringify(current) };
         }) : Promise.resolve(null);
       const task = Promise.all([checkpointQueue, integrityPreparation]).then(([, preparedIntegrity]) =>
         writeTransaction("finalizeCompletion", (tx, context) => {
@@ -649,6 +650,13 @@
             }
             if (currentRevision !== completion.expectedRevision) {
               throw fail("STORAGE_CONFLICT", "finalizeCompletion", null, "Progress changed after the completion journal was prepared.");
+            }
+            if (preparedIntegrity) {
+              const currentSnapshot = progress === undefined ? null : stableStringify(progress);
+              if (currentSnapshot !== preparedIntegrity.sourceProgress) {
+                throw fail("STORAGE_CONFLICT", "finalizeCompletion", null,
+                  "Progress content changed during asynchronous integrity preparation.");
+              }
             }
             if (progress !== undefined) {
               store.put(progress, "progressBackup");
