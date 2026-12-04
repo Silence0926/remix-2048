@@ -1460,7 +1460,7 @@ test("SHA-256 progress integrity is committed with migration and completion, the
     };
     try {
       await service.open();
-      const migration = await service.migrateValidatedSnapshot({ progress: { stats: { games: 0 }, completedRoundIds: [] },
+      const migration = await service.migrateValidatedSnapshot({ progress: { stats: { games: 0 }, completedRoundIds: [], revision: 0 },
         pendingCompletion: completion }, fingerprint, lease);
       const staged = await service.readVerifiedProgress();
       const finalized = await service.finalizeCompletion(completion, owner);
