@@ -768,9 +768,9 @@
               ? snapshot.progress.revision
               : 1;
             store.put({ ...snapshot.progress, revision: migratedRevision }, "progress");
-            if (snapshot.activeSession !== undefined) store.put(snapshot.activeSession, "activeSession");
-            if (snapshot.activeSessionBackup !== undefined) store.put(snapshot.activeSessionBackup, "activeSessionBackup");
-            if (snapshot.pendingCompletion !== undefined) store.put(snapshot.pendingCompletion, "pendingCompletion");
+            if (snapshot.activeSession !== undefined && snapshot.activeSession !== null) store.put(snapshot.activeSession, "activeSession");
+            if (snapshot.activeSessionBackup !== undefined && snapshot.activeSessionBackup !== null) store.put(snapshot.activeSessionBackup, "activeSessionBackup");
+            if (snapshot.pendingCompletion !== undefined && snapshot.pendingCompletion !== null) store.put(snapshot.pendingCompletion, "pendingCompletion");
             store.put({
               version: MIGRATION_VERSION,
               sourceFingerprint,
