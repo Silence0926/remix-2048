@@ -31,7 +31,7 @@ The adapter delegates envelope parsing/checksum validation, pending-round valida
 7. If the completion ID already exists in `completedRoundIds`, return `status: "already-applied"` and `requiresJournalCleanup: true` without incrementing counters again.
 8. Otherwise reproduce the current application's counter, history (20 entries), achievement, completion-ID (500 entries), and personal-record update rules.
 9. Validate the complete resulting v3 payload through `game.validateProgressPayload`.
-10. Return the normalized IndexedDB journal shape `{ completionId, expectedRevision, progress, round }`. No storage writes occur.
+10. Return both `baseProgress` (the pre-completion payload to migrate at the source revision) and the normalized IndexedDB journal `completion: { completionId, expectedRevision, progress, round }`. No storage writes occur in the adapter.
 
 ## Result states
 
@@ -39,23 +39,26 @@ The adapter delegates envelope parsing/checksum validation, pending-round valida
 - `already-applied`: no duplicate progress application; caller must use a separately verified atomic journal/session cleanup path.
 - Errors use stable codes such as `LEGACY_READ_UNAVAILABLE`, `LEGACY_PROGRESS_INVALID`, `LEGACY_COMPLETION_INVALID`, and `LEGACY_RESULT_INVALID`.
 
-## Important integration gap
+## Already-applied completion handling
 
-The current IndexedDB `finalizeCompletion` idempotency shortcut checks `progress.lastCompletionId`, while the application validator's recovery classification also recognizes IDs anywhere in `completedRoundIds`. Therefore, an already-applied legacy completion cannot simply be passed through the normal finalize call when its ID is older than the most recent completion. Before integration, add a dedicated transaction that:
-- verifies the current IndexedDB progress contains the completion ID in `completedRoundIds`;
-- verifies the pending journal matches the expected completion ID;
-- atomically clears the pending completion and active-session primary/backup records;
-- leaves progress and revision unchanged.
+The normal `finalizeCompletion` idempotency shortcut checks `progress.lastCompletionId`, while recovery validation recognizes IDs anywhere in `completedRoundIds`. An older already-applied completion therefore needs a separate cleanup path. The isolated storage service now implements `acknowledgeAlreadyAppliedCompletion(completionId, owner)` as one readwrite transaction:
+- verifies the current IndexedDB progress contains the completion ID;
+- verifies any pending journal matches that ID;
+- atomically clears the matching pending journal and active-session primary/backup records;
+- leaves progress and its revision unchanged;
+- refuses to delete active-session records when the journal is absent.
 
-Do not implement this cleanup by deleting keys outside a transaction.
+This operation has browser contract coverage, but no production caller invokes it.
 
 ## Tests and limits
 
-The browser test file `web/tests/browser/legacy-completion-adapter.spec.cjs` exercises the transformation with a domain-contract fixture, including exact checksum selection, backup recovery, invalid-copy refusal, duplicate suppression, revision-zero legacy import, failed reads, malformed journals, and invalid rounds.
+The browser test file `web/tests/browser/legacy-completion-adapter.spec.cjs` covers the deterministic adapter contract with fixtures: exact checksum selection, v2-to-v3 conversion, backup recovery, invalid-copy refusal, duplicate suppression, revision-zero legacy import, failed reads, malformed journals, bounded history/IDs, and deterministic retries.
 
-These tests verify the adapter's deterministic contract against a test double. They do **not** instantiate the actual `Remix2048Web` class, prove the adapter is wired to the live application, or verify the IndexedDB transaction. Those remain explicit gates.
+Additional tests use the actual `Remix2048Web` instance. One validates the live domain methods; another runs the adapter, migration transaction, and completion finalization against a uniquely named isolated IndexedDB database. That end-to-end test verifies the base revision is staged first, the pending journal is finalized once, the resulting progress revision advances, and LocalStorage remains byte-for-byte unchanged during the migration operations.
 
-No production LocalStorage values are read or changed by this module. It is not imported into the production app and is not used by the live game.
+This proves the adapter-to-service protocol in an isolated test database. It does **not** wire the adapter into the production application, switch the authoritative storage path, or migrate a user's existing saves. Those remain explicit release gates.
+
+The adapter module itself performs no browser-storage reads or writes. It is not imported by the production app.
 
 ## Atomic duplicate-completion acknowledgement
 
@@ -80,7 +83,7 @@ The adapter now also has a browser test using the actual `Remix2048Web` instance
 
 ## Staged migration ordering
 
-For a new migration, persist `baseProgress` as the canonical IndexedDB progress record with `revision: expectedRevision` using `migrateValidatedSnapshot`. Store the returned normalized `completion` as `pendingCompletion` in the same migration transaction. Only after migration commits should the caller invoke `finalizeCompletion(completion, owner)`. The adapter's `completion.progress` is the **post-round** payload; it must not be written as the base migration progress before finalization, or the round would be counted twice.
+For a new migration, persist `baseProgress` as the canonical IndexedDB progress record with `revision: expectedRevision` using `migrateValidatedSnapshot`. Store the returned normalized `completion` as `pendingCompletion` in the same migration transaction. Only after migration commits should the caller invoke `finalizeCompletion(completion, owner)`. The adapter returns `baseProgress` separately from `completion.progress`. The latter is the **post-round** payload; it must not be written as the base migration progress before finalization, or the round would be counted twice.
 
 For a legacy-only profile, the base revision is explicitly zero. For a canonical v2/v3 envelope, preserve its validated source revision. The migration snapshot and completion journal must use exactly the same revision. This ordering is designed so a retry after a successful migration but before caller acknowledgement can safely resume finalization without reapplying the round.
 
