@@ -90,3 +90,5 @@ For a legacy-only profile, the base revision is explicitly zero. For a canonical
 ## Migration target isolation
 
 The migration transaction now checks all object-store keys before its first write. An exact same-source retry is still recognized through migration metadata, but a database with any other pre-existing record is refused rather than having orphan active-session, backup, or journal records overwritten. The snapshot is also checked for JSON-safe data before the transaction begins. A browser contract test seeds an active-session-only target and verifies migration refuses while preserving that record.
+
+Migration snapshots may represent absent optional active-session or completion records as either omitted or `null`; the service now omits null values rather than storing invalid null records in IndexedDB. The migration contract test covers all three null optional fields.
