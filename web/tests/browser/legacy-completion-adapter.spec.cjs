@@ -299,7 +299,7 @@ test("legacy adapter transforms a completion using the live Remix2048Web domain 
   await page.goto("/");
   await page.waitForFunction(() => Boolean(window.__phase100LiveGame));
   await page.addScriptTag({ url: "/legacy-completion-adapter.js" });
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate(async () => {
     const game = window.__phase100LiveGame;
     if (game.ownershipInitializationPromise) await game.ownershipInitializationPromise;
     const legacyProgress = game.buildLegacyProgressPayload();
@@ -353,6 +353,7 @@ test("live legacy completion stages into an isolated IndexedDB database and fina
 
   const result = await page.evaluate(async () => {
     const game = window.__phase100LiveGame;
+    if (game.ownershipInitializationPromise) await game.ownershipInitializationPromise;
     const legacyProgress = game.buildLegacyProgressPayload();
     const completionRound = {
       id: "live-idb-migration-round",
