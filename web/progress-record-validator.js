@@ -209,5 +209,21 @@
     };
   }
 
-  return Object.freeze({ createProgressRecordValidator });
+  function createApplicationProgressValidator(game) {
+    if (!game || typeof game !== "object") {
+      throw new TypeError("A Remix2048Web instance is required.");
+    }
+    const required = ["validateProgressPayload", "validatePendingCompletion", "validateActiveSession"];
+    const missing = required.filter(name => typeof game[name] !== "function");
+    if (missing.length) {
+      throw new TypeError("Missing application validators: " + missing.join(", "));
+    }
+    return createProgressRecordValidator({
+      validateProgressPayload: game.validateProgressPayload.bind(game),
+      validatePendingCompletion: game.validatePendingCompletion.bind(game),
+      validateActiveSession: game.validateActiveSession.bind(game)
+    });
+  }
+
+  return Object.freeze({ createProgressRecordValidator, createApplicationProgressValidator });
 });
