@@ -736,6 +736,8 @@
           !migrationLease) {
         return Promise.reject(fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot"));
       }
+      try { validateJsonData(snapshot, "migrateValidatedSnapshot"); }
+      catch (error) { return Promise.reject(fail("STORAGE_INVALID_DATA", "migrateValidatedSnapshot", error)); }
       let leaseValid = false;
       try { leaseValid = validateMigrationLease(migrationLease, sourceFingerprint) === true; }
       catch (error) { return Promise.reject(fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot", error)); }
@@ -744,9 +746,10 @@
         const store = tx.objectStore(STORE);
         const metadataRequest = store.get("migrationMetadata");
         const progressRequest = store.get("progress");
-        let metadataReady = false, progressReady = false, metadata, progress;
+        const keysRequest = store.getAllKeys();
+        let metadataReady = false, progressReady = false, keysReady = false, metadata, progress, keys;
         const apply = () => {
-          if (!metadataReady || !progressReady) return;
+          if (!metadataReady || !progressReady || !keysReady) return;
           try {
             if (validateMigrationLease(migrationLease, sourceFingerprint) !== true) {
               throw fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot", null, "Migration lease is no longer valid.");
@@ -758,8 +761,9 @@
               context.result = { status: "already-migrated" };
               return;
             }
-            if (progress !== undefined) {
-              throw fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot", null, "Canonical progress already exists.");
+            if (keys.length !== 0) {
+              throw fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot", null,
+                "The target database is not empty; migration will not overwrite existing records.");
             }
             const migratedRevision = Number.isSafeInteger(snapshot.progress.revision) && snapshot.progress.revision >= 0
               ? snapshot.progress.revision
@@ -781,7 +785,8 @@
         };
         metadataRequest.onsuccess = () => { metadata = metadataRequest.result; metadataReady = true; apply(); };
         progressRequest.onsuccess = () => { progress = progressRequest.result; progressReady = true; apply(); };
-        metadataRequest.onerror = progressRequest.onerror = () => { try { tx.abort(); } catch {} };
+        keysRequest.onsuccess = () => { keys = keysRequest.result; keysReady = true; apply(); };
+        metadataRequest.onerror = progressRequest.onerror = keysRequest.onerror = () => { try { tx.abort(); } catch {} };
       }));
       checkpointQueue = task.catch(() => {});
       return task;
