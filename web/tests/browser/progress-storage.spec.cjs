@@ -1431,3 +1431,75 @@ test("versioned SHA-256 integrity rejects unknown formats and non-JSON progress 
   ]);
   expect(result.unavailableCode).toBe("PROGRESS_INTEGRITY_UNAVAILABLE");
 });
+
+
+test("SHA-256 progress integrity is committed with migration and completion, then recovers a tampered primary", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-integrity.js" });
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const owner = { ownerId: "integrity-owner", sessionEpoch: "integrity-epoch" };
+    const fingerprint = "integrity-migration-source";
+    const lease = { token: "integrity-lease" };
+    const databaseName = "phase100b-integrity-flow-" + crypto.randomUUID();
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName,
+      validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch,
+      validateMigrationLease: (candidate, source) => candidate.token === lease.token && source === fingerprint
+    });
+    const completion = {
+      completionId: "integrity-round-1",
+      expectedRevision: 0,
+      progress: { stats: { games: 1, bestScore: 256 }, completedRoundIds: ["integrity-round-1"] }
+    };
+    try {
+      await service.open();
+      const migration = await service.migrateValidatedSnapshot({ progress: { stats: { games: 0 }, completedRoundIds: [] },
+        pendingCompletion: completion }, fingerprint, lease);
+      const staged = await service.readVerifiedProgress();
+      const finalized = await service.finalizeCompletion(completion, owner);
+      const verified = await service.readVerifiedProgress();
+      const raw = await new Promise((resolve, reject) => {
+        const request = indexedDB.open(databaseName);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction("records", "readwrite");
+          tx.objectStore("records").put({ ...verified.progress, stats: { games: 99, bestScore: 999 } }, "progress");
+          tx.oncomplete = () => { db.close(); resolve(true); };
+          tx.onerror = () => { db.close(); reject(tx.error); };
+        };
+      });
+      const recovered = await service.readVerifiedProgress();
+      const inspect = await service.inspectVerified();
+      return {
+        migration: migration.status,
+        stagedIntegrity: staged.integrity,
+        finalized: finalized.status,
+        verifiedIntegrity: verified.integrity,
+        revision: verified.revision,
+        primaryDescriptor: Boolean((await service.inspect()).records.progressIntegrity),
+        backupDescriptor: Boolean((await service.inspect()).records.progressBackupIntegrity),
+        rawTamperApplied: raw,
+        recovery: recovered.status,
+        recoverySource: recovered.source,
+        recoveredGames: recovered.progress && recovered.progress.stats.games,
+        inspectPrimaryIntegrity: inspect.progressIntegrity.status,
+        inspectBackupIntegrity: inspect.backupIntegrity.status
+      };
+    } finally { service.close(); }
+  });
+  expect(result.migration).toBe("migrated");
+  expect(result.stagedIntegrity).toBe("verified");
+  expect(result.finalized).toBe("committed");
+  expect(result.verifiedIntegrity).toBe("verified");
+  expect(result.revision).toBe(1);
+  expect(result.primaryDescriptor).toBe(true);
+  expect(result.backupDescriptor).toBe(true);
+  expect(result.rawTamperApplied).toBe(true);
+  expect(result.recovery).toBe("recoverable");
+  expect(result.recoverySource).toBe("progressBackup");
+  expect(result.recoveredGames).toBe(0);
+  expect(result.inspectPrimaryIntegrity).toBe("mismatch");
+  expect(result.inspectBackupIntegrity).toBe("verified");
+});
