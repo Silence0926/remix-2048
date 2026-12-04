@@ -100,6 +100,9 @@ test("a real browser-managed Service Worker update takes over two tabs and prese
     await expect.poll(() => controlledWorkerVersion(secondTab)).toBe(1);
 
     fixture.setVersion(2);
+    // The second tab's initial registration performs an update check. Wait
+    // beyond the browser's update-check throttle before requesting the new worker.
+    await firstTab.waitForTimeout(1200);
     // A single update check is origin-wide for this registration. Triggering
     // duplicate concurrent checks from both tabs adds a race without improving
     // coverage; both controlled clients are still verified below.
