@@ -74,3 +74,5 @@ The browser contract tests verify:
 - explicit failure when Web Crypto is unavailable.
 
 The tests run in Chromium, Firefox, and WebKit through the existing storage-contract workflow. The module remains isolated and is not wired into production storage.
+
+The implementation also rejects non-enumerable own object properties and requires the integrity descriptor to contain exactly the three declared enumerable data fields. This prevents hidden properties or extension fields from being silently omitted from the canonical digest contract.
