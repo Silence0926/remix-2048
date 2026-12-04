@@ -86,6 +86,9 @@
 
       const preservedLegacyBest = game.readNonNegativeInteger(legacyBestRaw, 0);
       current.stats.bestScore = Math.max(current.stats.bestScore, preservedLegacyBest);
+      // Keep the pre-completion base separately: migration must persist this
+      // revision first, then finalize the pending round in its own transaction.
+      const baseProgress = cloneJson(current);
 
       if (current.completedRoundIds.includes(round.id)) {
         return {
@@ -93,6 +96,7 @@
           source: selected.source,
           completionId: round.id,
           expectedRevision,
+          baseProgress,
           progress: current,
           round: cloneJson(round),
           requiresJournalCleanup: true
@@ -144,6 +148,7 @@
       return {
         status: "prepared",
         source: selected.source,
+        baseProgress,
         completion: {
           completionId: round.id,
           expectedRevision,
