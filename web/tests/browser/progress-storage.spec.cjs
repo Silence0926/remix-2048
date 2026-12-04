@@ -1101,3 +1101,51 @@ test("domain record validator rejects migration metadata without a valid progres
   expect(result.status).toBe("invalid");
   expect(result.reason).toBe("invalid-migration-metadata");
 });
+
+test("application validator bridge binds the three real Remix2048Web validator methods", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-record-validator.js" });
+  const result = await page.evaluate(() => {
+    const game = {
+      marker: "game-instance",
+      validateProgressPayload(payload, version) {
+        return this.marker === "game-instance" && payload.valid === true &&
+          Array.isArray(payload.completedRoundIds) && [2, 3].includes(version);
+      },
+      validatePendingCompletion(round) {
+        return this.marker === "game-instance" && round.valid === true &&
+          typeof round.id === "string" && round.id.length > 0;
+      },
+      validateActiveSession(snapshot) {
+        return this.marker === "game-instance" && snapshot.valid === true;
+      }
+    };
+    const validate = window.Remix2048ProgressRecordValidator.createApplicationProgressValidator(game);
+    const valid = validate({
+      progress: { revision: 4, valid: true, completedRoundIds: [] },
+      activeSession: {
+        sequence: 1,
+        sessionEpoch: "epoch-1",
+        ownerId: "owner-1",
+        committedAt: "2026-12-04T00:00:00.000Z",
+        snapshot: { valid: true }
+      }
+    });
+    const invalid = validate({
+      progress: { revision: 4, valid: false, completedRoundIds: [] }
+    });
+    let missingMethodRejected = false;
+    try {
+      window.Remix2048ProgressRecordValidator.createApplicationProgressValidator({
+        validateProgressPayload() {},
+        validatePendingCompletion() {}
+      });
+    } catch (error) {
+      missingMethodRejected = /validateActiveSession/.test(error.message);
+    }
+    return { valid, invalid, missingMethodRejected };
+  });
+  expect(result.valid.status).toBe("valid");
+  expect(result.invalid.status).toBe("invalid");
+  expect(result.missingMethodRejected).toBe(true);
+});
