@@ -770,12 +770,14 @@ test("completion refuses a stale expected progress revision", async ({ page }) =
 
 test("save replacement requires an exact previously-read snapshot and increments revision atomically", async ({ page }) => {
   await page.goto("/");
+  await page.addScriptTag({ url: "/progress-integrity.js" });
   await page.addScriptTag({ url: "/progress-storage.js" });
   const result = await page.evaluate(async () => {
     const owner = { ownerId: "owner", sessionEpoch: "import-epoch" };
     const service = window.Remix2048ProgressStorage.createProgressStorage({
       databaseName: "phase100b-import-precondition-" + crypto.randomUUID(),
-      validateOwner: () => true
+      validateOwner: () => true,
+      validateRecords: records => records && records.progress ? true : false
     });
     await service.open();
     const before = await service.readRecoveryState();
@@ -788,8 +790,9 @@ test("save replacement requires an exact previously-read snapshot and increments
       await service.replaceSaveState({ progress: { gamesPlayed: 99, bestScore: 9900 } }, owner, before.records);
     } catch (error) { staleCode = error.code; }
     const after = await service.readRecoveryState();
+    const verified = await service.readVerifiedProgress();
     service.close();
-    return { imported, staleCode, after };
+    return { imported, staleCode, after, verified };
   });
   expect(result.imported.status).toBe("committed");
   expect(result.imported.revision).toBe(1);
@@ -797,6 +800,8 @@ test("save replacement requires an exact previously-read snapshot and increments
   expect(result.after.records.progress.revision).toBe(1);
   expect(result.after.records.progress.gamesPlayed).toBe(12);
   expect(result.after.records.activeSession.snapshot.score).toBe(1200);
+  expect(result.verified.status).toBe("found");
+  expect(result.verified.integrity).toBe("verified");
 });
 
 test("save replacement refuses while a completion journal is pending", async ({ page }) => {
