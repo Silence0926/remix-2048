@@ -9,7 +9,9 @@ async function installAdapter(page) {
   // domain fixture and input builder instead of relying on Node closures.
   await page.addScriptTag({
     content: `window.makeFakeGame = ${makeFakeGame.toString()};
-window.makeInput = ${makeInput.toString()};`
+window.makeInput = ${makeInput.toString()};
+window.fixture = ${fixture.toString()};
+window.round = ${round.toString()};`
   });
 }
 
