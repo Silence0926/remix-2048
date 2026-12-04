@@ -1,0 +1,58 @@
+# Phase 100B — Legacy Completion Adapter Contract
+
+**Status:** Implemented as an isolated, pure transformation module. It is not imported by `web/app.js`, does not read or write browser storage itself, and is not connected to IndexedDB finalization.
+
+## Module
+
+- Source: `web/legacy-completion-adapter.js`
+- Browser API: `window.Remix2048LegacyCompletionAdapter.createLegacyCompletionAdapter(game)`
+- Entry point: `adapter.prepare(input)`
+
+The caller must provide explicit read outcomes. Each LocalStorage read is represented as `{ ok: true, value: string | null }`; a failed read is `{ ok: false }`. This prevents unavailable storage from being confused with a missing key.
+
+## Input contract
+
+- `primaryProgress`: raw primary canonical envelope string or null.
+- `backupProgress`: raw backup canonical envelope string or null.
+- `legacyBest`: raw legacy best-score value or null.
+- `pendingCompletion`: raw pending completion journal string.
+- `legacyProgress`: normalized result of the existing application's `buildLegacyProgressPayload()`, required only when both canonical envelopes are absent.
+
+The adapter delegates envelope parsing/checksum validation, pending-round validation, legacy integer normalization, personal-record normalization/update, achievement definitions, and final payload validation to the supplied application-domain instance. This avoids introducing a second set of gameplay rules.
+
+## Selection and transformation
+
+1. Validate that every required storage read succeeded.
+2. Parse and validate primary and backup envelopes through `game.parseUnifiedProgress`, which uses the application's exact FNV-1a checksum implementation.
+3. Select the valid backup only when its revision is higher, matching the current application behavior. If both existing copies are invalid, fail closed.
+4. Parse and validate the pending completion through `game.validatePendingCompletion`.
+5. Use the selected canonical payload, or the supplied validated legacy payload at revision zero.
+6. Preserve the legacy best-score mirror using the same normalization path as `recordLocalProgress`.
+7. If the completion ID already exists in `completedRoundIds`, return `status: "already-applied"` and `requiresJournalCleanup: true` without incrementing counters again.
+8. Otherwise reproduce the current application's counter, history (20 entries), achievement, completion-ID (500 entries), and personal-record update rules.
+9. Validate the complete resulting v3 payload through `game.validateProgressPayload`.
+10. Return the normalized IndexedDB journal shape `{ completionId, expectedRevision, progress, round }`. No storage writes occur.
+
+## Result states
+
+- `prepared`: includes `completion` ready for the IndexedDB prepare/finalize protocol.
+- `already-applied`: no duplicate progress application; caller must use a separately verified atomic journal/session cleanup path.
+- Errors use stable codes such as `LEGACY_READ_UNAVAILABLE`, `LEGACY_PROGRESS_INVALID`, `LEGACY_COMPLETION_INVALID`, and `LEGACY_RESULT_INVALID`.
+
+## Important integration gap
+
+The current IndexedDB `finalizeCompletion` idempotency shortcut checks `progress.lastCompletionId`, while the application validator's recovery classification also recognizes IDs anywhere in `completedRoundIds`. Therefore, an already-applied legacy completion cannot simply be passed through the normal finalize call when its ID is older than the most recent completion. Before integration, add a dedicated transaction that:
+- verifies the current IndexedDB progress contains the completion ID in `completedRoundIds`;
+- verifies the pending journal matches the expected completion ID;
+- atomically clears the pending completion and active-session primary/backup records;
+- leaves progress and revision unchanged.
+
+Do not implement this cleanup by deleting keys outside a transaction.
+
+## Tests and limits
+
+The browser test file `web/tests/browser/legacy-completion-adapter.spec.cjs` exercises the transformation with a domain-contract fixture, including exact checksum selection, backup recovery, invalid-copy refusal, duplicate suppression, revision-zero legacy import, failed reads, malformed journals, and invalid rounds.
+
+These tests verify the adapter's deterministic contract against a test double. They do **not** instantiate the actual `Remix2048Web` class, prove the adapter is wired to the live application, or verify the IndexedDB transaction. Those remain explicit gates.
+
+No production LocalStorage values are read or changed by this module. It is not imported into the production app and is not used by the live game.
