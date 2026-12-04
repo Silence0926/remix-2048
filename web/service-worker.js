@@ -40,7 +40,7 @@ self.addEventListener("install", (event) => {
 
 function parseCacheVersion(cacheName) {
   if (!cacheName.startsWith(CACHE_PREFIX)) return null;
-  const match = /^v(\\d+)$/.exec(cacheName.slice(CACHE_PREFIX.length));
+  const match = /^v(\d+)$/.exec(cacheName.slice(CACHE_PREFIX.length));
   if (!match) return null;
   const version = Number(match[1]);
   return Number.isSafeInteger(version) ? version : null;
