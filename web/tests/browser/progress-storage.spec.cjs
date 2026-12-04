@@ -1445,7 +1445,8 @@ test("SHA-256 progress integrity is committed with migration and completion, the
     const service = window.Remix2048ProgressStorage.createProgressStorage({
       databaseName,
       validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch,
-      validateMigrationLease: (candidate, source) => candidate.token === lease.token && source === fingerprint
+      validateMigrationLease: (candidate, source) => candidate.token === lease.token && source === fingerprint,
+      validateRecords: records => records && records.progress ? true : false
     });
     const completion = {
       completionId: "integrity-round-1",
