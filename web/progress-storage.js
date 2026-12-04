@@ -166,6 +166,11 @@
     const validateRecords = typeof options.validateRecords === "function"
       ? options.validateRecords
       : null;
+    const integrityApi = options.progressIntegrity ||
+      (typeof globalThis !== "undefined" ? globalThis.Remix2048ProgressIntegrity : null);
+    const hasIntegrityApi = integrityApi &&
+      typeof integrityApi.createProgressIntegrity === "function" &&
+      typeof integrityApi.verifyProgressIntegrity === "function";
     const BroadcastChannelImpl = Object.prototype.hasOwnProperty.call(options, "BroadcastChannel")
       ? options.BroadcastChannel
       : (typeof BroadcastChannel !== "undefined" ? BroadcastChannel : null);
@@ -336,6 +341,40 @@
       });
     }
 
+    async function verifyProgressPair(records, key) {
+      if (!Object.prototype.hasOwnProperty.call(records, key)) return { status: "missing" };
+      const descriptorKey = key === "progress" ? "progressIntegrity" : "progressBackupIntegrity";
+      if (!Object.prototype.hasOwnProperty.call(records, descriptorKey)) return { status: "legacy-unverified" };
+      if (!hasIntegrityApi) return { status: "unavailable" };
+      try {
+        const valid = await integrityApi.verifyProgressIntegrity(records[key], records[descriptorKey]);
+        return { status: valid ? "verified" : "mismatch" };
+      } catch (error) { return { status: "invalid", error }; }
+    }
+
+    async function inspectIntegrity() {
+      const records = await readRecords("inspectIntegrity");
+      const [primary, backup] = await Promise.all([
+        verifyProgressPair(records, "progress"), verifyProgressPair(records, "progressBackup")
+      ]);
+      const domain = classifyRecords(records);
+      let status = domain.status;
+      let source = "progress";
+      if (primary.status === "mismatch" || primary.status === "invalid") {
+        if (backup.status === "verified") { status = "recoverable"; source = "progressBackup"; }
+        else status = "invalid";
+      } else if (primary.status === "missing" && backup.status === "verified") {
+        status = "recoverable"; source = "progressBackup";
+      } else if (primary.status === "unavailable" || backup.status === "unavailable") {
+        status = "unverified";
+      }
+      const legacy = primary.status === "legacy-unverified" ||
+        (primary.status === "missing" && backup.status === "legacy-unverified");
+      return { ...domain, status, source,
+        integrity: primary.status === "verified" ? "verified" : legacy ? "legacy-unverified" : primary.status,
+        progressIntegrity: primary, backupIntegrity: backup, records };
+    }
+
     function classifyRecords(records) {
       if (Object.keys(records).length === 0) {
         return { status: "empty", integrity: "empty" };
@@ -362,10 +401,13 @@
     }
 
     function inspect() {
-      return readRecords("inspect").then(records => ({
-        ...classifyRecords(records),
-        records
-      }));
+      return readRecords("inspect").then(records => ({ ...classifyRecords(records), records }));
+    }
+
+    function inspectVerified() {
+      if (!hasIntegrityApi) return Promise.reject(fail("STORAGE_UNAVAILABLE", "inspectVerified", null,
+        "The SHA-256 integrity module is not available."));
+      return inspectIntegrity();
     }
 
     function readRecoveryState() {
@@ -402,11 +444,31 @@
         if (records.progress === undefined) return { status: "empty" };
         const progress = records.progress;
         if (!progress || typeof progress !== "object" || Array.isArray(progress) ||
-            !Number.isSafeInteger(progress.revision) || progress.revision < 0) {
-          return { status: "invalid", progress };
-        }
+            !Number.isSafeInteger(progress.revision) || progress.revision < 0) return { status: "invalid", progress };
         return { status: "found", progress, revision: progress.revision };
       });
+    }
+
+    async function readVerifiedProgress() {
+      if (!hasIntegrityApi) throw fail("STORAGE_UNAVAILABLE", "readVerifiedProgress", null,
+        "The SHA-256 integrity module is not available.");
+      const records = await readRecords("readVerifiedProgress");
+      if (records.progress === undefined && records.progressBackup === undefined) return { status: "empty", integrity: "empty" };
+      const [primary, backup] = await Promise.all([
+        verifyProgressPair(records, "progress"), verifyProgressPair(records, "progressBackup")
+      ]);
+      const valid = record => record && typeof record === "object" && !Array.isArray(record) &&
+        Number.isSafeInteger(record.revision) && record.revision >= 0;
+      if (primary.status === "verified" && valid(records.progress))
+        return { status: "found", progress: records.progress, revision: records.progress.revision, integrity: "verified" };
+      if (primary.status === "legacy-unverified" && valid(records.progress))
+        return { status: "found", progress: records.progress, revision: records.progress.revision, integrity: "legacy-unverified" };
+      if (backup.status === "verified" && valid(records.progressBackup))
+        return { status: "recoverable", progress: records.progressBackup, revision: records.progressBackup.revision,
+          integrity: "verified", source: "progressBackup" };
+      if (["mismatch", "invalid"].includes(primary.status) || ["mismatch", "invalid"].includes(backup.status))
+        return { status: "invalid", integrity: "invalid", primaryIntegrity: primary.status, backupIntegrity: backup.status };
+      return { status: "unverified", integrity: "unverified", primaryIntegrity: primary.status, backupIntegrity: backup.status };
     }
 
     function writeTransaction(operation, queueRequests) {
@@ -535,7 +597,18 @@
       }
       try { validateJsonData(completion, "finalizeCompletion"); }
       catch (error) { return Promise.reject(error); }
-      const task = checkpointQueue.then(() => writeTransaction("finalizeCompletion", (tx, context) => {
+      const integrityPreparation = hasIntegrityApi
+        ? readRecords("prepareFinalizeCompletionIntegrity").then(async records => {
+          const current = records.progress;
+          const revision = current === undefined ? 0 : current && current.revision;
+          if (!Number.isSafeInteger(revision) || revision < 0 || revision !== completion.expectedRevision)
+            throw fail("STORAGE_CONFLICT", "finalizeCompletion", null, "Progress changed before integrity preparation.");
+          const next = { ...completion.progress, lastCompletionId: completion.completionId, revision: revision + 1 };
+          return { nextIntegrity: await integrityApi.createProgressIntegrity(next),
+            backupIntegrity: current === undefined ? null : await integrityApi.createProgressIntegrity(current) };
+        }) : Promise.resolve(null);
+      const task = Promise.all([checkpointQueue, integrityPreparation]).then(([, preparedIntegrity]) =>
+        writeTransaction("finalizeCompletion", (tx, context) => {
         validateOwner(owner, validateOwnerToken, "finalizeCompletion");
         const store = tx.objectStore(STORE);
         const pendingRequest = store.get("pendingCompletion");
@@ -566,13 +639,18 @@
             if (currentRevision !== completion.expectedRevision) {
               throw fail("STORAGE_CONFLICT", "finalizeCompletion", null, "Progress changed after the completion journal was prepared.");
             }
-            if (progress !== undefined) store.put(progress, "progressBackup");
+            if (progress !== undefined) {
+              store.put(progress, "progressBackup");
+              if (preparedIntegrity && preparedIntegrity.backupIntegrity)
+                store.put(preparedIntegrity.backupIntegrity, "progressBackupIntegrity");
+            }
             const nextProgress = {
               ...(completion.progress || {}),
               lastCompletionId: completion.completionId,
               revision: Math.max(0, Number(progress && progress.revision) || 0) + 1
             };
             store.put(nextProgress, "progress");
+            if (preparedIntegrity) store.put(preparedIntegrity.nextIntegrity, "progressIntegrity");
             store.delete("activeSession");
             store.delete("activeSessionBackup");
             store.delete("pendingCompletion");
@@ -742,7 +820,13 @@
       try { leaseValid = validateMigrationLease(migrationLease, sourceFingerprint) === true; }
       catch (error) { return Promise.reject(fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot", error)); }
       if (!leaseValid) return Promise.reject(fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot"));
-      const task = checkpointQueue.then(() => writeTransaction("migrateValidatedSnapshot", (tx, context) => {
+      const migratedRevision = Number.isSafeInteger(snapshot.progress.revision) && snapshot.progress.revision >= 0
+        ? snapshot.progress.revision : 1;
+      const migratedProgress = { ...snapshot.progress, revision: migratedRevision };
+      const integrityPreparation = hasIntegrityApi
+        ? integrityApi.createProgressIntegrity(migratedProgress) : Promise.resolve(null);
+      const task = Promise.all([checkpointQueue, integrityPreparation]).then(([, progressIntegrity]) =>
+        writeTransaction("migrateValidatedSnapshot", (tx, context) => {
         const store = tx.objectStore(STORE);
         const metadataRequest = store.get("migrationMetadata");
         const keysRequest = store.getAllKeys();
@@ -764,10 +848,8 @@
               throw fail("STORAGE_MIGRATION_REFUSED", "migrateValidatedSnapshot", null,
                 "The target database is not empty; migration will not overwrite existing records.");
             }
-            const migratedRevision = Number.isSafeInteger(snapshot.progress.revision) && snapshot.progress.revision >= 0
-              ? snapshot.progress.revision
-              : 1;
-            store.put({ ...snapshot.progress, revision: migratedRevision }, "progress");
+            store.put(migratedProgress, "progress");
+            if (progressIntegrity) store.put(progressIntegrity, "progressIntegrity");
             if (snapshot.activeSession !== undefined && snapshot.activeSession !== null) store.put(snapshot.activeSession, "activeSession");
             if (snapshot.activeSessionBackup !== undefined && snapshot.activeSessionBackup !== null) store.put(snapshot.activeSessionBackup, "activeSessionBackup");
             if (snapshot.pendingCompletion !== undefined && snapshot.pendingCompletion !== null) store.put(snapshot.pendingCompletion, "pendingCompletion");
@@ -808,9 +890,11 @@
     return Object.freeze({
       open,
       inspect,
+      inspectVerified,
       readRecoveryState,
       subscribe,
       readProgress,
+      readVerifiedProgress,
       checkpointActiveSession,
       prepareCompletion,
       finalizeCompletion,
