@@ -1392,6 +1392,14 @@ test("versioned SHA-256 integrity rejects unknown formats and non-JSON progress 
     const wrongCanonicalization = await api.verifyProgressIntegrity(record, {
       ...valid, canonicalization: "unknown-v9"
     });
+    const extraDescriptor = await api.verifyProgressIntegrity(record, {
+      ...valid, legacyChecksum: "abcd"
+    });
+    const hiddenRecord = { revision: 1 };
+    Object.defineProperty(hiddenRecord, "hidden", { value: "not-hashed", enumerable: false });
+    let hiddenPropertyCode;
+    try { api.stableStringify(hiddenRecord); }
+    catch (error) { hiddenPropertyCode = error.code; }
     const codes = [];
     const invalidValues = [
       { value: undefined },
@@ -1409,10 +1417,12 @@ test("versioned SHA-256 integrity rejects unknown formats and non-JSON progress 
     try {
       await api.createProgressIntegrity(record, { crypto: {}, TextEncoder });
     } catch (error) { unavailableCode = error.code; }
-    return { wrongAlgorithm, wrongCanonicalization, codes, unavailableCode };
+    return { wrongAlgorithm, wrongCanonicalization, extraDescriptor, hiddenPropertyCode, codes, unavailableCode };
   });
   expect(result.wrongAlgorithm).toBe(false);
   expect(result.wrongCanonicalization).toBe(false);
+  expect(result.extraDescriptor).toBe(false);
+  expect(result.hiddenPropertyCode).toBe("PROGRESS_INTEGRITY_INVALID_DATA");
   expect(result.codes).toEqual([
     "PROGRESS_INTEGRITY_INVALID_DATA",
     "PROGRESS_INTEGRITY_INVALID_DATA",
