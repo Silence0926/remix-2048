@@ -66,3 +66,12 @@ Safety rules:
 - If the journal is absent but either active-session record remains, the operation aborts rather than deleting a potentially live board.
 - A retry after a successful cleanup returns `already-clean` only when progress still proves the completion was applied and both active-session records are absent.
 - This method is still isolated from the live app; no production caller invokes it.
+
+## Live application validator binding
+
+A browser acceptance test now loads the real application page and captures the actual `Remix2048Web` instance at construction time in a test-only script interception. It passes that instance to `createApplicationProgressValidator` and exercises:
+- a valid v3 progress record (including the live game's actual achievement and personal-record validation);
+- a valid pending completion whose ID is already applied, classified as `cleanup-required`;
+- an invalid active-session snapshot rejected by the live game's validator.
+
+This closes the earlier test-double-only gap for validator binding. The legacy completion adapter's own domain calculations are still tested against a domain-contract fixture; it is not yet directly run against the live instance or connected to production storage.
