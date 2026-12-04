@@ -59,6 +59,8 @@ test("adapter converts a validated v3 completion into the normalized IndexedDB j
   expect(result.prepared.status).toBe("prepared");
   expect(result.prepared.source).toBe("primary");
   expect(result.prepared.completion.expectedRevision).toBe(7);
+  expect(result.prepared.baseProgress.stats.games).toBe(4);
+  expect(result.prepared.baseProgress.stats.bestScore).toBe(200);
   expect(result.prepared.completion.completionId).toBe("round-2026-12-04-001");
   expect(result.prepared.completion.progress.stats.games).toBe(5);
   expect(result.prepared.completion.progress.stats.bestScore).toBe(256);
@@ -141,6 +143,8 @@ test("adapter starts at revision zero when only validated legacy progress exists
   expect(result.status).toBe("prepared");
   expect(result.source).toBe("empty");
   expect(result.completion.expectedRevision).toBe(0);
+  expect(result.baseProgress.stats.games).toBe(4);
+  expect(result.baseProgress.stats.bestScore).toBe(300);
   expect(result.completion.progress.stats.bestScore).toBe(300);
   expect(result.completion.progress.stats.games).toBe(5);
 });
