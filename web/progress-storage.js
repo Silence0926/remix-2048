@@ -540,12 +540,9 @@
         const store = tx.objectStore(STORE);
         const pendingRequest = store.get("pendingCompletion");
         const progressRequest = store.get("progress");
-        const activeRequest = store.get("activeSession");
-        const activeBackupRequest = store.get("activeSessionBackup");
-        let pendingReady = false, progressReady = false, activeReady = false, activeBackupReady = false;
-        let pending, progress, active, activeBackup;
+        let pendingReady = false, progressReady = false, pending, progress;
         const apply = () => {
-          if (!pendingReady || !progressReady || !activeReady || !activeBackupReady) return;
+          if (!pendingReady || !progressReady) return;
           try {
             validateOwner(owner, validateOwnerToken, "finalizeCompletion");
             if (progress && progress.lastCompletionId === completion.completionId) {
@@ -606,9 +603,12 @@
         const store = tx.objectStore(STORE);
         const pendingRequest = store.get("pendingCompletion");
         const progressRequest = store.get("progress");
-        let pendingReady = false, progressReady = false, pending, progress;
+        const activeRequest = store.get("activeSession");
+        const activeBackupRequest = store.get("activeSessionBackup");
+        let pendingReady = false, progressReady = false, activeReady = false, activeBackupReady = false;
+        let pending, progress, active, activeBackup;
         const apply = () => {
-          if (!pendingReady || !progressReady) return;
+          if (!pendingReady || !progressReady || !activeReady || !activeBackupReady) return;
           try {
             validateOwner(owner, validateOwnerToken, "acknowledgeAlreadyAppliedCompletion");
             if (pending !== undefined && (!pending || pending.completionId !== completionId)) {
