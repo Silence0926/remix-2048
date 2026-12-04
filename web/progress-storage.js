@@ -593,6 +593,62 @@
       return task;
     }
 
+    function acknowledgeAlreadyAppliedCompletion(completionId, owner) {
+      if (typeof completionId !== "string" || !completionId || completionId.length > 128) {
+        return Promise.reject(fail("STORAGE_INVALID_DATA", "acknowledgeAlreadyAppliedCompletion"));
+      }
+      validateOwner(owner, validateOwnerToken, "acknowledgeAlreadyAppliedCompletion");
+      const task = checkpointQueue.then(() => writeTransaction("acknowledgeAlreadyAppliedCompletion", (tx, context) => {
+        validateOwner(owner, validateOwnerToken, "acknowledgeAlreadyAppliedCompletion");
+        const store = tx.objectStore(STORE);
+        const pendingRequest = store.get("pendingCompletion");
+        const progressRequest = store.get("progress");
+        let pendingReady = false, progressReady = false, pending, progress;
+        const apply = () => {
+          if (!pendingReady || !progressReady) return;
+          try {
+            validateOwner(owner, validateOwnerToken, "acknowledgeAlreadyAppliedCompletion");
+            if (pending !== undefined && pending.completionId !== completionId) {
+              throw fail("STORAGE_CONFLICT", "acknowledgeAlreadyAppliedCompletion", null,
+                "A different completion journal is pending.");
+            }
+            const alreadyApplied = !!progress && (
+              progress.lastCompletionId === completionId ||
+              (Array.isArray(progress.completedRoundIds) && progress.completedRoundIds.includes(completionId))
+            );
+            if (!alreadyApplied) {
+              throw fail("STORAGE_CONFLICT", "acknowledgeAlreadyAppliedCompletion", null,
+                "The current progress does not contain this completion ID.");
+            }
+            store.delete("pendingCompletion");
+            store.delete("activeSession");
+            store.delete("activeSessionBackup");
+            context.result = {
+              status: pending === undefined ? "already-clean" : "cleaned",
+              completionId,
+              progress
+            };
+          } catch (error) {
+            transactionErrors.set(tx, error instanceof StorageError ? error : requestError(error, "acknowledgeAlreadyAppliedCompletion"));
+            try { tx.abort(); } catch {}
+          }
+        };
+        pendingRequest.onsuccess = () => {
+          pending = pendingRequest.result;
+          pendingReady = true;
+          apply();
+        };
+        progressRequest.onsuccess = () => {
+          progress = progressRequest.result;
+          progressReady = true;
+          apply();
+        };
+        pendingRequest.onerror = progressRequest.onerror = () => { try { tx.abort(); } catch {} };
+      }));
+      checkpointQueue = task.catch(() => {});
+      return task;
+    }
+
     function replaceSaveState(snapshot, owner, expectedState) {
       validateSnapshot(snapshot, "replaceSaveState");
       validateOwner(owner, validateOwnerToken, "replaceSaveState");
@@ -737,6 +793,7 @@
       checkpointActiveSession,
       prepareCompletion,
       finalizeCompletion,
+      acknowledgeAlreadyAppliedCompletion,
       replaceSaveState,
       migrateValidatedSnapshot,
       close,
