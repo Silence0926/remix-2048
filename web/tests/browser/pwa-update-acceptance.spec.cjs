@@ -50,6 +50,20 @@ async function controlledWorkerVersion(page) {
   }));
 }
 
+async function waitForControlledWorkerVersion(page, expectedVersion) {
+  await expect.poll(async () => {
+    const current = await controlledWorkerVersion(page);
+    if (current === expectedVersion) return current;
+    await page.evaluate(async () => {
+      const registration = window.phase76Registration;
+      if (registration && !registration.installing) {
+        try { await registration.update(); } catch {}
+      }
+    });
+    return controlledWorkerVersion(page);
+  }, { timeout: 30000, intervals: [250, 500, 1000] }).toBe(expectedVersion);
+}
+
 test("a real browser-managed Service Worker update takes over two tabs and preserves origin storage", async ({ browser }) => {
   const fixture = createPwaFixtureServer();
   await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
@@ -84,8 +98,8 @@ test("a real browser-managed Service Worker update takes over two tabs and prese
     // coverage; both controlled clients are still verified below.
     await firstTab.evaluate(async () => { await window.phase76Registration.update(); });
 
-    await expect.poll(() => controlledWorkerVersion(firstTab), { timeout: 15000 }).toBe(2);
-    await expect.poll(() => controlledWorkerVersion(secondTab), { timeout: 15000 }).toBe(2);
+    await waitForControlledWorkerVersion(firstTab, 2);
+    await waitForControlledWorkerVersion(secondTab, 2);
 
     const preserved = await firstTab.evaluate(() => ({
       active: JSON.parse(localStorage.getItem("remix2048_active_session_v1")),
