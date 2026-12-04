@@ -1268,8 +1268,7 @@ test("application validator bridge binds a live Remix2048Web instance", async ({
   await page.addScriptTag({ url: "/progress-record-validator.js" });
   const result = await page.evaluate(() => {
     const game = window.__phase100LiveGame;
-    const validate = window.Remix2048ProgressRecordValidator.createApplicationProgressValidator(game);
-    const validateRecords = validate();
+    const validateRecords = window.Remix2048ProgressRecordValidator.createApplicationProgressValidator(game);
     const payload = {
       stats: { games: 1, totalMoves: 10, bestScore: 100, bestTile: 64, totalScore: 100, bestCombo: 2, totalMerges: 4 },
       history: [], achievements: [], completedRoundIds: ["live-round"],
