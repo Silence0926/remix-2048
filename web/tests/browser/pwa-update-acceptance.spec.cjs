@@ -51,20 +51,6 @@ async function controlledWorkerVersion(page) {
 }
 
 async function waitForControlledWorkerVersion(page, expectedVersion) {
-  try {
-    await expect.poll(() => controlledWorkerVersion(page), {
-      timeout: 5000,
-      intervals: [250, 500, 1000]
-    }).toBe(expectedVersion);
-    return;
-  } catch {
-    // A second sequential update check is safer than overlapping calls from
-    // multiple tabs; the registration is shared by both controlled clients.
-  }
-  await page.evaluate(async () => {
-    const registration = window.phase76Registration;
-    if (registration) await registration.update();
-  });
   await expect.poll(() => controlledWorkerVersion(page), {
     timeout: 15000,
     intervals: [250, 500, 1000]
