@@ -768,7 +768,23 @@
       } catch (error) {
         return Promise.reject(error);
       }
-      const task = checkpointQueue.then(() => writeTransaction("replaceSaveState", (tx, context) => {
+      const integrityPreparation = hasIntegrityApi
+        ? readRecords("prepareReplaceSaveStateIntegrity").then(async currentRecords => {
+          let sameSnapshot = false;
+          try { sameSnapshot = stableStringify(currentRecords) === stableStringify(expectedState); }
+          catch (error) { throw fail("STORAGE_INVALID_DATA", "replaceSaveState", error); }
+          if (!sameSnapshot) throw fail("STORAGE_CONFLICT", "replaceSaveState", null,
+            "The canonical save snapshot changed before integrity preparation.");
+          const current = currentRecords.progress;
+          const revision = current === undefined ? 0 : current && current.revision;
+          if (!Number.isSafeInteger(revision) || revision < 0 || revision >= Number.MAX_SAFE_INTEGER)
+            throw fail("STORAGE_INVALID_DATA", "replaceSaveState", null, "The current progress revision is invalid or exhausted.");
+          const next = { ...snapshot.progress, revision: revision + 1 };
+          return { revision: revision + 1, nextIntegrity: await integrityApi.createProgressIntegrity(next),
+            backupIntegrity: current === undefined ? null : await integrityApi.createProgressIntegrity(current) };
+        }) : Promise.resolve(null);
+      const task = Promise.all([checkpointQueue, integrityPreparation]).then(([, preparedIntegrity]) =>
+        writeTransaction("replaceSaveState", (tx, context) => {
         validateOwner(owner, validateOwnerToken, "replaceSaveState");
         const store = tx.objectStore(STORE);
         const keysRequest = store.getAllKeys();
@@ -798,8 +814,18 @@
               throw fail("STORAGE_INVALID_DATA", "replaceSaveState", null, "The current progress revision is invalid or exhausted.");
             }
             const nextRevision = currentRevision + 1;
-            if (currentProgress !== undefined) store.put(currentProgress, "progressBackup");
+            if (preparedIntegrity && nextRevision !== preparedIntegrity.revision) {
+              throw fail("STORAGE_CONFLICT", "replaceSaveState", null, "Progress revision changed during integrity preparation.");
+            }
+            if (currentProgress !== undefined) {
+              store.put(currentProgress, "progressBackup");
+              if (preparedIntegrity && preparedIntegrity.backupIntegrity)
+                store.put(preparedIntegrity.backupIntegrity, "progressBackupIntegrity");
+            } else if (preparedIntegrity) {
+              store.delete("progressBackupIntegrity");
+            }
             store.put({ ...snapshot.progress, revision: nextRevision }, "progress");
+            if (preparedIntegrity) store.put(preparedIntegrity.nextIntegrity, "progressIntegrity");
             for (const key of ["activeSession", "activeSessionBackup", "pendingCompletion"]) {
               if (snapshot[key] === undefined || snapshot[key] === null) store.delete(key);
               else store.put(snapshot[key], key);
