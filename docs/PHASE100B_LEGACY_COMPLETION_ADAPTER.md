@@ -77,3 +77,9 @@ A browser acceptance test now loads the real application page and captures the a
 This closes the earlier test-double-only gap for validator binding. The legacy completion adapter's own domain calculations are still tested against a domain-contract fixture; it is not yet directly run against the live instance or connected to production storage.
 
 The adapter now also has a browser test using the actual `Remix2048Web` instance and its own `buildLegacyProgressPayload()`, `validatePendingCompletion()`, achievement definitions, personal-record normalization/update, and v3 payload validator. It verifies a revision-zero legacy profile can be transformed into a valid v3 completion payload. This is still a pure preparation test: it does not call `prepareCompletion` or `finalizeCompletion` on the IndexedDB service and does not change live LocalStorage.
+
+## Staged migration ordering
+
+For a new migration, persist `baseProgress` as the canonical IndexedDB progress record with `revision: expectedRevision` using `migrateValidatedSnapshot`. Store the returned normalized `completion` as `pendingCompletion` in the same migration transaction. Only after migration commits should the caller invoke `finalizeCompletion(completion, owner)`. The adapter's `completion.progress` is the **post-round** payload; it must not be written as the base migration progress before finalization, or the round would be counted twice.
+
+For a legacy-only profile, the base revision is explicitly zero. For a canonical v2/v3 envelope, preserve its validated source revision. The migration snapshot and completion journal must use exactly the same revision. This ordering is designed so a retry after a successful migration but before caller acknowledgement can safely resume finalization without reapplying the round.
