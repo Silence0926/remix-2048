@@ -187,9 +187,10 @@ test("the current application continues to read LocalStorage when a newer protot
   await page.route("**/app.js", async route => {
     const response = await route.fetch();
     const source = await response.text();
+    const usesIndexedDB = /indexedDB/i.test(source);
     const exposed = source.replace(
       "new Remix2048Web();",
-      "window.__phase100LiveGame = new Remix2048Web(); window.__phase100AppSourceUsesIndexedDB = /indexedDB/i.test(" + JSON.stringify(source) + ");"
+      "window.__phase100LiveGame = new Remix2048Web(); window.__phase100AppSourceUsesIndexedDB = " + String(usesIndexedDB) + ";"
     );
     await route.fulfill({ response, body: exposed });
   });
