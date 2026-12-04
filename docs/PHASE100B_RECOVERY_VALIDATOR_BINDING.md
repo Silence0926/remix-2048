@@ -4,7 +4,7 @@
 
 ## 1. Responsibility boundary
 
-`web/progress-storage.js` owns IndexedDB transactions, owner checks, revision gates, completion journals, and atomicity. The game owns domain validation. The adapter receives the complete record map through `validateRecords(records)`. The factory `Remix2048ProgressRecordValidator.createProgressRecordValidator({ validateProgressPayload, validatePendingCompletion, validateActiveSession })` produces this callback. Pass bound game methods so their instance dependencies remain available.
+`web/progress-storage.js` owns IndexedDB transactions, owner checks, revision gates, completion journals, and atomicity. The game owns domain validation. The adapter receives the complete record map through `validateRecords(records)`. The factory `Remix2048ProgressRecordValidator.createProgressRecordValidator({ validateProgressPayload, validatePendingCompletion, validateActiveSession })` produces this callback. The convenience bridge `createApplicationProgressValidator(game)` binds the actual `Remix2048Web` instance methods `validateProgressPayload`, `validatePendingCompletion`, and `validateActiveSession`; it rejects instances missing any method. This bridge is implemented and browser-tested, but the app does not yet instantiate or pass it to IndexedDB.
 
 Supported validator results:
 
@@ -24,11 +24,11 @@ The `progress` and `progressBackup` records contain the progression payload plus
 - `lastCompletionId`: optional non-empty completion ID.
 - Payload fields: `stats`, `history`, `achievements`, `completedRoundIds`, and optional version-3 `records`.
 
-The binding should strip adapter metadata, then call the existing `validateProgressPayload(payload, version)` (version 3 when `records` exists, otherwise version 2). Validate each copy independently before comparing revisions. If `lastCompletionId` exists, require it to appear in `completedRoundIds`. Never normalize invalid canonical data into an empty profile during recovery.
+The bridge calls the existing `Remix2048Web.validateProgressPayload(payload, version)` with the game instance as `this`. This method validates the statistics counters, bounded history, unique completed-round IDs, achievement IDs, and version-3 personal-record structure. The record factory strips adapter metadata, then calls it with version 3 when `records` exists, otherwise version 2. Validate each copy independently before comparing revisions. Note: the current LocalStorage representation is a checksummed JSON envelope (`version`, `revision`, `checksum`, `data`); the new IndexedDB record map stores normalized records and does not carry that envelope checksum. The future integration must preserve equivalent integrity verification or formally replace it with a separately reviewed IndexedDB integrity scheme. If `lastCompletionId` exists, require it to appear in `completedRoundIds`. Never normalize invalid canonical data into an empty profile during recovery.
 
 ### Active session and backup
 
-Each checkpoint record wraps:
+The bridge calls `Remix2048Web.validateActiveSession(snapshot)` with the game instance as `this`. This checks the actual board/session snapshot, including grid dimensions and tiles, numeric counters, game mode, tasks, frozen cells, RNG state, and optional checksum. Each IndexedDB checkpoint record wraps:
 
 - `snapshot`: game session object validated by `validateActiveSession(snapshot)`.
 - `sequence`: positive safe integer, monotonic within the epoch.
@@ -39,7 +39,7 @@ The backup may be absent before the first successful checkpoint; absence alone i
 
 ### Pending completion
 
-The adapter journal contains `completionId`, `expectedRevision`, and the full resulting `progress` payload. The factory requires the source round record (e.g. `round`), validates it with `validatePendingCompletion(round)`, and requires `round.id === completionId`. The current isolated service accepts the generic journal payload; the future app adapter must supply the `round` field before the factory can classify that journal as valid. Cross-check the ID against the resulting payload's `completedRoundIds`.
+The adapter journal contains `completionId`, `expectedRevision`, and the full resulting `progress` payload. The bridge calls the existing `Remix2048Web.validatePendingCompletion(round)` with the game instance as `this`. The method checks the round ID, timestamp, mode, board size, score/move/tile/combo/merge/task counters, and optional daily seed. The factory requires the source round record (e.g. `round`) and requires `round.id === completionId`. **The current LocalStorage journal is only the round-completion record** (`id`, `at`, `score`, `mode`, etc.); it does not contain the new IndexedDB journal's `expectedRevision` and resulting `progress` payload. Therefore a migration adapter must construct the normalized journal atomically from the validated round and the validated next progress state. It must not copy the old journal object directly into `pendingCompletion`. Cross-check the ID against the resulting payload's `completedRoundIds`.
 
 A valid pending journal means recovery work remains; it is not corruption. If progress already contains the same `lastCompletionId`, classify it as recoverable cleanup and do not apply the round twice.
 
@@ -102,7 +102,7 @@ Required ordering:
 
 `web/progress-record-validator.js` currently validates progress records and revision metadata, backup precedence, active-session wrappers and snapshots, pending completion payloads, and migration metadata. It can classify a valid backup-only state as `recoverable`, recognize an already-applied completion that still needs journal cleanup, and reject equal-revision divergent progress copies. Browser tests exercise missing-validator `unverified`, valid, recoverable, and invalid outcomes. The 32-test storage contract suite passes in Chromium, Firefox, and WebKit; the separate Chromium acceptance suite reports 93 passing tests and game logic CI reports 271 passing tests.
 
-The factory uses test validators in its current browser tests. It has not yet been bound to the actual application methods, and that binding remains a separate integration gate.
+The application bridge is tested with validator methods that enforce instance-bound calls and with a missing-method rejection case. The source app method names and contracts have been audited. A live `Remix2048Web` instance has not yet been passed into the bridge, and the bridge has not been wired into `createProgressStorage`; those remain separate integration gates.
 
 ## 7. Explicit boundary
 
