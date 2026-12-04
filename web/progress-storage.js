@@ -361,12 +361,12 @@
       let status = domain.status;
       let source = "progress";
       if (primary.status === "mismatch" || primary.status === "invalid") {
-        if (backup.status === "verified") { status = "recoverable"; source = "progressBackup"; }
+        if (backup.status === "verified" && domain.status !== "invalid") { status = "recoverable"; source = "progressBackup"; }
         else status = "invalid";
-      } else if (primary.status === "missing" && backup.status === "verified") {
+      } else if (primary.status === "missing" && backup.status === "verified" && domain.status !== "invalid") {
         status = "recoverable"; source = "progressBackup";
-      } else if (primary.status === "unavailable" || backup.status === "unavailable") {
-        status = "unverified";
+      } else if (primary.status === "legacy-unverified" || primary.status === "unavailable" || backup.status === "unavailable") {
+        if (domain.status !== "invalid") status = "unverified";
       }
       const legacy = primary.status === "legacy-unverified" ||
         (primary.status === "missing" && backup.status === "legacy-unverified");
