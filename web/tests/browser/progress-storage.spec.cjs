@@ -1512,3 +1512,73 @@ test("SHA-256 progress integrity is committed with migration and completion, the
   expect(result.inspectPrimaryIntegrity).toBe("mismatch");
   expect(result.inspectBackupIntegrity).toBe("verified");
 });
+
+
+test("completion refuses a same-revision legacy write that races asynchronous digest preparation", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-integrity.js" });
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const realIntegrity = window.Remix2048ProgressIntegrity;
+    const owner = { ownerId: "digest-race-owner", sessionEpoch: "digest-race-epoch" };
+    const databaseName = "phase100b-integrity-race-" + crypto.randomUUID();
+    const initial = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName, validateOwner: () => true,
+      validateRecords: records => records && records.progress ? true : false
+    });
+    await initial.open();
+    await initial.replaceSaveState({ progress: { stats: { games: 1 } } }, owner, {});
+    const completion = {
+      completionId: "digest-race-round", expectedRevision: 1,
+      progress: { stats: { games: 2 }, completedRoundIds: ["digest-race-round"] }
+    };
+    await initial.prepareCompletion(completion, owner);
+
+    let startDigest;
+    const digestStarted = new Promise(resolve => { startDigest = resolve; });
+    let releaseDigest;
+    const digestGate = new Promise(resolve => { releaseDigest = resolve; });
+    const gatedIntegrity = {
+      createProgressIntegrity: async record => {
+        startDigest();
+        await digestGate;
+        return realIntegrity.createProgressIntegrity(record);
+      },
+      verifyProgressIntegrity: realIntegrity.verifyProgressIntegrity
+    };
+    const writer = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName, validateOwner: () => true,
+      validateRecords: records => records && records.progress ? true : false,
+      progressIntegrity: gatedIntegrity
+    });
+    await writer.open();
+    const finalizing = writer.finalizeCompletion(completion, owner);
+    await digestStarted;
+
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open(databaseName);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction("records", "readwrite");
+        const store = tx.objectStore("records");
+        const read = store.get("progress");
+        read.onsuccess = () => store.put({ ...read.result, stats: { games: 7 } }, "progress");
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => { db.close(); reject(tx.error); };
+      };
+    });
+    releaseDigest();
+    let conflictCode;
+    try { await finalizing; } catch (error) { conflictCode = error.code; }
+    const records = (await writer.inspect()).records;
+    writer.close();
+    initial.close();
+    return { conflictCode, revision: records.progress.revision, games: records.progress.stats.games,
+      journalRetained: records.pendingCompletion.completionId };
+  });
+  expect(result.conflictCode).toBe("STORAGE_CONFLICT");
+  expect(result.revision).toBe(1);
+  expect(result.games).toBe(7);
+  expect(result.journalRetained).toBe("digest-race-round");
+});
