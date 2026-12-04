@@ -83,3 +83,7 @@ The adapter now also has a browser test using the actual `Remix2048Web` instance
 For a new migration, persist `baseProgress` as the canonical IndexedDB progress record with `revision: expectedRevision` using `migrateValidatedSnapshot`. Store the returned normalized `completion` as `pendingCompletion` in the same migration transaction. Only after migration commits should the caller invoke `finalizeCompletion(completion, owner)`. The adapter's `completion.progress` is the **post-round** payload; it must not be written as the base migration progress before finalization, or the round would be counted twice.
 
 For a legacy-only profile, the base revision is explicitly zero. For a canonical v2/v3 envelope, preserve its validated source revision. The migration snapshot and completion journal must use exactly the same revision. This ordering is designed so a retry after a successful migration but before caller acknowledgement can safely resume finalization without reapplying the round.
+
+## Migration target isolation
+
+The migration transaction now checks all object-store keys before its first write. An exact same-source retry is still recognized through migration metadata, but a database with any other pre-existing record is refused rather than having orphan active-session, backup, or journal records overwritten. The snapshot is also checked for JSON-safe data before the transaction begins. A browser contract test seeds an active-session-only target and verifies migration refuses while preserving that record.
