@@ -194,6 +194,16 @@ test("the current application continues to read LocalStorage when a newer protot
     );
     await route.fulfill({ response, body: exposed });
   });
+  // Keep the page on the network-served test script after reload; otherwise
+  // the browser-managed worker may serve a cached app.js without the test hook.
+  await page.addInitScript(() => {
+    if (navigator.serviceWorker && typeof navigator.serviceWorker.register === "function") {
+      Object.defineProperty(navigator.serviceWorker, "register", {
+        value: () => Promise.reject(new Error("Service Worker disabled for this compatibility fixture")),
+        configurable: true
+      });
+    }
+  });
   await page.goto("/");
   await page.waitForFunction(() => Boolean(window.__phase100LiveGame));
 
