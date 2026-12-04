@@ -181,3 +181,90 @@ test("the production Service Worker can be rolled back without deleting LocalSto
     await new Promise(resolve => fixture.server.close(resolve));
   }
 });
+
+
+test("the current application continues to read LocalStorage when a newer prototype IndexedDB record exists", async ({ page }) => {
+  await page.route("**/app.js", async route => {
+    const response = await route.fetch();
+    const source = await response.text();
+    const exposed = source.replace(
+      "new Remix2048Web();",
+      "window.__phase100LiveGame = new Remix2048Web(); window.__phase100AppSourceUsesIndexedDB = /indexedDB/i.test(" + JSON.stringify(source) + ");"
+    );
+    await route.fulfill({ response, body: exposed });
+  });
+  await page.goto("/");
+  await page.waitForFunction(() => Boolean(window.__phase100LiveGame));
+
+  const result = await page.evaluate(async () => {
+    const game = window.__phase100LiveGame;
+    const payload = game.buildLegacyProgressPayload();
+    payload.stats.games = 7;
+    payload.stats.bestScore = 777;
+    payload.stats.totalScore = 1777;
+    const envelope = {
+      version: 3,
+      revision: 9,
+      checksum: game.checksumProgressPayload(payload),
+      data: payload
+    };
+    const serialized = JSON.stringify(envelope);
+    localStorage.setItem(game.getLocalProgressKey(), serialized);
+    localStorage.setItem(game.getLocalProgressBackupKey(), serialized);
+
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open("remix2048-player-data-prototype", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("records");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction("records", "readwrite");
+        tx.objectStore("records").put({ revision: 99, stats: { games: 999, bestScore: 999999 } }, "progress");
+        tx.objectStore("records").put({ algorithm: "SHA-256", digest: "b".repeat(64),
+          canonicalization: "remix2048-stable-json-v1" }, "progressIntegrity");
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => { db.close(); reject(tx.error); };
+      };
+    });
+    return { localStorageEnvelope: serialized };
+  });
+
+  await page.reload();
+  await page.waitForFunction(() => Boolean(window.__phase100LiveGame));
+  const afterReload = await page.evaluate(async () => {
+    const game = window.__phase100LiveGame;
+    const selected = game.readUnifiedProgressEnvelope();
+    const progress = game.readUnifiedProgress();
+    const indexedDb = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("remix2048-player-data-prototype");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction("records", "readonly");
+        const read = tx.objectStore("records").get("progress");
+        read.onsuccess = () => resolve(read.result);
+        tx.onerror = () => { db.close(); reject(tx.error); };
+        tx.oncomplete = () => db.close();
+      };
+    });
+    return {
+      source: selected.source,
+      revision: selected.envelope && selected.envelope.revision,
+      games: progress && progress.stats.games,
+      bestScore: progress && progress.stats.bestScore,
+      indexedDbRevision: indexedDb.revision,
+      indexedDbGames: indexedDb.stats.games,
+      localStorageEnvelope: localStorage.getItem(game.getLocalProgressKey()),
+      appSourceUsesIndexedDB: window.__phase100AppSourceUsesIndexedDB
+    };
+  });
+
+  expect(afterReload.source).toBe("primary");
+  expect(afterReload.revision).toBe(9);
+  expect(afterReload.games).toBe(7);
+  expect(afterReload.bestScore).toBe(777);
+  expect(afterReload.indexedDbRevision).toBe(99);
+  expect(afterReload.indexedDbGames).toBe(999);
+  expect(afterReload.localStorageEnvelope).toBe(result.localStorageEnvelope);
+  expect(afterReload.appSourceUsesIndexedDB).toBe(false);
+});
