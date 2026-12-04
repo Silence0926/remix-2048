@@ -62,6 +62,9 @@
       if (Object.getOwnPropertySymbols(item).length) {
         throw integrityError("PROGRESS_INTEGRITY_INVALID_DATA", "Symbol object properties are not supported.");
       }
+      if (Object.getOwnPropertyNames(item).length !== Object.keys(item).length) {
+        throw integrityError("PROGRESS_INTEGRITY_INVALID_DATA", "Non-enumerable object properties are not supported.");
+      }
       ancestors.add(item);
       const result = Object.create(null);
       for (const key of Object.keys(item).sort()) {
@@ -110,7 +113,8 @@
   }
 
   async function verifyProgressIntegrity(record, integrity, options = {}) {
-    if (!integrity || typeof integrity !== "object" ||
+    if (!integrity || typeof integrity !== "object" || Array.isArray(integrity) ||
+        Object.getOwnPropertyNames(integrity).length !== 3 ||
         integrity.algorithm !== ALGORITHM ||
         integrity.canonicalization !== CANONICALIZATION ||
         typeof integrity.digest !== "string" || !HEX_DIGEST.test(integrity.digest)) {
