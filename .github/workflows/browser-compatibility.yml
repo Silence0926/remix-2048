@@ -1,4 +1,16 @@
 name: Cross-browser Compatibility
+# Runs the isolated storage contract suite and compatibility smoke checks in all engines.
+# This workflow validates the adapter contract independently of production integration.
+# The matrix includes recovery-state classification and subscription commit-boundary tests.
+# The contract suite also checks retry behavior after an aborted checkpoint.
+# Completion and import mutations must match their expected revision/source snapshot.
+# JSON journal validation also rejects hidden array data and preserves special object keys.
+# Persisted progress revisions are validated before recovery or completion.
+# BroadcastChannel messages are advisory cross-tab invalidation hints, never state payloads.
+# Cross-tab delivery tests await the event rather than relying on an arbitrary delay.
+# Recovery validators may distinguish valid, recoverable, and invalid snapshots.
+# Validate the structured recoverable verdict path in the browser matrix.
+# Validate the Phase 92–98 domain-record binding factory against recovery fixtures.
 
 on:
   push:
@@ -17,7 +29,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -43,7 +55,7 @@ jobs:
         run: npm install --no-save --no-package-lock @playwright/test
       - name: Install browser and system dependencies
         run: npx playwright install --with-deps ${{ matrix.browser }}
-      - name: Run cross-browser smoke tests
+      - name: Run storage contract and cross-browser smoke tests
         run: npx playwright test --config=playwright.compat.config.cjs
       - name: Upload compatibility test report
         if: always()
