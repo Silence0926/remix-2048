@@ -301,6 +301,7 @@ test("legacy adapter transforms a completion using the live Remix2048Web domain 
   await page.addScriptTag({ url: "/legacy-completion-adapter.js" });
   const result = await page.evaluate(() => {
     const game = window.__phase100LiveGame;
+    if (game.ownershipInitializationPromise) await game.ownershipInitializationPromise;
     const legacyProgress = game.buildLegacyProgressPayload();
     const completion = {
       id: "live-domain-round",
