@@ -1,6 +1,6 @@
 # Phase 100B — Asynchronous Progress Integrity Integration Design
 
-**Status:** Design only. The standalone SHA-256 primitive exists, but this design is not implemented in the storage service or production app.
+**Status:** Partially implemented in the isolated storage service. The production app remains disconnected; cutover is not authorized.
 
 ## 1. Objective
 
@@ -107,3 +107,27 @@ The migration and completion transactions must never store the post-round payloa
 ## 9. Explicit non-goals
 
 This design does not claim that a digest prevents malicious same-origin script execution, protects secrets, encrypts data, or authenticates a user. It is a versioned corruption-detection layer. Authentication, confidentiality, and hostile-origin threat models require separate controls.
+
+
+## 10. Implementation checkpoint — isolated service
+
+The isolated service now exposes two asynchronous read paths when the SHA-256 module is supplied (or loaded as `Remix2048ProgressIntegrity`):
+
+- `inspectVerified()` — reads the record set, verifies primary and backup progress descriptors outside IndexedDB transactions, and reports the integrity status and selected recovery source.
+- `readVerifiedProgress()` — returns a domain-validated, digest-verified progress record; distinguishes verified, legacy-unverified, recoverable, invalid, and unverified outcomes. A missing descriptor is never labelled SHA-256 verified.
+
+The service now calculates digests before opening write transactions and commits descriptors atomically with progress for:
+
+- validated legacy migration;
+- round completion finalization, including the previous progress backup;
+- portable save replacement, including the previous progress backup.
+
+Completion retries remain idempotent: an already-applied completion skips digest preparation for a second revision and returns the existing completion result. The readwrite transaction still checks the expected revision before writing the precomputed digest. No Web Crypto promise is awaited while an IndexedDB transaction is active.
+
+### Compatibility and remaining gates
+
+- Existing synchronous `inspect()` and `readProgress()` remain for compatibility and do not claim SHA-256 verification. New callers must use the asynchronous verified methods when the integrity policy is enabled.
+- Records without a descriptor are surfaced as `legacy-unverified`, not silently upgraded to verified. The production app must explicitly choose and test its legacy-read/cutover policy.
+- The digest module must be loaded and injected in the preview/integration harness. It has not been added to the production page's script chain, and `web/app.js` is unchanged.
+- Active-session snapshots and pending completion journals still rely on their existing domain validators; this checkpoint hashes progress records only.
+- Cross-browser CI must pass on the final branch head before this implementation checkpoint is accepted. Physical-device testing and real browser quota exhaustion remain separate gates.
