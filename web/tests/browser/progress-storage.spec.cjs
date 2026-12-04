@@ -1252,3 +1252,59 @@ test("already-applied cleanup refuses to delete an active session when its journ
   expect(result.active.snapshot.score).toBe(99);
   expect(result.progress.completedRoundIds).toContain("round-a");
 });
+
+
+test("application validator bridge binds a live Remix2048Web instance", async ({ page }) => {
+  await page.route("**/app.js", async route => {
+    const response = await route.fetch();
+    const source = (await response.text()).replace(
+      "new Remix2048Web();",
+      "window.__phase100LiveGame = new Remix2048Web();"
+    );
+    await route.fulfill({ response, body: source });
+  });
+  await page.goto("/");
+  await page.waitForFunction(() => Boolean(window.__phase100LiveGame));
+  await page.addScriptTag({ url: "/progress-record-validator.js" });
+  const result = await page.evaluate(() => {
+    const game = window.__phase100LiveGame;
+    const validate = window.Remix2048ProgressRecordValidator.createApplicationProgressValidator(game);
+    const validateRecords = validate();
+    const payload = {
+      stats: { games: 1, totalMoves: 10, bestScore: 100, bestTile: 64, totalScore: 100, bestCombo: 2, totalMerges: 4 },
+      history: [], achievements: [], completedRoundIds: ["live-round"],
+      records: game.createEmptyPersonalRecords()
+    };
+    const progress = { ...payload, revision: 3 };
+    const valid = validateRecords({ progress });
+    const pending = {
+      completionId: "live-round",
+      expectedRevision: 3,
+      progress: payload,
+      round: {
+        id: "live-round", at: "2026-12-04T08:00:00.000Z", score: 100, mode: "Classic", size: 4,
+        moves: 10, highestTile: 64, bestCombo: 2, merges: 4, tasksCompleted: 0
+      }
+    };
+    const recoverable = validateRecords({ progress, pendingCompletion: pending });
+    const invalidSession = validateRecords({
+      progress,
+      activeSession: {
+        sequence: 1, sessionEpoch: "epoch", ownerId: "owner",
+        committedAt: "2026-12-04T08:00:00.000Z", snapshot: {}
+      }
+    });
+    return {
+      valid: valid.status,
+      recoverable: recoverable.status,
+      recoveryReason: recoverable.reason,
+      invalidSession: invalidSession.status,
+      invalidSessionReason: invalidSession.reason
+    };
+  });
+  expect(result.valid).toBe("valid");
+  expect(result.recoverable).toBe("recoverable");
+  expect(result.recoveryReason).toBe("cleanup-required");
+  expect(result.invalidSession).toBe("invalid");
+  expect(result.invalidSessionReason).toBe("invalid-session-snapshot");
+});
