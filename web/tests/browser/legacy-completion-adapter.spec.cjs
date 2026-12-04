@@ -281,3 +281,51 @@ test("repeated preparation from identical legacy bytes is deterministic", async 
   }, { payload, completion: round() });
   expect(result[0]).toEqual(result[1]);
 });
+
+
+test("legacy adapter transforms a completion using the live Remix2048Web domain instance", async ({ page }) => {
+  await page.route("**/app.js", async route => {
+    const response = await route.fetch();
+    const source = (await response.text()).replace(
+      "new Remix2048Web();",
+      "window.__phase100LiveGame = new Remix2048Web();"
+    );
+    await route.fulfill({ response, body: source });
+  });
+  await page.goto("/");
+  await page.waitForFunction(() => Boolean(window.__phase100LiveGame));
+  await page.addScriptTag({ url: "/legacy-completion-adapter.js" });
+  const result = await page.evaluate(() => {
+    const game = window.__phase100LiveGame;
+    const legacyProgress = game.buildLegacyProgressPayload();
+    const completion = {
+      id: "live-domain-round",
+      at: "2026-12-04T08:00:00.000Z",
+      score: 320,
+      mode: "Classic",
+      size: 4,
+      moves: 24,
+      highestTile: 256,
+      bestCombo: 4,
+      merges: 9,
+      tasksCompleted: 1,
+      dailySeed: null
+    };
+    const input = {
+      primaryProgress: { ok: true, value: null },
+      backupProgress: { ok: true, value: null },
+      legacyBest: { ok: true, value: null },
+      pendingCompletion: { ok: true, value: JSON.stringify(completion) },
+      legacyProgress: { ok: true, value: legacyProgress }
+    };
+    return window.Remix2048LegacyCompletionAdapter
+      .createLegacyCompletionAdapter(game).prepare(input);
+  });
+  expect(result.status).toBe("prepared");
+  expect(result.source).toBe("empty");
+  expect(result.completion.expectedRevision).toBe(0);
+  expect(result.completion.progress.stats.games).toBe(1);
+  expect(result.completion.progress.stats.bestScore).toBe(320);
+  expect(result.completion.progress.completedRoundIds).toContain("live-domain-round");
+  expect(result.completion.progress.records.byModeSize["Classic:4"].score).toBe(320);
+});
