@@ -1345,3 +1345,79 @@ test("migration refuses a non-empty target database without overwriting orphan r
   expect(result.active.snapshot.score).toBe(88);
   expect(result.progress).toBeUndefined();
 });
+
+
+test("versioned SHA-256 progress integrity is stable across object key order", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-integrity.js" });
+  const result = await page.evaluate(async () => {
+    const api = window.Remix2048ProgressIntegrity;
+    const first = {
+      revision: 7,
+      lastCompletionId: "round-7",
+      stats: { games: 2, bestScore: 128, totalMoves: 40 }
+    };
+    const reordered = {
+      stats: { totalMoves: 40, bestScore: 128, games: 2 },
+      lastCompletionId: "round-7",
+      revision: 7
+    };
+    const integrity = await api.createProgressIntegrity(first);
+    const reorderedIntegrity = await api.createProgressIntegrity(reordered);
+    const valid = await api.verifyProgressIntegrity(first, integrity);
+    const tampered = await api.verifyProgressIntegrity({
+      ...first,
+      stats: { ...first.stats, bestScore: 256 }
+    }, integrity);
+    const revisionTampered = await api.verifyProgressIntegrity({ ...first, revision: 8 }, integrity);
+    return { integrity, reorderedIntegrity, valid, tampered, revisionTampered };
+  });
+  expect(result.integrity.algorithm).toBe("SHA-256");
+  expect(result.integrity.canonicalization).toBe("remix2048-stable-json-v1");
+  expect(result.integrity.digest).toMatch(/^[a-f0-9]{64}$/);
+  expect(result.reorderedIntegrity.digest).toBe(result.integrity.digest);
+  expect(result.valid).toBe(true);
+  expect(result.tampered).toBe(false);
+  expect(result.revisionTampered).toBe(false);
+});
+
+test("versioned SHA-256 integrity rejects unknown formats and non-JSON progress data", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-integrity.js" });
+  const result = await page.evaluate(async () => {
+    const api = window.Remix2048ProgressIntegrity;
+    const record = { revision: 1, stats: { games: 1 } };
+    const valid = await api.createProgressIntegrity(record);
+    const wrongAlgorithm = await api.verifyProgressIntegrity(record, { ...valid, algorithm: "FNV-1A" });
+    const wrongCanonicalization = await api.verifyProgressIntegrity(record, {
+      ...valid, canonicalization: "unknown-v9"
+    });
+    const codes = [];
+    const invalidValues = [
+      { value: undefined },
+      { value: Number.NaN },
+      { value: new Date() }
+    ];
+    const cyclic = {};
+    cyclic.self = cyclic;
+    invalidValues.push(cyclic);
+    for (const value of invalidValues) {
+      try { api.stableStringify(value); codes.push(null); }
+      catch (error) { codes.push(error.code); }
+    }
+    let unavailableCode;
+    try {
+      await api.createProgressIntegrity(record, { crypto: {}, TextEncoder });
+    } catch (error) { unavailableCode = error.code; }
+    return { wrongAlgorithm, wrongCanonicalization, codes, unavailableCode };
+  });
+  expect(result.wrongAlgorithm).toBe(false);
+  expect(result.wrongCanonicalization).toBe(false);
+  expect(result.codes).toEqual([
+    "PROGRESS_INTEGRITY_INVALID_DATA",
+    "PROGRESS_INTEGRITY_INVALID_DATA",
+    "PROGRESS_INTEGRITY_INVALID_DATA",
+    "PROGRESS_INTEGRITY_INVALID_DATA"
+  ]);
+  expect(result.unavailableCode).toBe("PROGRESS_INTEGRITY_UNAVAILABLE");
+});
