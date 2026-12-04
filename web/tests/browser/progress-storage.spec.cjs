@@ -374,7 +374,12 @@ test("migration is idempotent only for the exact same source fingerprint", async
       validateMigrationLease: (token, fingerprint) => token.validatedSource === true && fingerprint.startsWith("sha256:")
     });
     await service.open();
-    const snapshot = { progress: { gamesPlayed: 12 } };
+    const snapshot = {
+      progress: { gamesPlayed: 12 },
+      activeSession: null,
+      activeSessionBackup: null,
+      pendingCompletion: null
+    };
     const lease = { validatedSource: true };
     const first = await service.migrateValidatedSnapshot(snapshot, "sha256:source-A", lease);
     const retry = await service.migrateValidatedSnapshot(snapshot, "sha256:source-A", lease);
@@ -391,6 +396,9 @@ test("migration is idempotent only for the exact same source fingerprint", async
   expect(result.records.progress.gamesPlayed).toBe(12);
   expect(result.records.progress.revision).toBe(1);
   expect(result.records.migrationMetadata.sourceFingerprint).toBe("sha256:source-A");
+  expect(result.records.activeSession).toBeUndefined();
+  expect(result.records.activeSessionBackup).toBeUndefined();
+  expect(result.records.pendingCompletion).toBeUndefined();
 });
 
 test("service refuses operations after close", async ({ page }) => {
