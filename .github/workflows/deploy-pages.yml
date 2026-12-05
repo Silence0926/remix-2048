@@ -1,4 +1,4 @@
-name: Deploy 2048 Remix Web to GitHub Pages
+name: Deploy 2048 Remix Web and New-Version Preview to GitHub Pages
 
 on:
   push:
@@ -25,16 +25,31 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
+      - name: Checkout legacy/default web version
         uses: actions/checkout@v6
+        with:
+          ref: main
+          path: source-main
+
+      - name: Checkout multi-theme Remix version
+        uses: actions/checkout@v6
+        with:
+          ref: redesign/visual-foundation
+          path: source-remix
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload web application
+      - name: Assemble site without replacing the legacy entry
+        run: |
+          mkdir -p _site/remix-preview
+          cp -R source-main/web/. _site/
+          cp -R source-remix/web/. _site/remix-preview/
+
+      - name: Upload combined site
         uses: actions/upload-pages-artifact@v4
         with:
-          path: web
+          path: _site
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Deploy to GitHub Pages
