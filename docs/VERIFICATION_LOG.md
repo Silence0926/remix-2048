@@ -50,6 +50,14 @@ Fresh live fetches of the Remix preview's following resources also returned HTTP
 
 Source inspection confirmed that the Remix runtime defines the five theme identifiers `candy`, `ocean`, `forest`, `sunset`, and `neon`; the stylesheet includes corresponding theme styles. The manifest uses relative `./` scope and start URL, and the service worker uses scope-relative app-shell asset paths.
 
+### Local-only leaderboard guard inspection
+
+- Live `config.js` defaults `window.REMIX2048_API_BASE` to an empty string.
+- `app.js` resolves the API base from an explicit query override, saved local setting, or runtime global; otherwise it remains empty.
+- Both cloud leaderboard fetch and score submission return early when `this.apiBase` is empty.
+- Static source inspection found no hard-coded `localhost` or `127.0.0.1` URL in the Remix `app.js`.
+- This verifies the no-config guard in source; a browser network trace during interactive play is still required to prove runtime network behavior.
+
 ### Results and limits
 
 - **PR merge:** confirmed.
@@ -59,7 +67,10 @@ Source inspection confirmed that the Remix runtime defines the five theme identi
 - **GitHub Pages deployment action:** reported success.
 - **Live HTTP fetch of both routes:** passed (200).
 - **Live HTTP fetch of core Remix assets and legal pages:** passed (200).
+- **Five theme identifiers and corresponding styles:** confirmed by source inspection.
+- **No-config local-only leaderboard guard:** confirmed by source inspection.
 - **Browser-executed gameplay and theme switching:** pending. A content fetch does not execute or interact with the page as a real browser would.
+- **Browser network trace:** pending.
 - **Physical-device touch acceptance:** pending.
 
 Do not mark interactive gameplay acceptance complete until a real browser session has exercised it.
