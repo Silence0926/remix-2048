@@ -70,7 +70,12 @@ test("two old storage clients both close before a third context completes an Ind
       if (!bothOldClientsNotified) throw new Error("Both old clients did not receive versionchange before blocked.");
       if (typeof releaseSecondConnection !== "function") throw new Error("Second old connection was not held for blocked-state verification.");
       releaseSecondConnection();
+      releaseSecondConnection = null;
     } finally {
+      if (typeof releaseSecondConnection === "function") {
+        releaseSecondConnection();
+        releaseSecondConnection = null;
+      }
       IDBDatabase.prototype.close = originalClose;
     }
 
