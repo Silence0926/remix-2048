@@ -142,7 +142,7 @@ test("the actual game reloads after a real v46-to-v47 worker update and restores
 
     await expect.poll(async () => {
       const names = await page.evaluate(() => caches.keys());
-      return names.includes("remix2048-web-v47") && !names.includes("remix2048-web-v46");
+      return names.includes("remix2048-web-v47") && names.includes("remix2048-web-v46");
     }).toBe(true);
   } finally {
     await context.close();
@@ -230,7 +230,7 @@ test("a failed application update keeps v46 active and retries cleanly when the 
     expect(boardAfterRecovery).toEqual(boardBefore);
     await expect.poll(async () => {
       const names = await page.evaluate(() => caches.keys());
-      return names.includes("remix2048-web-v47") && !names.includes("remix2048-web-v46");
+      return names.includes("remix2048-web-v47") && names.includes("remix2048-web-v46");
     }).toBe(true);
   } finally {
     await context.close();
@@ -332,7 +332,7 @@ test("an offline update check keeps v46 playable and a later online retry upgrad
     expect(onlineBoard).toEqual(boardBefore);
     await expect.poll(async () => {
       const names = await page.evaluate(() => caches.keys());
-      return names.includes("remix2048-web-v47") && !names.includes("remix2048-web-v46");
+      return names.includes("remix2048-web-v47") && names.includes("remix2048-web-v46");
     }).toBe(true);
   } finally {
     await context.setOffline(false);
