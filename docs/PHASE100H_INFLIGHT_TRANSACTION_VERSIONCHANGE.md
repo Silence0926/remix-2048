@@ -1,6 +1,6 @@
 # Phase 100H — In-Flight Transaction During Version Change
 
-**Status:** Browser acceptance test added; CI validation pending  
+**Status:** Browser acceptance test added; all three required CI workflows passed  
 **Parent:** Phase 100G edge-case acceptance  
 **Branch:** `phase100h/inflight-transaction-versionchange`  
 **Scope:** Test-only; no production storage behavior changed
@@ -46,6 +46,16 @@ The browser test:
 
 The test must pass Web Game Logic Tests, Browser Acceptance Tests, and Chromium/Firefox/WebKit compatibility workflows. A passing CI result establishes behavior only in those automated browser environments; real-device and prolonged multi-tab testing remain separate.
 
-## 6. Next boundary
+## 6. Validation evidence
+
+All three required GitHub Actions workflows passed on commit `fa5b4dfcd4f2238d13a682410faf61fba0348aee`:
+
+- Web Game Logic Tests — run `47468471254`
+- Browser Acceptance Tests — run `47468471197`
+- Cross-browser Compatibility — run `47468471290`
+
+This confirms the automated test matrix passed for this commit. It does not establish real-device reliability, long-duration multi-tab behavior, or production migration readiness.
+
+## 7. Next boundary
 
 After this test passes, extend the multi-tab upgrade matrix to cover two simultaneous old clients, one upgrade requester, blocked timeout behavior, and reopening only after the new schema is known. Production migration remains a separate gated project.
