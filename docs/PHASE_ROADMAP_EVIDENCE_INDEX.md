@@ -48,12 +48,14 @@ Specific records visible in the PR description include:
 
 - **Phases 1–6:** visual foundation, tile/combo feedback, results/tools, offline progression, sound/accessibility, and initial automated quality review.
 - **Phases 17–38:** successive persistence, active-session recovery, multi-tab ownership, browser lifecycle, fault-injection, and data-integrity reviews. Phase 38 also has a documented follow-up for local-only preview behavior.
+- **Phases 39–47:** no phase-specific records were found in the inspected PR description or current PR #1 tree; recover from commit history or the original roadmap before assigning descriptions.
 - **Phases 65–67:** canonical progression v3, personal-record UI, and v2-to-v3 persistence stress testing.
 - **Phase 68:** Playwright Chromium browser acceptance preparation.
 
 Standalone phase documents found in the inspected Phase 100H branch include:
 
 - **Phases 48–57:** browser acceptance, session initialization/lifecycle, persistence fault injection, quota/retention, runtime and cross-browser reviews, Service Worker failure isolation, and lifecycle-listener audit.
+- **Phases 58–61:** no standalone phase documents or explicit descriptions were found in the inspected PR #1 tree; recover from commit history or the original roadmap before assigning descriptions.
 - **Phases 62–68:** game-balance research, balance-rule tests, personal-record design/implementation/UI, v3 persistence stress audit, and browser acceptance preparation.
 
 The PR #1 description is a broad historical record, not a verified reconstruction of every individual phase's original title and acceptance criteria. Phases without an explicit description in this index must be recovered from commit history and original roadmap evidence before being represented as fully specified.
@@ -65,9 +67,12 @@ Phase-specific documents found in the inspected Phase 100H branch:
 | Phase range | Evidence currently found |
 |---|---|
 | 69–72 | Browser mode/tool acceptance, terminal-state acceptance, timed-mode terminal recovery |
-| 73–75 | **Documentation gap** in the inspected tree; recover from history before assigning descriptions |
+| 73 | Recorded as addenda in `PHASE72_TIMED_MODE_TERMINAL_RECOVERY.md`: multi-tab ownership/live preview and owner handoff; Timed-mode freeze/resume; simulated BFCache lifecycle-handler coverage. The BFCache section explicitly does not claim a real browser-managed BFCache hit. |
+| 74 | Recorded as an addendum in `PHASE72_TIMED_MODE_TERMINAL_RECOVERY.md`: offline app-shell gameplay and active-round recovery acceptance. |
+| 75 | Recorded as an addendum in `PHASE72_TIMED_MODE_TERMINAL_RECOVERY.md`: Service Worker upgrade/activation hardening, non-blocking cache cleanup, and active-session recovery checks. |
+
 | 76–92 | PWA update/acceptance, storage pressure and persistence, export/import, rollback, backup protection, migration lifecycle, canonical recovery audit |
-| 93 | **Documentation gap** in the inspected tree; recover from history before assigning a description |
+| 93 | Recorded as an addendum in `PHASE92_CANONICAL_SAVE_RECOVERY_AUDIT.md`: portable-import rollback verification, quota-exhaustion and cross-tab import ownership, storage-unavailable protection, and pending-completion recovery. Some earlier workflow states were explicitly marked pending and later superseded by final all-browser CI confirmation on 2026-12-03. |
 | 94–99 | External storage mutation detection, cross-tab save consistency, browser restart recovery, persistence boundary audit, IndexedDB feasibility, IndexedDB prototype |
 
 The absence of a standalone Phase 73–75 or Phase 93 document is not evidence that those phases were not performed. The relevant commits, PR descriptions, and earlier roadmap source must be checked before making that determination.
@@ -86,7 +91,8 @@ These are documented as a sequence of isolated prototype and validation incremen
 | 100F | `PHASE100F_INDEXEDDB_VERSIONCHANGE_LIFECYCLE.md` | Live-connection versionchange lifecycle contract and implementation candidate |
 | 100G | `PHASE100G_INDEXEDDB_VERSIONCHANGE_EDGE_CASES.md` | Deletion, explicit-close race, and BroadcastChannel-absent tests |
 | 100H | `PHASE100H_INFLIGHT_TRANSACTION_VERSIONCHANGE.md` | In-flight checkpoint transaction during schema upgrade |
-| 100I | [PR #11 design](https://github.com/Silence0926/remix-2048/pull/11) and [PR #12 test candidate](https://github.com/Silence0926/remix-2048/pull/12) | Two-old-client/one-upgrader coordination; automated validation pending |
+| 100I | [PR #11 design](https://github.com/Silence0926/remix-2048/pull/11) and [PR #12 test candidate](https://github.com/Silence0926/remix-2048/pull/12) | Two-old-client/one-upgrader coordination; all three CI workflows passed on test commit `01455a5cdad9e306b10343d12e748247c59feea0` (latest documentation-head rerun pending) |
+| 100J | [PR #14](https://github.com/Silence0926/remix-2048/pull/14) | Blocked upgrade with one remaining old client; CI pending |
 
 The Phase 100A–100I documents and implementation candidates are present on dedicated unmerged branches/PRs. Their existence does not mean the changes are in `main`.
 
@@ -116,8 +122,8 @@ Until a separately reviewed migration project is completed and explicitly approv
 ## 6. Known gaps and reconstruction tasks
 
 1. Recover the exact original 233-phase roadmap from the original conversation/export or earlier repository history. The shared conversation URL was not retrievable during this review; this index therefore does not claim to reproduce the complete original plan.
-2. Recover missing standalone evidence for Phases 7–16 and 39–47 where the PR description or existing design record is not sufficiently explicit.
-3. Investigate the missing Phase 58–61, 73–75, and 93 phase documents through commit history and branch trees.
+2. Recover missing standalone evidence for Phases 7–16, 39–47, and 58–61 where the PR description or existing design record is not sufficiently explicit.
+3. Preserve the Phase 73–75 and Phase 93 addenda already recorded in the Phase 72 and Phase 92 documents; do not treat their lack of standalone files as missing phase work.
 4. Map every phase to its implementation commits, test files, CI runs, manual QA status, and open defects.
 5. Separate original 233-phase validation gates from later web beta, monetization, Android, and Google Play release gates.
 6. Maintain an explicit list of incomplete tests and real-device acceptance work; do not mark them passed based on CI alone.
