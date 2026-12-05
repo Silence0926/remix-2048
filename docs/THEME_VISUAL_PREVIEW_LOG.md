@@ -1,0 +1,51 @@
+# Theme Visual Preview Log
+
+## Candy World — redesign iteration 2
+
+- **Review branch:** `preview/theme-candy-visual`
+- **Base:** `redesign/visual-foundation`
+- **Production branch changed:** No
+- **Production deployment changed:** No
+- **Review status:** In development; not yet accepted by the user.
+- **Preview status:** No durable user-playable hosted preview has been delivered. The earlier CSS-injected browser session was only a temporary inspection and must not be described as a deployed branch preview.
+
+### User feedback driving this iteration
+
+The user rejected the previous direction because the effects were not attractive enough, the theme was not sufficiently recognizable, and the tiles needed a redesign. The earlier implementation was judged to be too close to conventional numbered squares with a pastel recolor.
+
+### Iteration 2 visual specification
+
+Candy World tiles are being redesigned as physical confectionery objects rather than flat color cards:
+
+- Low values: soft jelly bonbons with translucent highlights, rounded candy contours, a raised lower bevel, and distinct strawberry / peach flavor palettes.
+- Mid values: saturated gummy pieces with deeper internal shading and stronger dimensional edges.
+- High values: hard-candy / spiral-lollipop inspired surfaces with radial striping and rounder silhouettes.
+- 1024 and 2048: rare premium candy-gem pieces with a multi-color shell and stronger glow.
+- Spawn: a more expressive elastic arrival with blur, rotation, squash, and overshoot.
+- Merge: a longer squash-and-stretch fusion with a large expanding sugar ring.
+- Spawn feedback: dotted sprinkle ring.
+- Board: deeper pink candy tray with a raised rim and stronger depth separation from the tiles.
+
+### Implementation in this iteration
+
+- `web/styles.css`: appended Candy World v2 sculpted tile surfaces, value-specific material palettes, gloss highlights, raised bevels, distinct high-value candy forms, stronger spawn/merge animation, and a raised tray treatment. The fusion animation runs for 680ms; the gameplay animation lock was extended to 740ms so the class is not cleared early.
+- Existing gameplay engine and save formats are unchanged.
+- Existing production deployment is unchanged.
+- No theme has been merged into `main`.
+
+### Verification status
+
+| Check | Result | Evidence / limitation |
+|---|---|---|
+| CSS source update committed | Pass | Review branch commit |
+| Candy tile material redesign authored | Pass | Value-specific CSS rules |
+| Spawn / merge effects authored | Pass | Dedicated keyframes and animation selectors |
+| Browser rendering of iteration 2 | Pending | Must inspect the actual complete branch build |
+| Keyboard / touch gameplay on iteration 2 | Pending | Must test a durable playable preview |
+| Automated CI for iteration 2 | Not yet reported | No workflow run was returned for the latest head commit at the time of this check |
+| Physical-device acceptance | Pending | Requires user/device review |
+| User visual acceptance | Pending | Do not proceed to the next theme before review |
+
+### Acceptance gate
+
+Do not merge into `main`, replace the production theme, or begin the next theme's final visual implementation until the user can play this Candy World build and explicitly accepts its visual direction.
