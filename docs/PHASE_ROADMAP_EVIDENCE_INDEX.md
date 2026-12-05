@@ -56,7 +56,8 @@ Specific records visible in the PR description include:
 - **Phase 36:** browser compatibility and progressive-enhancement audit, including synchronous/asynchronous Web Locks failure handling and capability fallbacks.
 - **Phase 37:** runtime compatibility/fault-injection audit, including guarded BroadcastChannel failure handling.
 - **Phase 38:** data-integrity/recovery stress testing, including repeated completion cycles, revision/corruption/rollback boundaries, and a local-only offline preview follow-up.
-- **Phases 39–47:** no phase-specific records were found in the inspected PR description or current PR #1 tree; recover from commit history or the original roadmap before assigning descriptions.
+- **Phases 39–42:** historical conversation records explicitly identify Phase 39 as theme visual redesign, Phase 40 as theme audio, Phase 41 as visual consistency/responsive layout, and Phase 42 as visual quality/accessibility review. These are recovered historical records; phase-specific implementation and acceptance evidence still needs to be mapped.
+- **Phases 43–47:** no confirmed original phase titles or acceptance criteria were recovered. Phase 43 was previously proposed by the assistant, not confirmed as part of the original roadmap; do not present that proposal as an original phase.
 - **Phase 65:** canonical progression v3 personal records, retaining v2 parsing and recovery compatibility.
 - **Phase 66:** mode/board-size-aware BEST HUD and personal-records panel.
 - **Phase 67:** v2-to-v3 persistence stress testing, including corruption, backup recovery, revision ordering, Daily date retention, and legacy best-score preservation.
@@ -174,12 +175,12 @@ Items 1–4 are downstream web-publication/Android release gates. They do not ju
 3. Re-run only stale or unverified acceptance checks; do not repeat the 271 logic tests and 50 browser tests merely because they exist.
 4. Close genuine 233-phase validation gaps and defects on the Remix development line.
 5. Keep web publication, backend provisioning, privacy contact, monetization, Android packaging, and Google Play as separately tracked downstream gates.
-6. Do not start further IndexedDB subphases unless the release audit demonstrates that they are necessary for a stated acceptance requirement.
+6. Treat 100A–100J as technical sub-stages of original Phase 100, not extra top-level phases. The next independent roadmap phase is Phase 101; do not invent its original title or acceptance criteria. Do not start further IndexedDB subphases unless the release audit demonstrates that they are necessary for a stated acceptance requirement.
 
 ## 7. Known gaps and reconstruction tasks
 
-1. Recover the exact original 233-phase roadmap from the original conversation/export or earlier repository history. The shared conversation URL was not retrievable during this review; this index therefore does not claim to reproduce the complete original plan.
-2. Recover missing standalone evidence for Phases 7–16, 39–47, and 58–61 where the PR description or existing design record is not sufficiently explicit.
+1. Recover the exact original 233-phase roadmap from the original conversation/export or earlier repository history. Some prior conversation records recover Phases 39–42, but the complete original plan is still not available; this index does not claim to reproduce all 233 phases.
+2. Recover missing evidence for Phases 7–16, 43–47, and 58–61. Phase 39–42 titles are known from prior conversation, but their implementation/test evidence still needs mapping.
 3. Preserve the Phase 73–75 and Phase 93 addenda already recorded in the Phase 72 and Phase 92 documents; do not treat their lack of standalone files as missing phase work.
 4. Map every phase to its implementation commits, test files, CI runs, manual QA status, and open defects.
 5. Separate original 233-phase validation gates from later web beta, monetization, Android, and Google Play release gates.
