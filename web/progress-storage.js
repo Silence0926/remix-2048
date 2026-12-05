@@ -177,6 +177,9 @@
     const onStateChange = typeof options.onStateChange === "function"
       ? options.onStateChange
       : () => {};
+    const onLifecycleEvent = typeof options.onLifecycleEvent === "function"
+      ? options.onLifecycleEvent
+      : () => {};
     const blockedTimeoutMs = Number.isFinite(options.blockedTimeoutMs)
       ? Math.max(0, options.blockedTimeoutMs)
       : 10000;
@@ -242,6 +245,7 @@
     }
 
     function requireOpen(operation) {
+      if (state === "versionchange") throw fail("STORAGE_VERSION_CHANGED", operation);
       if (closed || !db) throw fail("STORAGE_CLOSED", operation);
     }
 
@@ -302,10 +306,20 @@
             return;
           }
           db = request.result;
-          db.onversionchange = () => {
-            db.close();
+          db.onversionchange = event => {
+            const connection = db;
+            if (!connection) return;
             db = null;
-            setState("unavailable");
+            try { connection.close(); } catch {}
+            setState("versionchange");
+            const lifecycleEvent = {
+              type: "versionchange",
+              oldVersion: event.oldVersion,
+              newVersion: event.newVersion,
+              databaseName,
+              action: "connection-closed"
+            };
+            try { onLifecycleEvent(lifecycleEvent); } catch {}
           };
           connectBroadcastChannel();
           setState("ready");
