@@ -101,7 +101,7 @@ These are documented as a sequence of isolated prototype and validation incremen
 | 100G | `PHASE100G_INDEXEDDB_VERSIONCHANGE_EDGE_CASES.md` | Deletion, explicit-close race, and BroadcastChannel-absent tests |
 | 100H | `PHASE100H_INFLIGHT_TRANSACTION_VERSIONCHANGE.md` | In-flight checkpoint transaction during schema upgrade |
 | 100I | [PR #11 design](https://github.com/Silence0926/remix-2048/pull/11) and [PR #12 test candidate](https://github.com/Silence0926/remix-2048/pull/12) | Two-old-client/one-upgrader coordination; all three CI workflows passed on test commit `01455a5cdad9e306b10343d12e748247c59feea0`; the documentation-head rerun also passed (Web Logic `47470906550`, Browser Acceptance `47470906575`, Cross-browser `47470906559`) |
-| 100J | [PR #14](https://github.com/Silence0926/remix-2048/pull/14) | Blocked upgrade with one remaining old client; all three CI workflows passed on implementation commit `43a8bb58dc2e315900c8e1c04405f64d1cbd3c9e` (documentation-head rerun pending) |
+| 100J | [PR #14](https://github.com/Silence0926/remix-2048/pull/14) | Blocked upgrade with one remaining old client; all three CI workflows passed on implementation commit `43a8bb58dc2e315900c8e1c04405f64d1cbd3c9e` and on documentation-head commit `177b7aa9eb2fbdce6d6186d7c8c8f5a710250bf0` |
 
 The Phase 100A–100J documents and implementation candidates are present on dedicated unmerged branches/PRs. Their existence does not mean the changes are in `main`.
 
@@ -113,6 +113,7 @@ The following exact runs are recorded in the corresponding phase documents or PR
 - **Phase 100F:** Web Game Logic Tests `47462691805`; Browser Acceptance Tests `47462691740`; Cross-browser Compatibility `47462691738`.
 - **Phase 100G:** Web Game Logic Tests `47462998595`; Browser Acceptance Tests `47462998517`; Cross-browser Compatibility `47462998614`.
 - **Phase 100H:** Web Game Logic Tests `47468471254`; Browser Acceptance Tests `47468471197`; Cross-browser Compatibility `47468471290`.
+- **Phase 100J documentation-head rerun** (`177b7aa9eb2fbdce6d6186d7c8c8f5a710250bf0`): Web Game Logic Tests `47471188627`; Browser Acceptance Tests `47471188623`; Cross-browser Compatibility `47471188675`.
 
 These are automated CI results for their cited commits. They do not substitute for physical-device testing, long-duration real-user observation, storage quota/eviction testing on real devices, or public-release acceptance.
 
