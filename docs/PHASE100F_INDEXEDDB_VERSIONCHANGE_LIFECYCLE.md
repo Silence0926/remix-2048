@@ -1,6 +1,6 @@
 # Phase 100F — IndexedDB Version-Change Lifecycle Design
 
-**Status:** Draft design and acceptance gate. No production storage cutover, schema upgrade, or user-data mutation.
+**Status:** Isolated implementation candidate with browser regression coverage. No production storage cutover, schema upgrade, or user-data mutation.
 **Parent:** Phase 100D compatibility requirements and Phase 100E VersionError classification.
 **Branch:** `phase100f/indexeddb-versionchange-lifecycle`
 **Baseline:** `9a5446000992841fae1f97173b3f96db53fa43ca`
@@ -110,7 +110,19 @@ This phase does not:
 - change Service Worker cache retention or rollback policy;
 - authorize merge, deployment, or release.
 
-## 6. Exit criteria
+## 6. Implementation candidate
+
+Implemented on the follow-up branch:
+
+- Added an optional `onLifecycleEvent` callback, separate from data-change subscriptions.
+- On native `versionchange`, the service detaches and closes the live connection, transitions to `versionchange`, and emits the browser-provided old/new versions plus database identity.
+- Operations attempted while in the `versionchange` state reject with `STORAGE_VERSION_CHANGED`.
+- Exceptions thrown by the lifecycle consumer are contained and cannot prevent connection closure.
+- Added browser tests for a real v1→v2 upgrade, event payload, stale-operation rejection, and callback failure isolation.
+
+The implementation does not automatically reopen the database, migrate records, or change the requested database version. CI results are pending for this branch; do not treat the implementation as accepted until all required workflows pass.
+
+## 7. Exit criteria
 
 The design may proceed to implementation only when:
 
@@ -122,6 +134,6 @@ The design may proceed to implementation only when:
 6. The existing LocalStorage production path remains unchanged.
 7. All relevant Web logic, browser acceptance, and Chromium/Firefox/WebKit compatibility workflows pass.
 
-## 7. Safety decision
+## 8. Safety decision
 
 Phase 100F is a lifecycle-safety increment only. It does not authorize production adoption of IndexedDB. LocalStorage v2/v3 remains the production save source until a separately reviewed migration, rollback, and acceptance plan is implemented and explicitly approved.
