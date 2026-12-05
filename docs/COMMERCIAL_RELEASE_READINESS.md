@@ -14,7 +14,7 @@ This is not a rejection of the product. It means the evidence currently availabl
 
 The release process has two independent tracks:
 
-1. **233-phase product validation:** validate the new multi-theme Remix game. Do not redefine the original phases to include unrelated publishing work.
+1. **Remix product validation:** assess the new multi-theme game against its historical 233-phase evidence and current release-quality risks. The 233 phases are a historical validation trail, not a mandatory reconstruction/completion checklist; do not invent missing phase descriptions.
 2. **Downstream commercial release preparation:** web production, monetization, Android packaging, Google Play policy compliance, store assets, testing, and operations.
 
 The intended order remains: finish the 233-phase validation; prepare and publish the usable web version; measure real player behavior and improve it; introduce monetization; package and test Android; then submit to Google Play.
