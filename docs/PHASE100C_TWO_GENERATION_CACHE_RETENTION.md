@@ -52,3 +52,20 @@ The unit regression suite also verifies that the immediately preceding numeric c
 ## Approval boundary
 
 This change remains isolated in a review branch. Do not merge it into the production branch, deploy it, switch the authoritative progress store, or delete legacy LocalStorage saves without separate explicit approval.
+
+
+## Final CI verification — 2026-12-05
+
+Verified on PR #4 head commit `a72d68b54cccf311682cc907350608d0bfb29f98`:
+
+- Web Game Logic Tests: workflow completed successfully.
+- Browser Acceptance Tests: workflow completed successfully.
+- Cross-browser Compatibility: workflow completed successfully in Chromium, Firefox, and WebKit.
+- Each cross-browser job reported **43 passed** (129 browser-engine test executions across the three jobs).
+
+Workflow runs:
+- Web Game Logic Tests: https://github.com/Silence0926/remix-2048/actions/runs/47459954177
+- Browser Acceptance Tests: https://github.com/Silence0926/remix-2048/actions/runs/47459954319
+- Cross-browser Compatibility: https://github.com/Silence0926/remix-2048/actions/runs/47459954186
+
+These results establish automated CI coverage on the PR head; they are not physical-device testing, actual browser quota-exhaustion testing, or approval for production cutover. PR #4 remains Draft and unmerged.
