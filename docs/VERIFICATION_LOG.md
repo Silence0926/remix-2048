@@ -131,3 +131,23 @@ Do not overwrite historical outcomes when a later run supersedes them; append a 
 - No physical Android/iOS device was used.
 - No production deployment or merge was performed.
 - PR #18 remains Draft and unmerged.
+
+
+### Final CI results for PR #18
+
+All configured workflows completed successfully for commit 34255c85004695759ddd736a477032678b0481c7:
+
+| Workflow / engine | Run ID | Result | Evidence |
+|---|---:|---|---|
+| Web Game Logic Tests | 47495009434 | Success | https://github.com/Silence0926/remix-2048/actions/runs/47495009434 |
+| Browser Acceptance Tests (Chromium) | 47495009408 | Success — 50 passed | https://github.com/Silence0926/remix-2048/actions/runs/47495009408 |
+| Cross-browser Compatibility — Chromium | 47495009412 | Success — 4 passed | https://github.com/Silence0926/remix-2048/actions/runs/47495009412 |
+| Cross-browser Compatibility — Firefox | 47495009412 | Success — 4 passed | https://github.com/Silence0926/remix-2048/actions/runs/47495009412 |
+| Cross-browser Compatibility — WebKit | 47495009412 | Success — 4 passed | https://github.com/Silence0926/remix-2048/actions/runs/47495009412 |
+
+The cross-browser workflow's three engine jobs each passed all four tests (12 engine-test executions total). Browser Acceptance also passed all 50 tests. Web Game Logic Tests completed successfully; this workflow's job log was not used to assert a new test count here.
+
+### Interpretation
+- The expanded acceptance scenarios are CI-verified on Chromium, Firefox, and WebKit at the cited commit.
+- This remains hosted browser automation. It does not establish physical Android/iOS device acceptance, actual touchscreen hardware behavior, real-world screen-reader conformance, or production deployment behavior.
+- PR #18 remains Draft and unmerged; no runtime code or production behavior was changed.
