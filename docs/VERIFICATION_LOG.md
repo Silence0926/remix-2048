@@ -165,3 +165,43 @@ Performed live fetches after the deployment workflow completed:
 - **Pause/resume:** passed. Pause changed the control to Resume and disabled Hammer/Freeze; Resume restored the Pause control and re-enabled the power-ups.
 - **Result:** core grid, mode, keyboard, undo, and pause controls passed this root-route smoke test. No browser interaction error was reported.
 - **Limit:** automated hosted-browser interaction does not replace physical keyboard/touch, mobile viewport, assistive-technology, or extended-session testing.
+
+
+## 2026-12-05 — Initial production/store-readiness audit after default deployment
+
+This is a source/configuration audit, not a production compliance approval.
+
+### Confirmed release blockers
+
+1. **Privacy policy contact placeholder remains.**
+   - Reviewed the deployed Remix source at `redesign/visual-foundation:web/privacy.html` and the legacy source at `main:web/privacy.html`.
+   - Both still instruct the operator to replace the Contact section with a support email or contact page.
+   - The final operator contact channel and the actual data-controller identity have not been supplied/confirmed. Do not publish a store submission with this placeholder.
+
+2. **Leaderboard persistence is conditional and not verified in production.**
+   - `render.yaml` sets `LEADERBOARD_DB_FILE=/tmp/remix2048_leaderboard.sqlite3`.
+   - The API code uses PostgreSQL only when `DATABASE_URL` is present; otherwise it falls back to SQLite at `LEADERBOARD_DB_FILE`.
+   - The Render blueprint declares `DATABASE_URL` with `sync: false`, so a persistent PostgreSQL connection must be explicitly configured in the hosting environment. If it is absent, the configured SQLite fallback is under `/tmp` and is not a durable production data store.
+   - No live production API/database configuration, backup, restore, or persistence test has been established in this audit.
+
+3. **Android wrapper is a scaffold, not a release artifact.**
+   - `android-wrapper/capacitor.config.ts` identifies the package as `com.remix2048.game` and points Capacitor at the web directory.
+   - `android-wrapper/package.json` provides Capacitor add/sync/copy/open commands; it does not contain a completed signed-release build pipeline.
+   - No signed AAB, keystore process verification, Play Console internal-test upload, or physical Android-device acceptance evidence is present in the reviewed files.
+
+4. **Store policy and device acceptance remain incomplete.**
+   - The existing Android release guide is dated 2026-07-28 and is a procedural checklist, not evidence that the listed steps have been completed.
+   - Privacy/Data Safety declarations, content rating, store listing assets, internal test results, and final submission remain unverified.
+
+### Scope distinction
+
+- The new multi-theme web game is now deployed as the public default and has passed the route and core gameplay smoke tests recorded above.
+- This does not mean the backend, persistent leaderboard, privacy/legal readiness, PWA install/update lifecycle, Android package, or app-store submission is production-ready.
+- No API activation, database migration, operator contact detail, signing key, or store submission was changed as part of this audit.
+
+### Next work
+
+1. Verify whether a production `DATABASE_URL` and persistent database are actually configured before enabling cloud leaderboard.
+2. Prepare a complete privacy/terms revision based on the exact data flows and hosting setup; leave operator contact details as an explicit owner input rather than inventing them.
+3. Add automated PWA/installability and mobile viewport tests, then test on physical Android hardware when available.
+4. Build and validate a signed Android AAB only after the web/API and legal blockers are resolved.
