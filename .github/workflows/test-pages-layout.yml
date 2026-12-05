@@ -31,10 +31,10 @@ jobs:
       - name: Checkout PR workflow and validation scripts
         uses: actions/checkout@v6
 
-      - name: Checkout legacy web source
+      - name: Checkout legacy web source including the proposed worker fix
         uses: actions/checkout@v6
         with:
-          ref: main
+          ref: release/remix-default-entry
           path: source-main
 
       - name: Checkout Remix web source
