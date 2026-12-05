@@ -29,6 +29,27 @@ The GitHub Pages deployment job evaluated its environment URL as `https://silenc
 7. `actions/deploy-pages@v4` created the deployment for the merge commit and reported success.
 8. The job log evaluated the GitHub Pages environment URL as `https://silence0926.github.io/remix-2048/`.
 
+### Live HTTP/content fetch checks
+
+Fresh live page fetches were run against both published routes:
+
+| Target | HTTP result | Content evidence |
+|---|---:|---|
+| Legacy root | 200 | Title: `2048 Remix Web`; legacy game UI content returned |
+| Remix preview | 200 | Title: `2048 Remix — A little puzzle break`; multi-theme UI content returned |
+
+Fresh live fetches of the Remix preview's following resources also returned HTTP 200:
+
+- `styles.css`
+- `app.js`
+- `config.js`
+- `manifest.webmanifest`
+- `service-worker.js`
+- `privacy.html`
+- `terms.html`
+
+Source inspection confirmed that the Remix runtime defines the five theme identifiers `candy`, `ocean`, `forest`, `sunset`, and `neon`; the stylesheet includes corresponding theme styles. The manifest uses relative `./` scope and start URL, and the service worker uses scope-relative app-shell asset paths.
+
 ### Results and limits
 
 - **PR merge:** confirmed.
@@ -36,11 +57,12 @@ The GitHub Pages deployment job evaluated its environment URL as `https://silenc
 - **Artifact upload:** passed.
 - **Artifact contains both legacy root and Remix preview paths:** confirmed from the archive listing in the job log.
 - **GitHub Pages deployment action:** reported success.
-- **Independent live browser loading of both URLs:** pending; the available browser/web inspection path could not retrieve the Pages response. This is not evidence that the URLs are broken.
-- **Gameplay acceptance in a live browser:** pending.
+- **Live HTTP fetch of both routes:** passed (200).
+- **Live HTTP fetch of core Remix assets and legal pages:** passed (200).
+- **Browser-executed gameplay and theme switching:** pending. A content fetch does not execute or interact with the page as a real browser would.
 - **Physical-device touch acceptance:** pending.
 
-A successful workflow and deployment action do not, by themselves, prove that every browser runtime feature works. Do not mark live gameplay acceptance complete until it has actually been exercised.
+Do not mark interactive gameplay acceptance complete until a real browser session has exercised it.
 
 ## 2026-12-05 — Deployment follow-up prepared
 
@@ -48,12 +70,13 @@ A successful workflow and deployment action do not, by themselves, prove that ev
 - Kept the `main` deployment trigger and manual `workflow_dispatch`.
 - Updated `docs/REMIX_PUBLIC_PREVIEW.md` with the actual environment-reported URLs and deployment evidence.
 - Follow-up branch: `release/remix-deployment-followup`.
+- Pull request: [#20](https://github.com/Silence0926/remix-2048/pull/20), Draft / open / unmerged.
 - The follow-up has not been merged; production branch behavior remains unchanged until owner approval.
 
 ## Remaining acceptance work
 
-1. Open both published URLs in a normal browser and confirm the legacy root and Remix preview load.
-2. In Remix, exercise all five themes: Candy World, Ocean Dream, Forest Garden, Sunset Dream, and Neon Arcade.
+1. Open the Remix preview in a normal browser and play several rounds.
+2. Exercise all five themes: Candy World, Ocean Dream, Forest Garden, Sunset Dream, and Neon Arcade.
 3. Exercise keyboard movement, swipe/touch input, undo, pause/resume, grid sizes, modes, and local save/restore.
 4. Test export/import and refresh/reopen persistence.
 5. Inspect browser network activity: no unconfigured localhost leaderboard calls and no unexpected cloud requests.
