@@ -129,7 +129,54 @@ Until a separately reviewed migration project is completed and explicitly approv
 - Preserve the LocalStorage v2/v3 recovery path.
 - Require backup verification, migration idempotency, interrupted-migration recovery, rollback evidence, and cross-browser/device acceptance before any production cutover.
 
-## 6. Known gaps and reconstruction tasks
+## 6. Current codebase and release-readiness audit (2026-12-05)
+
+The current implementation audit was performed against the actual repository branches, source files, workflow definitions, and completed GitHub Actions runs.
+
+### 6.1 Which code is the validation target?
+
+- The newer multi-theme Remix implementation is on PR #1, branch `redesign/visual-foundation`, head commit `a7e52e1172fdd6b3100a64b05266eed2965ce5c0`.
+- PR #1 remains Draft and unmerged into `main`.
+- The IndexedDB research PR chain (#2–#12 and #14) is based on this development line through successive child branches; those changes are also not in `main`.
+- The latest successful GitHub Pages deployment workflow found on `main` is an older deployment, not evidence that the current PR #1 Remix build has been published. The Pages workflow is configured to deploy from `main`, not from `redesign/visual-foundation`.
+- Therefore, validate the PR #1 development line as the current Remix candidate. Do not treat the current `main` Pages deployment as the validated Remix release.
+
+### 6.2 Automated test evidence on the current Remix candidate
+
+All three required workflows passed on PR #1 head commit `a7e52e1172fdd6b3100a64b05266eed2965ce5c0`:
+
+| Workflow | Run | Result |
+|---|---:|---|
+| Web Game Logic Tests | `47078376606` | 271 passed, 0 failed, 0 skipped |
+| Browser Acceptance Tests | `47078376741` | 50 passed |
+| Cross-browser Compatibility | `47078376679` | Chromium 1 passed; Firefox 1 passed; WebKit 1 passed |
+
+Coverage includes game rules and tools, Undo and mode state, progression/persistence, recovery, multi-tab ownership, browser restart, PWA install/update, Service Worker cache and offline behavior, and selected cross-browser smoke behavior.
+
+These are CI results from hosted test environments. They do not establish physical Android/iOS device acceptance, accessibility conformance, long-duration real-player behavior, or public backend availability.
+
+### 6.3 Confirmed implementation and release gaps
+
+The following are confirmed from the current source/configuration, not inferred from missing phase documents:
+
+1. **Public leaderboard endpoint is not configured in the Remix candidate.** `web/config.js` leaves `REMIX2048_API_BASE` empty, and `web/app.js` falls back to `http://localhost:8787/api`. A public visitor's browser cannot use the operator's localhost service. Local-only play remains available; cloud leaderboard publication requires a real HTTPS API URL.
+2. **Privacy contact is still a deployment placeholder.** `web/privacy.html` explicitly instructs the operator to replace the Contact section with a support email or contact page.
+3. **Leaderboard persistence is not provisioned by the repository.** The Render blueprint uses a temporary `/tmp` SQLite path unless a persistent database URL is configured. The documentation warns that this filesystem is ephemeral. A public leaderboard requires a provisioned persistent database and operational backup/monitoring decisions.
+4. **Android is a scaffold, not a release build.** `android-wrapper/` contains the Capacitor package/configuration but no generated Android platform project in the inspected branch. The setup script can generate it. No signed AAB, Play Console listing, or two-device internal-test evidence was found in the inspected repository.
+5. **Manual and physical-device acceptance remains separate.** Existing CI does not replace real-device tests for mobile input, install/update behavior, storage pressure/eviction, audio, accessibility, or prolonged gameplay.
+
+Items 1–4 are downstream web-publication/Android release gates. They do not justify inserting monetization or store packaging into the original 233-phase validation sequence.
+
+### 6.4 Immediate execution priority
+
+1. Recover the original 233-phase source and reconcile it with existing phase documents/commits; missing documentation must not be counted as unfinished implementation.
+2. Build a phase-to-evidence matrix: implementation commit, automated tests, exact CI run, manual/device evidence, and unresolved defect.
+3. Re-run only stale or unverified acceptance checks; do not repeat the 271 logic tests and 50 browser tests merely because they exist.
+4. Close genuine 233-phase validation gaps and defects on the Remix development line.
+5. Keep web publication, backend provisioning, privacy contact, monetization, Android packaging, and Google Play as separately tracked downstream gates.
+6. Do not start further IndexedDB subphases unless the release audit demonstrates that they are necessary for a stated acceptance requirement.
+
+## 7. Known gaps and reconstruction tasks
 
 1. Recover the exact original 233-phase roadmap from the original conversation/export or earlier repository history. The shared conversation URL was not retrievable during this review; this index therefore does not claim to reproduce the complete original plan.
 2. Recover missing standalone evidence for Phases 7–16, 39–47, and 58–61 where the PR description or existing design record is not sufficiently explicit.
@@ -138,7 +185,7 @@ Until a separately reviewed migration project is completed and explicitly approv
 5. Separate original 233-phase validation gates from later web beta, monetization, Android, and Google Play release gates.
 6. Maintain an explicit list of incomplete tests and real-device acceptance work; do not mark them passed based on CI alone.
 
-## 7. Governance
+## 8. Governance
 
 - Work may proceed on isolated branches and Draft PRs.
 - Draft PR creation and CI validation do not authorize merging.
