@@ -1,0 +1,80 @@
+# 2048 Remix — Verification Log
+
+**Purpose:** A chronological, evidence-linked record of what was actually inspected, tested, changed, and not yet verified. This log is intended to let future contributors understand prior work without relying on chat history.
+
+**Rule:** Every new verification activity must be recorded here (or in a phase-specific record linked here) with the target commit, method, exact result, evidence URL, and remaining limitations. Never label an in-progress or unexecuted check as passed.
+
+## 2026-12-05 — Commercial-readiness source audit and local-only API regression
+
+### Target and scope
+
+- Repository: `Silence0926/remix-2048`
+- Remix candidate baseline: `redesign/visual-foundation` at `a7e52e1172fdd6b3100a64b05266eed2965ce5c0`
+- Legacy single-theme version was not modified.
+- Production gameplay code and LocalStorage v2/v3 were not modified.
+- IndexedDB Phase 100 prototype was not integrated into production.
+
+### Source-level checks completed
+
+| Check | Method / inspected artifact | Result | Evidence / notes |
+|---|---|---|---|
+| Remix candidate identity | Inspected PR #1, branch and head commit | Confirmed | [PR #1](https://github.com/Silence0926/remix-2048/pull/1); PR remains Draft/unmerged. |
+| Local-only cloud leaderboard behavior | Inspected `web/config.js` and `web/app.js`, including `resolveApiBase()` and `refreshOnlineLeaderboards()` | **Pass: no localhost fallback** | Empty API configuration leaves cloud leaderboard in local-only mode; refresh exits before issuing a network request and displays `Cloud: local only`. The earlier audit statement claiming a localhost fallback was incorrect and has been superseded in the release-readiness and phase-evidence documents. |
+| Privacy contact readiness | Inspected `web/privacy.html` | **Not ready** | Contact section still contains an operator-replacement instruction. A real support contact must be supplied before public release. |
+| Leaderboard durable storage | Inspected `render.yaml` and leaderboard server configuration | **Not production-proven** | Render blueprint can use a temporary `/tmp` SQLite path unless a persistent database is configured. Durable production database provisioning, backup and restore remain unverified. |
+| Android release artifact | Inspected `android-wrapper/package.json`, `capacitor.config.ts`, `.gitignore`, and setup script | **Not ready / not built** | Capacitor wrapper configuration and setup script exist; generated Android platform project is not committed (ignored), and no signed AAB or Play Console release evidence was found. This source inspection is not an Android build test. |
+| Release legal pages | Inspected `web/privacy.html` and `web/terms.html` | **Present, not approval-ready** | Presence of pages does not establish legal completeness or correctness of actual production data disclosures. |
+
+### Regression test added
+
+- Draft PR: [#17 — QA: prevent localhost dependency in local-only leaderboard mode](https://github.com/Silence0926/remix-2048/pull/17)
+- Test commit: `b9c291c215e04e9de54935e7d89bac71b36d3efd`
+- File changed: `web/tests/browser/gameplay-acceptance.spec.cjs`
+- Added browser test: `unconfigured cloud leaderboard stays local-only without localhost requests`.
+- Assertions: the page reports `Cloud: local only`; requests to `localhost:8787/api` and `127.0.0.1:8787/api` are not observed.
+- Scope: test-only. No runtime gameplay code, production storage, backend, deployment, or payment integration changed.
+
+### CI results for the regression-test commit
+
+All three GitHub Actions workflows completed successfully for PR #17 test commit `b9c291c215e04e9de54935e7d89bac71b36d3efd`:
+
+| Workflow | Run ID | Run number | Result | Evidence |
+|---|---:|---:|---|---|
+| Browser Acceptance Tests | `47487974533` | 663 | **Success** | [Run 47487974533](https://github.com/Silence0926/remix-2048/actions/runs/47487974533) |
+| Web Game Logic Tests | `47487974568` | 1129 | **Success** | [Run 47487974568](https://github.com/Silence0926/remix-2048/actions/runs/47487974568) |
+| Cross-browser Compatibility | `47487974506` | 492 | **Success** | [Run 47487974506](https://github.com/Silence0926/remix-2048/actions/runs/47487974506) |
+
+These workflow conclusions establish that the configured CI jobs succeeded for this commit. They do not, by themselves, establish physical-device acceptance, production cloud API readiness, legal approval, signed Android packaging, Play policy compliance, or public release readiness.
+
+### GitHub documentation updates
+
+- [PR #16 — commercial release and Google Play readiness plan](https://github.com/Silence0926/remix-2048/pull/16) contains the commercial readiness, monetization and Play release checklists.
+- The source-audit correction for the no-localhost-fallback behavior was committed to the PR #16 documentation branch.
+- [PR #17](https://github.com/Silence0926/remix-2048/pull/17) carries the regression test.
+- Both PRs are Draft and unmerged. No deployment, production migration, payment/advertising SDK activation, or store submission occurred.
+
+### Remaining checks (not yet verified)
+
+1. Recover and map the original 233-phase plan to exact commits, tests, CI runs, and manual/device evidence. Do not infer missing phase titles.
+2. Review the full privacy and terms text against the actual final production data flows; replace the contact placeholder after the owner supplies an official contact.
+3. If cloud leaderboard is retained for public launch, provision a durable database and test backup, restore, concurrency, abuse controls, and HTTPS/CORS in a real hosted environment. If not, keep the product explicitly local-only and ensure UI claims match that behavior.
+4. Run real-device Android build and install/update checks; produce and verify a signed AAB only after Android SDK/build environment and signing configuration are available.
+5. Complete physical-device, accessibility, audio, storage-pressure/eviction, offline, and long-duration gameplay acceptance.
+6. Decide and implement monetization only after the release target, audience, privacy disclosures, ad SDK/data flows, and Play Billing requirements are settled.
+
+---
+
+## Recording template for future work
+
+For each new verification, append a dated subsection containing:
+
+- Target branch and exact commit SHA.
+- Scope and files/devices/browsers/services inspected.
+- Exact commands or test names where applicable.
+- Result: Passed / Failed / Blocked / Not run.
+- Exact CI run IDs, test counts, screenshots/artifacts or reproducible evidence links.
+- Defects found and corrective commit/PR.
+- What the result does **not** prove.
+- Remaining follow-up checks.
+
+Do not overwrite historical outcomes when a later run supersedes them; append a new entry and link the superseding evidence.
