@@ -1,0 +1,137 @@
+name: Validate Remix default and legacy Pages layout
+
+on:
+  push:
+    branches:
+      - release/remix-default-entry
+    paths:
+      - ".github/workflows/deploy-pages.yml"
+      - ".github/workflows/test-pages-layout.yml"
+      - "web/**"
+      - "docs/REMIX_PUBLIC_PREVIEW.md"
+      - "docs/VERIFICATION_LOG.md"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/deploy-pages.yml"
+      - ".github/workflows/test-pages-layout.yml"
+      - "web/**"
+      - "docs/REMIX_PUBLIC_PREVIEW.md"
+      - "docs/VERIFICATION_LOG.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pages-layout:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR workflow and validation scripts
+        uses: actions/checkout@v6
+
+      - name: Checkout legacy web source including the proposed worker fix
+        uses: actions/checkout@v6
+        with:
+          ref: release/remix-default-entry
+          path: source-main
+
+      - name: Checkout Remix web source
+        uses: actions/checkout@v6
+        with:
+          ref: redesign/visual-foundation
+          path: source-remix
+
+      - name: Assemble the exact proposed Pages layout
+        run: |
+          mkdir -p _site/legacy _site/remix-preview
+          cp -R source-remix/web/. _site/
+          cp -R source-main/web/. _site/legacy/
+          cat > _site/remix-preview/index.html <<'EOF'
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <link rel="canonical" href="../">
+            <meta http-equiv="refresh" content="0;url=../">
+            <title>2048 Remix moved</title>
+          </head>
+          <body>
+            <p>The multi-theme Remix game is now at the <a href="../">main site</a>.</p>
+          </body>
+          </html>
+          EOF
+          python - <<'PY'
+          from pathlib import Path
+          index = Path("_site/index.html")
+          html = index.read_text(encoding="utf-8")
+          marker = '<a href="privacy.html">Privacy</a>'
+          legacy_link = '<a href="legacy/">Legacy version</a><i>·</i>'
+          if marker not in html:
+              raise SystemExit("Expected Remix footer privacy link was not found")
+          if legacy_link not in html:
+              html = html.replace(marker, legacy_link + marker, 1)
+          index.write_text(html, encoding="utf-8")
+          PY
+
+      - name: Assert both app shells and the compatibility redirect exist
+        run: |
+          set -euxo pipefail
+          test -f _site/index.html
+          test -f _site/app.js
+          test -f _site/styles.css
+          test -f _site/config.js
+          test -f _site/manifest.webmanifest
+          test -f _site/service-worker.js
+          test -f _site/legacy/index.html
+          test -f _site/legacy/app.js
+          test -f _site/legacy/styles.css
+          test -f _site/legacy/config.js
+          test -f _site/legacy/manifest.webmanifest
+          test -f _site/legacy/service-worker.js
+          test -f _site/remix-preview/index.html
+          grep -Fq 'href="legacy/"' _site/index.html
+          grep -Fq 'url=../' _site/remix-preview/index.html
+          grep -Fq 'CACHE_PREFIX = "remix2048-legacy-web-"' _site/legacy/service-worker.js
+          grep -Fq 'key.startsWith(CACHE_PREFIX)' _site/legacy/service-worker.js
+          grep -Fq '.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)' _site/legacy/service-worker.js
+
+      - name: Syntax-check both browser applications and service workers
+        run: |
+          node --check _site/app.js
+          node --check _site/service-worker.js
+          node --check _site/legacy/app.js
+          node --check _site/legacy/service-worker.js
+
+      - name: Verify relative app-shell references
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urlparse
+
+          class References(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.paths = []
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  for key in ("href", "src"):
+                      value = attrs.get(key, "")
+                      if value and not value.startswith(("http://", "https://", "#", "data:")):
+                          self.paths.append(value)
+
+          for root in (Path("_site"), Path("_site/legacy")):
+              parser = References()
+              parser.feed((root / "index.html").read_text(encoding="utf-8"))
+              for value in parser.paths:
+                  path = urlparse(value).path
+                  if not path:
+                      continue
+                  target = (root / path).resolve()
+                  if not target.exists():
+                      raise SystemExit(f"Missing local reference from {root}/index.html: {value}")
+          print("Root Remix and /legacy/ HTML local references resolve.")
+          PY
