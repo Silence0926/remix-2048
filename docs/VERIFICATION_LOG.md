@@ -57,3 +57,25 @@ This change is prepared on `release/remix-default-entry`. It must remain Draft u
 5. Test LocalStorage compatibility and confirm no save loss or unintended overwrite.
 6. Repeat touch/swipe acceptance on a physical phone/tablet.
 7. Record run IDs, deployed SHA, test environment, results, and fixes here.
+
+
+## 2026-12-05 — Live Remix browser acceptance on the current preview
+
+- **Target tested:** `https://silence0926.github.io/remix-2048/remix-preview/`
+- **Environment:** isolated hosted browser session; this is not a physical phone/tablet.
+- **Page load:** passed. The page title, board, game controls, progression sections, and legal links rendered.
+- **Initial board:** 4×4 grid rendered 16 cell buttons.
+- **Theme cycling:** passed. The browser cycled through Ocean Dream, Forest Garden, Sunset Dream, Neon Arcade, Candy World, and back to Ocean Dream; all five theme names were observed.
+- **Theme persistence:** passed. After selecting Forest Garden and reloading, the theme control still reported Forest Garden.
+- **Grid sizes:** passed. 5×5 rendered 25 cell buttons; 6×6 rendered 36; returning to 4×4 rendered 16.
+- **Game modes:** Classic, Timed, Steps, and Daily were each selectable; returning to Classic succeeded.
+- **Keyboard movement:** passed. ArrowLeft changed the board; a 4 tile was created by merging two 2 tiles, and a new 2 tile appeared.
+- **Undo:** passed. Undo restored the previous board (two 2 tiles in their prior positions) and became disabled again.
+- **Pause/resume:** passed in a controlled follow-up. Resume hid the pause overlay and restored the Pause label; subsequent movement was accepted.
+- **Reload while paused:** the app reopened with the pause overlay still active and a Resume control. This was observed behavior; whether pause state should persist across reload remains a product decision, not marked as a defect yet.
+- **Console:** the browser interaction report did not detect console errors during the initial page inspection.
+- **Not tested in this session:** export/import, durable save recovery across browser restarts, runtime network trace, PWA installation/update, actual touch hardware, and legacy route after the proposed migration.
+
+### Interpretation
+
+The current deployed Remix preview passed this round of basic interactive browser smoke tests. This does **not** verify the not-yet-deployed root/legacy migration in PR #21, does not establish physical-device acceptance, and does not constitute store-release approval.
