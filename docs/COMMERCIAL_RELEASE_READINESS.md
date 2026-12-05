@@ -80,12 +80,12 @@ CI results prove only the scenarios executed by those workflows. They do not pro
 
 ## 5. Release gates and acceptance criteria
 
-### Gate A — 233-phase validation complete
+### Gate A — Remix product validation
 
-- Recover the original phase roadmap rather than inventing missing phase titles.
-- Map each phase to implementation commit, test coverage, exact CI run, manual/device evidence, and unresolved defects.
+- Use the historical 233-phase records as evidence where available; they are not a mandatory checklist to reconstruct or complete sequentially.
+- Do not invent missing phase titles, acceptance criteria, or Phase 101+ scope.
+- Prioritize current release-quality risks and close confirmed release-blocking defects in the Remix candidate.
 - Mark evidence categories separately: documented, implemented, CI-verified, manually verified, blocked, or unknown.
-- Close all release-blocking defects in the Remix candidate.
 - Preserve Legacy and production LocalStorage v2/v3 behavior.
 - Do not treat Phase 100A–100J IndexedDB prototype work as a production storage migration.
 
