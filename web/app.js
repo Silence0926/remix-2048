@@ -3116,7 +3116,7 @@ class Remix2048Web {
       void this.refs.combo.parentElement.offsetWidth;
       this.refs.combo.parentElement.classList.add("combo-active");
     }
-    const duration = prefersReducedMotion() ? 40 : 420;
+    const duration = prefersReducedMotion() ? 40 : 740;
     const generation = this.animationGeneration;
     window.setTimeout(() => {
       if (generation !== this.animationGeneration) return;
