@@ -1,43 +1,51 @@
 # Theme Visual Preview Log
 
-## Candy World — first review build
+## Candy World — redesign iteration 2
 
 - **Review branch:** `preview/theme-candy-visual`
 - **Base:** `redesign/visual-foundation`
 - **Production branch changed:** No
 - **Production deployment changed:** No
-- **Preview method:** isolated hosted browser session with the review-branch stylesheet injected; this is not yet a production release.
+- **Review status:** In development; not yet accepted by the user.
+- **Preview status:** No durable user-playable hosted preview has been delivered. The earlier CSS-injected browser session was only a temporary inspection and must not be described as a deployed branch preview.
 
-### Visual direction
+### User feedback driving this iteration
 
-Candy World is treated as a bright confectionery environment rather than a generic pastel recolor:
-- warm pink, cream, peach, mint, and lavender background layers;
-- oversized lollipop / wrapped-candy scene ornaments with slow ambient motion;
-- glossy candy-coated tile surfaces with value-specific color progression;
-- dotted candy-shop board surface and stronger glass-like game card;
-- a jelly squash-and-stretch merge, sugar-ring burst, pop-in spawn, combo bounce, and a soft legendary-tile glow at 2048.
+The user rejected the previous direction because the effects were not attractive enough, the theme was not sufficiently recognizable, and the tiles needed a redesign. The earlier implementation was judged to be too close to conventional numbered squares with a pastel recolor.
 
-### Implementation
+### Iteration 2 visual specification
 
-- `web/styles.css`: added Candy World scene, board, tile-value, and feedback refinements.
-- `web/app.js`: extended the animation cleanup window from 230ms to 420ms. This is required because the theme-specific spawn/merge animations last up to 360ms; the previous cleanup could remove animation classes before the visual effect finished.
+Candy World tiles are being redesigned as physical confectionery objects rather than flat color cards:
 
-### Verification performed
+- Low values: soft jelly bonbons with translucent highlights, rounded candy contours, a raised lower bevel, and distinct strawberry / peach flavor palettes.
+- Mid values: saturated gummy pieces with deeper internal shading and stronger dimensional edges.
+- High values: hard-candy / spiral-lollipop inspired surfaces with radial striping and rounder silhouettes.
+- 1024 and 2048: rare premium candy-gem pieces with a multi-color shell and stronger glow.
+- Spawn: a more expressive elastic arrival with blur, rotation, squash, and overshoot.
+- Merge: a longer squash-and-stretch fusion with a large expanding sugar ring.
+- Spawn feedback: dotted sprinkle ring.
+- Board: deeper pink candy tray with a raised rim and stronger depth separation from the tiles.
 
-| Check | Result | Evidence |
+### Implementation in this iteration
+
+- `web/styles.css`: appended Candy World v2 sculpted tile surfaces, value-specific material palettes, gloss highlights, raised bevels, distinct high-value candy forms, stronger spawn/merge animation, and a raised tray treatment.
+- Existing gameplay engine and save formats are unchanged.
+- Existing production deployment is unchanged.
+- No theme has been merged into `main`.
+
+### Verification status
+
+| Check | Result | Evidence / limitation |
 |---|---|---|
-| Preview stylesheet loaded | Pass | Hosted browser loaded the review-branch stylesheet |
-| Theme label | Pass | `Candy World` |
-| Body background | Pass | Computed background uses the new candy gradient stack |
-| Board surface | Pass | Computed board background is candy pink with dot texture |
-| Value-2 tile | Pass | Computed gradient, rounded corners, glossy inset highlights |
-| Scene ornaments | Pass | Theme scene and ambient ornament animations active |
-| Spawn animation definition | Pass | `candy-pop-spawn`, 340ms |
-| Merge animation definition | Pass | `candy-jelly-merge`, 360ms |
-| Gameplay smoke test | Pass | One ArrowLeft move executed; board changed and a new tile spawned |
-| Browser JavaScript errors | None observed | Hosted browser interaction output |
-| Physical-device acceptance | Not tested | Requires separate device review |
+| CSS source update committed | Pass | Review branch commit |
+| Candy tile material redesign authored | Pass | Value-specific CSS rules |
+| Spawn / merge effects authored | Pass | Dedicated keyframes and animation selectors |
+| Browser rendering of iteration 2 | Pending | Must inspect the actual complete branch build |
+| Keyboard / touch gameplay on iteration 2 | Pending | Must test a durable playable preview |
+| Automated CI for iteration 2 | Pending | Await GitHub Actions result |
+| Physical-device acceptance | Pending | Requires user/device review |
+| User visual acceptance | Pending | Do not proceed to the next theme before review |
 
-### Review status
+### Acceptance gate
 
-**Awaiting user visual acceptance.** Do not merge this theme into the production branch until the user has reviewed it. The hosted preview session is temporary; the code is preserved on the review branch.
+Do not merge into `main`, replace the production theme, or begin the next theme's final visual implementation until the user can play this Candy World build and explicitly accepts its visual direction.
