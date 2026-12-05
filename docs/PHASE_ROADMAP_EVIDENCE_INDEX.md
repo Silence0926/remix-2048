@@ -169,14 +169,16 @@ The following are confirmed from the current source/configuration, not inferred 
 
 Items 1–4 are downstream web-publication/Android release gates. They do not justify inserting monetization or store packaging into the original 233-phase validation sequence.
 
-### 6.4 Immediate execution priority
+### 6.4 Immediate execution priority — corrected 2026-12-05
 
-1. Recover the original 233-phase source and reconcile it with existing phase documents/commits; missing documentation must not be counted as unfinished implementation.
-2. Build a phase-to-evidence matrix: implementation commit, automated tests, exact CI run, manual/device evidence, and unresolved defect.
-3. Re-run only stale or unverified acceptance checks; do not repeat the 271 logic tests and 50 browser tests merely because they exist.
-4. Close genuine 233-phase validation gaps and defects on the Remix development line.
+The owner clarified that the 233 phases are a historical validation trail, not a mandatory checklist that must be reconstructed or completed one item at a time. The actual objective is to validate the new multi-theme Remix build and determine whether its quality is sufficient for publication.
+
+1. Preserve known historical phase records and exact evidence; mark unrecovered descriptions as unknown. Do not invent missing phase titles, acceptance criteria, or Phase 101+ scope.
+2. Prioritize concrete release-quality risks in the current Remix candidate: gameplay correctness, save integrity/recovery, browser compatibility, PWA lifecycle, responsive/mobile interaction, accessibility, performance, and security/privacy behavior.
+3. Reuse existing passing CI evidence. Re-run a check only when it is stale, affected by a code change, incomplete for a release-critical scenario, or needed to reproduce a reported defect.
+4. Create focused regression tests and isolated fix PRs for confirmed defects; append every inspection and test result to docs/VERIFICATION_LOG.md.
 5. Keep web publication, backend provisioning, privacy contact, monetization, Android packaging, and Google Play as separately tracked downstream gates.
-6. Treat 100A–100J as technical sub-stages of original Phase 100, not extra top-level phases. The next independent roadmap phase is Phase 101; do not invent its original title or acceptance criteria. Do not start further IndexedDB subphases unless the release audit demonstrates that they are necessary for a stated acceptance requirement.
+6. Treat 100A–100J as isolated technical research/prototype increments under the historical Phase 100 record. Do not start more IndexedDB work or production migration unless a demonstrated release requirement makes it necessary.
 
 ## 7. Known gaps and reconstruction tasks
 
