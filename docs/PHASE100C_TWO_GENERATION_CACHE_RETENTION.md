@@ -40,6 +40,8 @@ The production-worker browser fixture now checks:
 
 The test uses the production Service Worker source with only its cache-version constant varied by the fixture. It does not load the production game application in the rollback fixture.
 
+The unit regression suite also verifies that the immediately preceding numeric cache is retained, only generations older than that predecessor are deletion candidates, and a failed stale-cache deletion does not block activation. The shared application-engine Service Worker harness applies the same retention expectation.
+
 ## Remaining validation
 
 - Confirm the browser acceptance workflow passes on this branch.
