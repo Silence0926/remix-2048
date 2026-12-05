@@ -80,3 +80,12 @@ This change is prepared on `release/remix-default-entry`. It must remain Draft u
 ### Interpretation
 
 The current deployed Remix preview passed this round of basic interactive browser smoke tests. This does **not** verify the not-yet-deployed root/legacy migration in PR #21, does not establish physical-device acceptance, and does not constitute store-release approval.
+
+
+### CI failure found and correction
+
+- First Pages-layout CI attempt: [run 47506155968](https://github.com/Silence0926/remix-2048/actions/runs/47506155968) — failed at the artifact assertion step.
+- Root cause: the test workflow checked out the legacy app from `main`, which still contains the pre-migration service worker. The assertion correctly rejected that old worker because it globally deletes Cache Storage entries.
+- Corrected the test workflow to assemble the legacy tree from the migration branch, where the isolated cache-prefix fix is present. The production deployment workflow still checks out `main`; after PR #21 is approved and merged, main will contain that fix.
+- Added shell tracing and fixed-string assertions to make any subsequent failure easier to locate.
+- Corrected test workflow commit: see current head of `release/remix-default-entry`. Re-run result pending.
