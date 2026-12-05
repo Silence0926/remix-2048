@@ -39,7 +39,10 @@ The preview workflow copies both source trees into one Pages artifact. It does n
 1. **Deployment environment URL:** confirmed from the successful GitHub Actions job log.
 2. **Artifact layout:** confirmed from the upload log; both root legacy files and `remix-preview/` files were included.
 3. **Pages deployment:** reported success by GitHub Actions.
-4. **Live browser route loading and runtime behavior:** pending independent browser acceptance.
-5. **Physical-device acceptance:** pending.
+4. **Live HTTP fetch:** both the legacy root and Remix preview returned HTTP 200.
+5. **Remix static resources:** stylesheet, app script, runtime config, web manifest, service worker, Privacy Policy, and Terms pages returned HTTP 200.
+6. **Theme source inspection:** five theme identifiers and matching stylesheet theme definitions confirmed.
+7. **Interactive browser gameplay and theme switching:** pending.
+8. **Physical-device acceptance:** pending.
 
-See `docs/VERIFICATION_LOG.md` for the run ID, deployed SHA, and detailed evidence.
+See `docs/VERIFICATION_LOG.md` for the run ID, deployed SHA, live fetch evidence, and remaining acceptance work.
