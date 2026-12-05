@@ -26,20 +26,53 @@ test("two old storage clients both close before a third context completes an Ind
     await oldClientB.open();
 
     let blockedCount = 0;
-    const upgrade = new Promise((resolve, reject) => {
-      let request;
-      try { request = indexedDB.open(databaseName, 2); }
-      catch (error) { reject(error); return; }
-      request.onblocked = () => { blockedCount += 1; };
-      request.onupgradeneeded = () => {
-        const database = request.result;
-        if (!database.objectStoreNames.contains("phase100iMarker")) {
-          database.createObjectStore("phase100iMarker");
+    let resolveBlocked;
+    const blockedObserved = new Promise(resolve => { resolveBlocked = resolve; });
+    const originalClose = IDBDatabase.prototype.close;
+    let closeCount = 0;
+    let releaseSecondConnection;
+    IDBDatabase.prototype.close = function (...args) {
+      if (this.name === databaseName) {
+        closeCount += 1;
+        if (closeCount === 2) {
+          releaseSecondConnection = () => originalClose.apply(this, args);
+          return;
         }
-      };
-      request.onerror = () => reject(request.error || new Error("Upgrade request failed."));
-      request.onsuccess = () => resolve(request.result);
-    });
+      }
+      return originalClose.apply(this, args);
+    };
+
+    let upgrade;
+    try {
+      upgrade = new Promise((resolve, reject) => {
+        let request;
+        try { request = indexedDB.open(databaseName, 2); }
+        catch (error) { reject(error); return; }
+        request.onblocked = () => {
+          blockedCount += 1;
+          resolveBlocked();
+        };
+        request.onupgradeneeded = () => {
+          const database = request.result;
+          if (!database.objectStoreNames.contains("phase100iMarker")) {
+            database.createObjectStore("phase100iMarker");
+          }
+        };
+        request.onerror = () => reject(request.error || new Error("Upgrade request failed."));
+        request.onsuccess = () => resolve(request.result);
+      });
+
+      await Promise.race([
+        blockedObserved,
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Upgrade did not enter blocked state.")), 3000))
+      ]);
+      const bothOldClientsNotified = eventsA.length === 1 && eventsB.length === 1;
+      if (!bothOldClientsNotified) throw new Error("Both old clients did not receive versionchange before blocked.");
+      if (typeof releaseSecondConnection !== "function") throw new Error("Second old connection was not held for blocked-state verification.");
+      releaseSecondConnection();
+    } finally {
+      IDBDatabase.prototype.close = originalClose;
+    }
 
     const upgradedDatabase = await upgrade;
     const upgradedVersion = upgradedDatabase.version;
