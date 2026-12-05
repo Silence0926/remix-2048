@@ -3,7 +3,7 @@
 ## 2026-12-05 — Remix default-entry migration prepared
 
 - **Repository:** `Silence0926/remix-2048`
-- **Target PR:** pending creation from `release/remix-default-entry`
+- **Target PR:** [#21](https://github.com/Silence0926/remix-2048/pull/21), Draft / open / unmerged
 - **Base branch:** `main`
 - **Base SHA:** `75cdbd9536e550a1dc8afb49b831ed8906bc8347`
 - **Remix source:** `redesign/visual-foundation` at `a7e52e1172fdd6b3100a64b05266eed2965ce5c0`
@@ -38,7 +38,8 @@ Both applications share the same origin. Source inspection found overlapping Loc
 
 - **Source and path review:** completed.
 - **Service-worker cache isolation change:** implemented in this Draft branch; automated execution still pending.
-- **Artifact assembly assertions:** added; workflow execution still pending.
+- **Artifact assembly assertions:** added.
+- **Dedicated PR CI workflow:** added at `.github/workflows/test-pages-layout.yml`; it assembles the proposed layout, asserts both app shells and the redirect, checks JavaScript syntax, verifies legacy cache isolation, and checks local HTML references. Workflow execution result is pending.
 - **Live root/legacy route verification after migration:** pending merge/deploy approval.
 - **Interactive browser acceptance:** pending.
 - **Physical-device acceptance:** pending.
