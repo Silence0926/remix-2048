@@ -78,6 +78,7 @@ jobs:
 
       - name: Assert both app shells and the compatibility redirect exist
         run: |
+          set -euxo pipefail
           test -f _site/index.html
           test -f _site/app.js
           test -f _site/styles.css
@@ -91,11 +92,11 @@ jobs:
           test -f _site/legacy/manifest.webmanifest
           test -f _site/legacy/service-worker.js
           test -f _site/remix-preview/index.html
-          grep -q 'href="legacy/"' _site/index.html
-          grep -q 'url=../' _site/remix-preview/index.html
-          grep -q 'CACHE_PREFIX = "remix2048-legacy-web-"' _site/legacy/service-worker.js
-          grep -q 'key.startsWith(CACHE_PREFIX)' _site/legacy/service-worker.js
-          grep -q 'filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)' _site/legacy/service-worker.js
+          grep -Fq 'href="legacy/"' _site/index.html
+          grep -Fq 'url=../' _site/remix-preview/index.html
+          grep -Fq 'CACHE_PREFIX = "remix2048-legacy-web-"' _site/legacy/service-worker.js
+          grep -Fq 'key.startsWith(CACHE_PREFIX)' _site/legacy/service-worker.js
+          grep -Fq '.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)' _site/legacy/service-worker.js
 
       - name: Syntax-check both browser applications and service workers
         run: |
