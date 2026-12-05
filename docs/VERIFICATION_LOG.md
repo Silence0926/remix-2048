@@ -99,3 +99,12 @@ The corrected Pages-layout validation passed on both push and pull-request event
 - Pull-request run [47506467255](https://github.com/Silence0926/remix-2048/actions/runs/47506467255) — completed / success.
 - Tested commit: `6059267b229df60340cc714d471fe42a33d3a20f`.
 - Passed steps: assemble proposed layout; assert root Remix, legacy app and compatibility redirect; syntax-check both app scripts and service workers with Node; verify local HTML references in both root and `/legacy/`.
+
+
+### Live runtime network and PWA scope check
+
+- **Target:** current deployed Remix preview at `/remix-preview/`.
+- **Resource inspection:** no requests containing `localhost` or `127.0.0.1` were observed.
+- **Observed resources:** Remix stylesheet, runtime config, app script, manifest, icon, favicon, and Google Fonts CSS.
+- **Service Worker:** one registration was observed, scoped to `/remix-preview/`, with script URL `/remix-preview/service-worker.js`.
+- **Limit:** this is a resource-entry inspection of the current preview session, not a full long-duration network audit and not evidence about the proposed post-migration root/legacy scopes.
