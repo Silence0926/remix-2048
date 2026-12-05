@@ -152,3 +152,16 @@ Performed live fetches after the deployment workflow completed:
 - **Former preview URL:** compatibility path live-verified.
 - **Service-worker registration coexistence:** observed and passed.
 - **Production web/store readiness:** not yet established. This migration is a default-site deployment, not a Google Play or Apple App Store submission.
+
+
+### Post-deployment gameplay smoke test on the new root
+
+- **Target:** `https://silence0926.github.io/remix-2048/`.
+- **Environment:** isolated hosted browser session; not a physical device.
+- **Grid selection:** passed. Selected 5×5 (25 cells), 6×6 (36 cells), and returned to 4×4 (16 cells).
+- **Mode selection:** passed. Switched through Timed, Steps, Daily, and back to Classic; the selected mode and board updated.
+- **Keyboard move:** passed. ArrowLeft changed the board and spawned a new tile after the move.
+- **Undo:** passed. Undo became enabled after the move, restored the prior board state, and became disabled again.
+- **Pause/resume:** passed. Pause changed the control to Resume and disabled Hammer/Freeze; Resume restored the Pause control and re-enabled the power-ups.
+- **Result:** core grid, mode, keyboard, undo, and pause controls passed this root-route smoke test. No browser interaction error was reported.
+- **Limit:** automated hosted-browser interaction does not replace physical keyboard/touch, mobile viewport, assistive-technology, or extended-session testing.
