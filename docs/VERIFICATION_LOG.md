@@ -108,3 +108,47 @@ The corrected Pages-layout validation passed on both push and pull-request event
 - **Observed resources:** Remix stylesheet, runtime config, app script, manifest, icon, favicon, and Google Fonts CSS.
 - **Service Worker:** one registration was observed, scoped to `/remix-preview/`, with script URL `/remix-preview/service-worker.js`.
 - **Limit:** this is a resource-entry inspection of the current preview session, not a full long-duration network audit and not evidence about the proposed post-migration root/legacy scopes.
+
+
+## 2026-12-05 — Remix default migration deployed and live-verified
+
+- **Migration PR:** [#21](https://github.com/Silence0926/remix-2048/pull/21) — merged after owner approval.
+- **Merge commit:** `6ad3f2cbdc268dbd99fe3ee629494a14fde6b220`.
+- **Deployment workflow:** [run 47508528608](https://github.com/Silence0926/remix-2048/actions/runs/47508528608) — completed / success.
+- **Deployment workflow job:** the combined Pages artifact was assembled and uploaded, then the GitHub Pages deployment completed successfully.
+
+### Live route checks
+
+Performed live fetches after the deployment workflow completed:
+
+| Route | HTTP result | Observed result |
+|---|---:|---|
+| `/` | 200 | New multi-theme Remix app shell and gameplay UI |
+| `/legacy/` | 200 | Preserved old single-theme app |
+| `/remix-preview/` | 200 | Compatibility route resolved to the root URL; served the new Remix app |
+
+- The root page title is `2048 Remix — A little puzzle break`.
+- The root app includes the five-theme selector, 4×4/5×5/6×6 grid choices, Classic/Timed/Steps/Daily modes, Undo/Restart/Pause, Hammer/Freeze, progress sections, save export/import controls, and a Legacy version link.
+- The legacy route retains its own game UI, grid/mode controls, theme control, tasks, leaderboard, and legal links.
+
+### Live browser runtime checks
+
+- **Environment:** isolated hosted browser session; not a physical device.
+- **Root game render:** passed; 4×4 board exposed 16 accessible cell buttons.
+- **Theme interaction:** passed; the theme selector changed from Candy World to Ocean Dream after a click.
+- **Root service worker:** active, scope `https://silence0926.github.io/remix-2048/`, script `/service-worker.js`.
+- **Legacy app render:** passed; old app title `2048 Remix Web`, 4×4 board, controls, task and leaderboard sections rendered.
+- **Service-worker coexistence:** passed in the same browser origin. Both registrations were present and active:
+  - Root Remix: scope `https://silence0926.github.io/remix-2048/`, script `/service-worker.js`.
+  - Legacy: scope `https://silence0926.github.io/remix-2048/legacy/`, script `/legacy/service-worker.js`.
+- The legacy worker's narrower scope and dedicated cache prefix are therefore present in the deployed runtime; this browser check observed both workers active at once without either registration disappearing.
+- **Preview compatibility:** the old `/remix-preview/` URL resolved to the root URL in the live fetch metadata and served the new app.
+- **Limitations:** this smoke test did not test physical touch/swipe hardware, PWA installation/update flow, storage eviction, cross-version LocalStorage key collision behavior, or long-duration offline use. The two apps still share an origin and some LocalStorage keys; independent save isolation remains unproven.
+
+### Migration status
+
+- **New multi-theme version as default:** deployed and live-verified.
+- **Legacy version preserved:** deployed and live-verified at `/legacy/`.
+- **Former preview URL:** compatibility path live-verified.
+- **Service-worker registration coexistence:** observed and passed.
+- **Production web/store readiness:** not yet established. This migration is a default-site deployment, not a Google Play or Apple App Store submission.
