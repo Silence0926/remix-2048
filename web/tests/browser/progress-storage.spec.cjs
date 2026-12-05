@@ -1582,3 +1582,45 @@ test("completion refuses a same-revision legacy write that races asynchronous di
   expect(result.games).toBe(7);
   expect(result.journalRetained).toBe("digest-race-round");
 });
+
+test("a lower requested database version reports a typed version mismatch without deleting data", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    let deleteCalls = 0;
+    const nativeError = new DOMException("The requested version is lower than the existing database version.", "VersionError");
+    const fakeIndexedDB = {
+      open() {
+        const request = {};
+        queueMicrotask(() => {
+          request.error = nativeError;
+          if (request.onerror) request.onerror();
+        });
+        return request;
+      },
+      deleteDatabase() {
+        deleteCalls += 1;
+        throw new Error("The incompatible client must never delete the database.");
+      }
+    };
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      indexedDB: fakeIndexedDB,
+      databaseName: "phase100e-version-mismatch"
+    });
+    let error;
+    try { await service.open(); }
+    catch (caught) {
+      error = {
+        code: caught.code,
+        operation: caught.operation,
+        causeName: caught.cause && caught.cause.name
+      };
+    }
+    return { error, deleteCalls, state: service.getStatus() };
+  });
+  expect(result.error.code).toBe("STORAGE_VERSION_MISMATCH");
+  expect(result.error.operation).toBe("open");
+  expect(result.error.causeName).toBe("VersionError");
+  expect(result.deleteCalls).toBe(0);
+  expect(result.state).toBe("failed");
+});
