@@ -1,47 +1,59 @@
 # Verification Log
 
-## 2026-12-05 — Multi-theme Remix public-preview preparation
+## 2026-12-05 — Remix default-entry migration prepared
 
-- **Purpose:** Prepare a directly usable public preview of the multi-theme Remix version while preserving the existing main-branch web app.
 - **Repository:** `Silence0926/remix-2048`
-- **Target PR:** [#19](https://github.com/Silence0926/remix-2048/pull/19)
-- **Target branch:** `release/remix-public-preview`
+- **Target PR:** pending creation from `release/remix-default-entry`
 - **Base branch:** `main`
-- **Base SHA:** `b167c0b4d4688b62c1d34570e1f755adb7884cc7`
-- **Preview source branch:** `redesign/visual-foundation`
-- **Preview source SHA:** `a7e52e1172fdd6b3100a64b05266eed2965ce5c0`
-- **Preview workflow commit:** `639d5f85313fee4279964f5a9463ca39110b695f`
-- **Documentation commit:** `1779febbbde4cf7f926303e15b6f499e446b5338`
+- **Base SHA:** `75cdbd9536e550a1dc8afb49b831ed8906bc8347`
+- **Remix source:** `redesign/visual-foundation` at `a7e52e1172fdd6b3100a64b05266eed2965ce5c0`
+- **Legacy source:** `main:web/`
 
-### Checks performed
+### Prior deployment evidence retained
 
-1. Confirmed the main branch contains the existing web app under `main:web/`.
-2. Confirmed the multi-theme candidate contains its own web app under `redesign/visual-foundation:web/`.
-3. Confirmed the Pages workflow previously uploaded only the main-branch `web/` directory and did not publish the redesign branch.
-4. Reviewed both web trees and the redesign service worker's relative asset paths. The preview is assembled under `/remix-preview/`; relative app-shell assets and service-worker scope are intended to remain within that subpath.
-5. Added a combined Pages artifact workflow that retains the main-branch site at the root and copies the multi-theme candidate into `/remix-preview/`.
-6. Confirmed the redesign runtime config defaults to an empty API base URL; cloud leaderboard calls remain disabled/local-only until explicitly configured.
+- PR #19 merged to main.
+- Pages workflow run [47498836653](https://github.com/Silence0926/remix-2048/actions/runs/47498836653) completed successfully.
+- The prior artifact put the legacy app at root and Remix under `/remix-preview/`.
+- Live HTTP fetches of both prior routes and Remix static resources returned 200.
+- Static source inspection confirmed five Remix theme identifiers and local-only leaderboard guards when no API base is configured.
+- Interactive gameplay, browser network trace, and physical-device acceptance remain pending.
 
-### Result
+### Migration design and checks performed
 
-- **Source/layout review:** completed.
-- **Workflow execution:** not run.
-- **GitHub Pages deployment:** not performed.
-- **Browser acceptance of deployed preview:** pending.
+1. Confirmed current deployment workflow copies `main:web/` to root and `redesign/visual-foundation:web/` to `/remix-preview/`.
+2. Confirmed Remix uses relative paths for its manifest, styles, scripts, icons, and service-worker app shell, making root placement the natural deployment target.
+3. Confirmed legacy HTML uses relative resource and legal-page links, so copying its web tree under `/legacy/` preserves those path relationships.
+4. Identified a critical service-worker issue: the legacy worker previously deleted every Cache Storage entry during activation. That could remove Remix caches on the same origin.
+5. Updated the legacy worker to a dedicated `remix2048-legacy-web-` cache prefix and restricted cleanup to that prefix.
+6. Designed the combined artifact to place Remix at root, legacy at `/legacy/`, and retain `/remix-preview/` as a redirect to avoid breaking old preview bookmarks.
+7. Added an explicit legacy-version link to the generated Remix footer.
+8. Added build-time assertions for both app shells, core assets, and the legacy cache namespace.
+9. Kept deployment triggers for both `main` and `redesign/visual-foundation`, plus manual dispatch.
+
+### Important compatibility finding
+
+Both applications share the same origin. Source inspection found overlapping LocalStorage keys for at least best score, player name, and API-base preference. This migration does not rewrite or delete LocalStorage. The two apps' save stores are therefore not yet proven independent; key isolation/migration requires a separate compatibility test before claiming full data separation.
+
+### Current result
+
+- **Source and path review:** completed.
+- **Service-worker cache isolation change:** implemented in this Draft branch; automated execution still pending.
+- **Artifact assembly assertions:** added; workflow execution still pending.
+- **Live root/legacy route verification after migration:** pending merge/deploy approval.
+- **Interactive browser acceptance:** pending.
 - **Physical-device acceptance:** pending.
-- **CI run IDs:** none returned for this PR commit at the time of recording.
+- **Production/store release:** not performed.
 
-### Risks and limitations
+### Pull request and approval boundary
 
-- Merging PR #19 will trigger a public GitHub Pages deployment of the combined site.
-- The exact Pages hostname and successful route availability must be taken from the deployment result, not guessed.
-- This preview does not activate a backend, migrate storage, enable cloud leaderboards, or constitute a production/store release.
-- Existing legacy root content is copied from `main:web/`; the new candidate is copied from `redesign/visual-foundation:web/`.
-- Any future updates to the redesign branch must be followed by a Pages deployment to refresh the preview.
+This change is prepared on `release/remix-default-entry`. It must remain Draft until CI and review evidence are available. No merge or public deployment is performed by this preparation step.
 
-### Next steps
+### Next verification steps
 
-1. Owner reviews and approves PR #19.
-2. After merge, verify the Pages deployment and both root and `/remix-preview/` routes.
-3. Run live browser checks and record deployment run ID, deployed SHA, browser/device results, defects, and fixes here.
-4. Begin real-use feedback and iterate on the Remix candidate while preparing production and Google Play requirements.
+1. Run PR checks and fix any workflow or service-worker test failures.
+2. Inspect the generated artifact layout.
+3. After owner approval and merge, verify root Remix, `/legacy/`, and the old preview redirect.
+4. Run interactive gameplay and PWA update checks in a real browser.
+5. Test LocalStorage compatibility and confirm no save loss or unintended overwrite.
+6. Repeat touch/swipe acceptance on a physical phone/tablet.
+7. Record run IDs, deployed SHA, test environment, results, and fixes here.
