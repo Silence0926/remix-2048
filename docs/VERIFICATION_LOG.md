@@ -104,3 +104,30 @@ Do not overwrite historical outcomes when a later run supersedes them; append a 
 - This clarification does not recover the missing original phase descriptions.
 - No new gameplay/browser/device test was run as part of this documentation correction.
 - PR #16 remains Draft and unmerged; these documentation updates are not in main.
+
+
+## 2026-12-05 — Cross-browser product-acceptance coverage expansion (pending CI)
+
+### Source audit
+- Inspected the Remix candidate browser workflows and Playwright configurations at base commit a7e52e1172fdd6b3100a64b05266eed2965ce5c0.
+- The full browser acceptance suite runs in Chromium. The separate Chromium/Firefox/WebKit compatibility workflow previously contained only one broad gameplay-and-recovery smoke test per engine.
+- PR #15 adds a real TouchEvent dispatch acceptance test to the Chromium browser suite; its three configured workflows passed on commit e367bc946987d256c191bd5565f4a2c545624a19 (Web Logic 47482043602, Browser Acceptance 47482043624, Cross-browser 47482043595). This is browser automation, not physical-device touch testing.
+
+### Test-only change
+- Draft PR #18: https://github.com/Silence0926/remix-2048/pull/18
+- Branch: qa/expand-cross-browser-product-acceptance
+- Commit: 34255c85004695759ddd736a477032678b0481c7
+- File: web/tests/browser-compat/cross-browser-smoke.spec.cjs
+- Added checks for five-theme cycling/persistence, 5x5 and 6x6 grid resizing, 320px/768px responsive overflow, and pause/resume plus keyboard movement/Undo.
+- No runtime code, storage format, production data, backend, deployment, or monetization behavior changed.
+
+### CI status at recording time
+- Cross-browser Compatibility workflow run 47495009412: in progress (Chromium, Firefox, WebKit matrix).
+- Browser Acceptance Tests workflow run 47495009408: in progress.
+- Web Game Logic Tests workflow run 47495009434: in progress.
+- These are pending, not passed. Results must be appended after completion; do not infer success from job creation.
+
+### Limits
+- No physical Android/iOS device was used.
+- No production deployment or merge was performed.
+- PR #18 remains Draft and unmerged.
