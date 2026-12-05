@@ -1,6 +1,6 @@
 # Phase 100I — Multi-Tab IndexedDB Upgrade Coordination
 
-**Status:** Design specification; implementation and browser acceptance tests not yet added  
+**Status:** Browser acceptance implementation candidate added; all three required CI workflows passed  
 **Parent:** Phase 100H in-flight transaction lifecycle validation  
 **Branch:** `phase100i/multi-tab-upgrade-coordination`  
 **Scope:** Isolated IndexedDB prototype; no production storage integration
@@ -11,7 +11,7 @@ Specify and then validate the behavior of two already-open legacy clients when a
 
 Phases 100F–100H establish the single-connection lifecycle contract, edge cases, and an in-flight transaction case. This increment addresses the multi-connection coordination boundary: an upgrade must not complete while either old connection remains open, and each old adapter must independently close and enter its terminal `versionchange` state after receiving the browser event.
 
-## 2. Proposed browser fixture
+## 2. Browser fixture and implementation candidate
 
 Use one uniquely named disposable database per test:
 
@@ -70,6 +70,16 @@ The implementation candidate must pass all three required workflows:
 
 A passing automated matrix is limited to the tested browser environments. Real-device behavior, prolonged sessions, and production migration remain separate gates.
 
-## 7. Next boundary
+## 7. Validation evidence
 
-After the two-client case passes, extend the matrix one race at a time. In particular, test a blocked upgrade where one old connection closes promptly and another remains open, and verify the upgrade cannot complete until the remaining connection closes. Production LocalStorage-to-IndexedDB migration must remain a separately designed and explicitly approved project.
+All three required workflows passed on commit `01455a5cdad9e306b10343d12e748247c59feea0`:
+
+- Web Game Logic Tests — run `47468964779`
+- Browser Acceptance Tests — run `47468964798`
+- Cross-browser Compatibility — run `47468964783`
+
+The compatibility workflow covers the configured Chromium, Firefox, and WebKit jobs. This evidence applies to the automated test fixture only; it does not establish physical-device behavior, prolonged real-world use, or production migration readiness.
+
+## 8. Next boundary
+
+The next increment should test a blocked upgrade where one old connection closes promptly and another remains open, and verify the upgrade cannot complete until the remaining connection closes. Production LocalStorage-to-IndexedDB migration must remain a separately designed and explicitly approved project. Production LocalStorage-to-IndexedDB migration must remain a separately designed and explicitly approved project.
