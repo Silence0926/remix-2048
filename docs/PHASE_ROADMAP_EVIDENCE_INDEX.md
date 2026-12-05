@@ -187,7 +187,11 @@ Items 1–4 are downstream web-publication/Android release gates. They do not ju
 5. Separate original 233-phase validation gates from later web beta, monetization, Android, and Google Play release gates.
 6. Maintain an explicit list of incomplete tests and real-device acceptance work; do not mark them passed based on CI alone.
 
-## 8. Governance
+## 8. Verification log
+
+A chronological record of source audits, test runs, exact commit SHAs, CI run IDs, confirmed defects, and unverified release gates is maintained in [`docs/VERIFICATION_LOG.md`](./VERIFICATION_LOG.md). Every future validation must append its evidence there or in a phase-specific document linked from the log. Chat history is not the system of record.
+
+## 9. Governance
 
 - Work may proceed on isolated branches and Draft PRs.
 - Draft PR creation and CI validation do not authorize merging.
