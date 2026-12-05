@@ -609,7 +609,7 @@ test("a stale move-animation callback cannot unlock a restarted round", () => {
   let finishAnimation;
   sandbox.window.matchMedia = () => ({ matches: false });
   sandbox.window.setTimeout = (callback, delay) => {
-    assert.equal(delay, 230);
+    assert.equal(delay, 420);
     finishAnimation = callback;
     return 1;
   };
@@ -886,7 +886,7 @@ test("tool, undo and pause controls are disabled while an animation is active", 
 test("move animation refreshes control availability at start and completion", () => {
   let finishAnimation;
   sandbox.window.matchMedia = () => ({ matches: false });
-  sandbox.window.setTimeout = (callback, delay) => { assert.equal(delay, 230); finishAnimation = callback; return 1; };
+  sandbox.window.setTimeout = (callback, delay) => { assert.equal(delay, 420); finishAnimation = callback; return 1; };
   const game = makeStatefulGame([[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
   const node = { classList: { add() {}, remove() {} }, get offsetWidth() { return 1; } };
   game.getCellNode = () => node;
