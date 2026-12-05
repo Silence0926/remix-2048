@@ -1,6 +1,15 @@
 name: Validate Remix default and legacy Pages layout
 
 on:
+  push:
+    branches:
+      - release/remix-default-entry
+    paths:
+      - ".github/workflows/deploy-pages.yml"
+      - ".github/workflows/test-pages-layout.yml"
+      - "web/**"
+      - "docs/REMIX_PUBLIC_PREVIEW.md"
+      - "docs/VERIFICATION_LOG.md"
   pull_request:
     branches:
       - main
