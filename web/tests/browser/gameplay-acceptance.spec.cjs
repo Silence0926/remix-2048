@@ -101,6 +101,19 @@ test("core game shell renders an initialized board and accessible controls", asy
   await expect(page.locator("html")).toHaveAttribute("data-theme", "candy");
 });
 
+test("unconfigured cloud leaderboard stays local-only without localhost requests", async ({ page }) => {
+  const localhostRequests = [];
+  page.on("request", (request) => {
+    if (/^http:\/\/(localhost|127\.0\.0\.1):8787\/api(?:\/|\?|$)/i.test(request.url())) {
+      localhostRequests.push(request.url());
+    }
+  });
+
+  await page.reload();
+  await expect(page.locator("#cloudStatus")).toHaveText("Cloud: local only");
+  expect(localhostRequests).toEqual([]);
+});
+
 test("all five visual themes cycle and persist after reload", async ({ page }) => {
   const expected = ["ocean", "forest", "sunset", "neon", "candy"];
   for (const theme of expected) {
