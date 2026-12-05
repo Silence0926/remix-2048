@@ -28,7 +28,7 @@ Candy World tiles are being redesigned as physical confectionery objects rather 
 
 ### Implementation in this iteration
 
-- `web/styles.css`: appended Candy World v2 sculpted tile surfaces, value-specific material palettes, gloss highlights, raised bevels, distinct high-value candy forms, stronger spawn/merge animation, and a raised tray treatment.
+- `web/styles.css`: appended Candy World v2 sculpted tile surfaces, value-specific material palettes, gloss highlights, raised bevels, distinct high-value candy forms, stronger spawn/merge animation, and a raised tray treatment. The fusion animation runs for 680ms; the gameplay animation lock was extended to 740ms so the class is not cleared early.
 - Existing gameplay engine and save formats are unchanged.
 - Existing production deployment is unchanged.
 - No theme has been merged into `main`.
@@ -42,7 +42,7 @@ Candy World tiles are being redesigned as physical confectionery objects rather 
 | Spawn / merge effects authored | Pass | Dedicated keyframes and animation selectors |
 | Browser rendering of iteration 2 | Pending | Must inspect the actual complete branch build |
 | Keyboard / touch gameplay on iteration 2 | Pending | Must test a durable playable preview |
-| Automated CI for iteration 2 | Pending | Await GitHub Actions result |
+| Automated CI for iteration 2 | Not yet reported | No workflow run was returned for the latest head commit at the time of this check |
 | Physical-device acceptance | Pending | Requires user/device review |
 | User visual acceptance | Pending | Do not proceed to the next theme before review |
 
