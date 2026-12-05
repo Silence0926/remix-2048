@@ -47,10 +47,20 @@ Primary historical source: [PR #1 — 2048 Remix redesign](https://github.com/Si
 Specific records visible in the PR description include:
 
 - **Phases 1–6:** visual foundation, tile/combo feedback, results/tools, offline progression, sound/accessibility, and initial automated quality review.
-- **Phases 17–38:** successive persistence, active-session recovery, multi-tab ownership, browser lifecycle, fault-injection, and data-integrity reviews. Phase 38 also has a documented follow-up for local-only preview behavior.
+- **Phases 17–30:** successive persistence and recovery reviews recorded as numbered review entries in the PR description, including timer/background lifecycle, Service Worker update/cache safety, Web Locks ownership, BroadcastChannel observer previews, active-session backup, canonical progression envelopes, and pending-completion journaling.
+- **Phase 31:** explicit follow-up boundary for terminal recovery when active-session snapshot removal is denied; carried into Phase 32.
+- **Phase 32:** terminal completion and active-session recovery coordination, including journal retention, verified snapshot invalidation, and exactly-once recovery.
+- **Phase 33:** persistence/recovery path audit, including fail-closed reads, backup preservation, invalid-save cleanup, and legacy migration boundaries.
+- **Phase 34:** cross-system state consistency audit across engine, progression, Undo, Timed mode, ownership, Service Worker, and terminal recovery.
+- **Phase 35:** real-world lifecycle/failure-scenario audit, including asynchronous ownership initialization and a manual browser/device acceptance matrix.
+- **Phase 36:** browser compatibility and progressive-enhancement audit, including synchronous/asynchronous Web Locks failure handling and capability fallbacks.
+- **Phase 37:** runtime compatibility/fault-injection audit, including guarded BroadcastChannel failure handling.
+- **Phase 38:** data-integrity/recovery stress testing, including repeated completion cycles, revision/corruption/rollback boundaries, and a local-only offline preview follow-up.
 - **Phases 39–47:** no phase-specific records were found in the inspected PR description or current PR #1 tree; recover from commit history or the original roadmap before assigning descriptions.
-- **Phases 65–67:** canonical progression v3, personal-record UI, and v2-to-v3 persistence stress testing.
-- **Phase 68:** Playwright Chromium browser acceptance preparation.
+- **Phase 65:** canonical progression v3 personal records, retaining v2 parsing and recovery compatibility.
+- **Phase 66:** mode/board-size-aware BEST HUD and personal-records panel.
+- **Phase 67:** v2-to-v3 persistence stress testing, including corruption, backup recovery, revision ordering, Daily date retention, and legacy best-score preservation.
+- **Phase 68:** Playwright Chromium browser acceptance preparation for themes, board sizing, pause/resume, mobile overflow, PWA metadata, and Service Worker activation.
 
 Standalone phase documents found in the inspected Phase 100H branch include:
 
