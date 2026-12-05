@@ -70,12 +70,11 @@ Phase-specific documents found in the inspected Phase 100H branch:
 | 73 | Recorded as addenda in `PHASE72_TIMED_MODE_TERMINAL_RECOVERY.md`: multi-tab ownership/live preview and owner handoff; Timed-mode freeze/resume; simulated BFCache lifecycle-handler coverage. The BFCache section explicitly does not claim a real browser-managed BFCache hit. |
 | 74 | Recorded as an addendum in `PHASE72_TIMED_MODE_TERMINAL_RECOVERY.md`: offline app-shell gameplay and active-round recovery acceptance. |
 | 75 | Recorded as an addendum in `PHASE72_TIMED_MODE_TERMINAL_RECOVERY.md`: Service Worker upgrade/activation hardening, non-blocking cache cleanup, and active-session recovery checks. |
-
 | 76–92 | PWA update/acceptance, storage pressure and persistence, export/import, rollback, backup protection, migration lifecycle, canonical recovery audit |
 | 93 | Recorded as an addendum in `PHASE92_CANONICAL_SAVE_RECOVERY_AUDIT.md`: portable-import rollback verification, quota-exhaustion and cross-tab import ownership, storage-unavailable protection, and pending-completion recovery. Some earlier workflow states were explicitly marked pending and later superseded by final all-browser CI confirmation on 2026-12-03. |
 | 94–99 | External storage mutation detection, cross-tab save consistency, browser restart recovery, persistence boundary audit, IndexedDB feasibility, IndexedDB prototype |
 
-The absence of a standalone Phase 73–75 or Phase 93 document is not evidence that those phases were not performed. The relevant commits, PR descriptions, and earlier roadmap source must be checked before making that determination.
+Phases 73–75 and 93 are recorded as addenda inside the Phase 72 and Phase 92 documents rather than as separate files. Their documented scope is included above.
 
 ### Phase 100 subphases — IndexedDB lifecycle research
 
@@ -94,7 +93,7 @@ These are documented as a sequence of isolated prototype and validation incremen
 | 100I | [PR #11 design](https://github.com/Silence0926/remix-2048/pull/11) and [PR #12 test candidate](https://github.com/Silence0926/remix-2048/pull/12) | Two-old-client/one-upgrader coordination; all three CI workflows passed on test commit `01455a5cdad9e306b10343d12e748247c59feea0` (latest documentation-head rerun pending) |
 | 100J | [PR #14](https://github.com/Silence0926/remix-2048/pull/14) | Blocked upgrade with one remaining old client; CI pending |
 
-The Phase 100A–100I documents and implementation candidates are present on dedicated unmerged branches/PRs. Their existence does not mean the changes are in `main`.
+The Phase 100A–100J documents and implementation candidates are present on dedicated unmerged branches/PRs. Their existence does not mean the changes are in `main`.
 
 ## 4. Verified CI evidence — selected recent increments
 
