@@ -91,7 +91,7 @@ These are documented as a sequence of isolated prototype and validation incremen
 | 100G | `PHASE100G_INDEXEDDB_VERSIONCHANGE_EDGE_CASES.md` | Deletion, explicit-close race, and BroadcastChannel-absent tests |
 | 100H | `PHASE100H_INFLIGHT_TRANSACTION_VERSIONCHANGE.md` | In-flight checkpoint transaction during schema upgrade |
 | 100I | [PR #11 design](https://github.com/Silence0926/remix-2048/pull/11) and [PR #12 test candidate](https://github.com/Silence0926/remix-2048/pull/12) | Two-old-client/one-upgrader coordination; all three CI workflows passed on test commit `01455a5cdad9e306b10343d12e748247c59feea0`; the documentation-head rerun also passed (Web Logic `47470906550`, Browser Acceptance `47470906575`, Cross-browser `47470906559`) |
-| 100J | [PR #14](https://github.com/Silence0926/remix-2048/pull/14) | Blocked upgrade with one remaining old client; CI pending |
+| 100J | [PR #14](https://github.com/Silence0926/remix-2048/pull/14) | Blocked upgrade with one remaining old client; all three CI workflows passed on implementation commit `43a8bb58dc2e315900c8e1c04405f64d1cbd3c9e` (documentation-head rerun pending) |
 
 The Phase 100A–100J documents and implementation candidates are present on dedicated unmerged branches/PRs. Their existence does not mean the changes are in `main`.
 
