@@ -1,6 +1,6 @@
 # Phase 100I — Multi-Tab IndexedDB Upgrade Coordination
 
-**Status:** Browser acceptance implementation candidate added; CI validation pending  
+**Status:** Browser acceptance implementation candidate added; all three required CI workflows passed  
 **Parent:** Phase 100H in-flight transaction lifecycle validation  
 **Branch:** `phase100i/multi-tab-upgrade-coordination`  
 **Scope:** Isolated IndexedDB prototype; no production storage integration
@@ -70,10 +70,16 @@ The implementation candidate must pass all three required workflows:
 
 A passing automated matrix is limited to the tested browser environments. Real-device behavior, prolonged sessions, and production migration remain separate gates.
 
-## 7. Validation
+## 7. Validation evidence
 
-Pending automated validation on the implementation candidate. The required workflows are Web Game Logic Tests, Browser Acceptance Tests, and Cross-browser Compatibility (Chromium, Firefox, and WebKit).
+All three required workflows passed on commit `01455a5cdad9e306b10343d12e748247c59feea0`:
+
+- Web Game Logic Tests — run `47468964779`
+- Browser Acceptance Tests — run `47468964798`
+- Cross-browser Compatibility — run `47468964783`
+
+The compatibility workflow covers the configured Chromium, Firefox, and WebKit jobs. This evidence applies to the automated test fixture only; it does not establish physical-device behavior, prolonged real-world use, or production migration readiness.
 
 ## 8. Next boundary
 
-After the two-client case passes, extend the matrix one race at a time. In particular, test a blocked upgrade where one old connection closes promptly and another remains open, and verify the upgrade cannot complete until the remaining connection closes. Production LocalStorage-to-IndexedDB migration must remain a separately designed and explicitly approved project.
+The next increment should test a blocked upgrade where one old connection closes promptly and another remains open, and verify the upgrade cannot complete until the remaining connection closes. Production LocalStorage-to-IndexedDB migration must remain a separately designed and explicitly approved project. Production LocalStorage-to-IndexedDB migration must remain a separately designed and explicitly approved project.
