@@ -193,7 +193,7 @@ The current `STORAGE_UNAVAILABLE` remains appropriate for missing IndexedDB or g
 1. Refine the current `request.onerror` mapping so `VersionError` is not collapsed into `STORAGE_UNAVAILABLE`.
 2. Make `versionchange` a distinct application lifecycle event/state rather than generic `unavailable`.
 3. Preserve the native DOMException name, code, operation, and cause for diagnostics.
-4. Add a versioned migration registry before increasing `DB_VERSION) beyond 1.
+4. Add a versioned migration registry before increasing `DB_VERSION` beyond 1.
 5. Keep schema migrations additive and avoid destructive store deletion during the rollback window.
 6. Keep the IndexedDB prototype separate from production until Phase 100A/100B compatibility and approval gates are satisfied.
 7. Add the acceptance matrix above to Chromium, Firefox, and WebKit tests before proposing production integration.
