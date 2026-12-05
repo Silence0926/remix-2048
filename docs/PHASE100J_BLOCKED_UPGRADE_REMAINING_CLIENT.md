@@ -1,6 +1,6 @@
 # Phase 100J — Blocked Upgrade With One Remaining Old Client
 
-**Status:** Browser acceptance implementation candidate added; CI validation pending  
+**Status:** Browser acceptance implementation candidate added; all three required CI workflows passed  
 **Parent:** Phase 100I two-old-client upgrade coordination  
 **Scope:** Isolated IndexedDB prototype; no production storage integration
 
@@ -56,6 +56,16 @@ All three required workflows must pass:
 
 Automated CI is limited to the configured browser environments. Physical-device and prolonged-session testing remain separate release gates.
 
-## 6. Next boundary
+## 6. Validation evidence
+
+All three required workflows passed on implementation commit `43a8bb58dc2e315900c8e1c04405f64d1cbd3c9e`:
+
+- Web Game Logic Tests — run `47470958249`
+- Browser Acceptance Tests — run `47470958188`
+- Cross-browser Compatibility — run `47470958216` (Chromium, Firefox, and WebKit)
+
+The result verifies the deterministic test fixture in the configured CI browser environments. It does not establish physical-device behavior, actual browser-managed storage eviction, or production migration readiness.
+
+## 7. Next boundary
 
 After this race passes, evaluate multiple simultaneous upgrade requests and explicit blocked-timeout policy as separate increments. Do not combine timeout policy with schema migration or production storage cutover.
