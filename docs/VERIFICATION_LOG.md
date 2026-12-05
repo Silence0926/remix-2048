@@ -78,3 +78,29 @@ For each new verification, append a dated subsection containing:
 - Remaining follow-up checks.
 
 Do not overwrite historical outcomes when a later run supersedes them; append a new entry and link the superseding evidence.
+
+
+## 2026-12-05 — Owner clarification: 233 phases are historical evidence, not a mandatory checklist
+
+### Clarification source
+- The project owner clarified in the ongoing project discussion that the 233 phases are a historical testing/validation route for the newer multi-theme Remix version, not a mandatory item-by-item delivery target.
+- The actual goal is to validate the Remix candidate's release quality and determine whether it is suitable for publication.
+- The legacy single-theme game must remain preserved and must not be replaced or damaged by Remix work.
+
+### Consequences for execution
+- Do not spend release work inventing or reconstructing missing phase titles, acceptance criteria, or Phase 101–233 scope.
+- Keep known phase records, exact implementation commits, tests, CI runs, and limitations as historical evidence.
+- Treat absent phase documents for 7–16, 43–47, and 58–61, and the lack of a complete 101–233 plan in inspected repository evidence, as documentation gaps only. They do not prove the work was skipped.
+- Prioritize concrete current release-quality risks and test gaps: gameplay correctness, save integrity/recovery, browser compatibility, PWA lifecycle, mobile interaction, accessibility, performance, and security/privacy behavior.
+- Reuse passing CI evidence. Re-run tests only when stale, affected by a change, insufficient for a release-critical scenario, or needed to reproduce a defect.
+- Keep web publication, backend provisioning, monetization, Android packaging, and Google Play as separate downstream release gates.
+
+### Documentation changes
+- Updated docs/PHASE_ROADMAP_EVIDENCE_INDEX.md to replace the earlier roadmap-reconstruction-first priority with a release-quality-first execution order.
+- Updated docs/COMMERCIAL_RELEASE_READINESS.md Gate A to describe product validation rather than mandatory completion of all 233 historical phases.
+- No gameplay/runtime code, production storage, backend, deployment, or monetization behavior changed in this documentation-only update.
+
+### Limitations
+- This clarification does not recover the missing original phase descriptions.
+- No new gameplay/browser/device test was run as part of this documentation correction.
+- PR #16 remains Draft and unmerged; these documentation updates are not in main.
