@@ -89,3 +89,13 @@ The current deployed Remix preview passed this round of basic interactive browse
 - Corrected the test workflow to assemble the legacy tree from the migration branch, where the isolated cache-prefix fix is present. The production deployment workflow still checks out `main`; after PR #21 is approved and merged, main will contain that fix.
 - Added shell tracing and fixed-string assertions to make any subsequent failure easier to locate.
 - Corrected test workflow commit: see current head of `release/remix-default-entry`. Re-run result pending.
+
+
+### Corrected CI result
+
+The corrected Pages-layout validation passed on both push and pull-request events:
+
+- Push run [47506462558](https://github.com/Silence0926/remix-2048/actions/runs/47506462558) — completed / success.
+- Pull-request run [47506467255](https://github.com/Silence0926/remix-2048/actions/runs/47506467255) — completed / success.
+- Tested commit: `6059267b229df60340cc714d471fe42a33d3a20f`.
+- Passed steps: assemble proposed layout; assert root Remix, legacy app and compatibility redirect; syntax-check both app scripts and service workers with Node; verify local HTML references in both root and `/legacy/`.
