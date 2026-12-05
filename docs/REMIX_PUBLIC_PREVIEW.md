@@ -4,14 +4,14 @@
 
 Make the multi-theme Remix build usable for real-world acceptance while preserving the existing main-branch web entry as the legacy/default version.
 
-## URL layout
+## Published URL layout
 
-After the deployment workflow is approved, merged, and successfully run:
+The GitHub Pages deployment environment reported the site URL as:
 
-- Existing version remains at the GitHub Pages site root: `/`
-- Multi-theme Remix preview is served at: `/remix-preview/`
+- Legacy/default version: https://silence0926.github.io/remix-2048/
+- Multi-theme Remix preview: https://silence0926.github.io/remix-2048/remix-preview/
 
-The exact Pages hostname is supplied by the GitHub Pages deployment environment; do not assume a URL until a successful deployment reports it.
+The route layout was published by deployment run [47498836653](https://github.com/Silence0926/remix-2048/actions/runs/47498836653), deploying commit `75cdbd9536e550a1dc8afb49b831ed8906bc8347`.
 
 ## Source of truth
 
@@ -20,23 +20,26 @@ The exact Pages hostname is supplied by the GitHub Pages deployment environment;
 
 The preview workflow copies both source trees into one Pages artifact. It does not merge the runtime source branches and does not change either source branch.
 
+## Deployment behavior
+
+- Pushes to `main` that change `web/**` or this workflow redeploy the combined site.
+- Pushes to `redesign/visual-foundation` that change `web/**` also redeploy the combined site, so the public preview tracks accepted updates to the Remix source branch.
+- `workflow_dispatch` remains available for manual deployment.
+- The legacy root and Remix preview are assembled into one Pages artifact.
+
 ## Safety and release boundaries
 
 - This is a public preview, not a production launch or store release.
 - No database migration, cloud leaderboard activation, or production API configuration is included.
 - The Remix app keeps its local-only leaderboard behavior when no API base URL is configured.
 - The existing main-branch site root is retained in the generated artifact.
-- A successful merge of the workflow change will publish the combined Pages artifact; therefore merge/deployment requires owner approval.
 
-## Validation still required after deployment
+## Validation status
 
-1. Confirm the reported Pages URL and both routes.
-2. Verify the preview loads all CSS, JavaScript, icons, manifest, and service worker under the `/remix-preview/` path.
-3. Verify the root legacy app remains available.
-4. Exercise theme switching, grid sizes, modes, local save/restore, export/import, and mobile input.
-5. Confirm no unconfigured localhost leaderboard requests and no unexpected cloud requests.
-6. Record the deployment run ID, deployed commit SHA, and browser/device results in `docs/VERIFICATION_LOG.md`.
+1. **Deployment environment URL:** confirmed from the successful GitHub Actions job log.
+2. **Artifact layout:** confirmed from the upload log; both root legacy files and `remix-preview/` files were included.
+3. **Pages deployment:** reported success by GitHub Actions.
+4. **Live browser route loading and runtime behavior:** pending independent browser acceptance.
+5. **Physical-device acceptance:** pending.
 
-## Status
-
-Prepared as a Draft PR only. No merge or public deployment has been performed.
+See `docs/VERIFICATION_LOG.md` for the run ID, deployed SHA, and detailed evidence.
