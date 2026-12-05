@@ -180,14 +180,14 @@ The owner clarified that the 233 phases are a historical validation trail, not a
 5. Keep web publication, backend provisioning, privacy contact, monetization, Android packaging, and Google Play as separately tracked downstream gates.
 6. Treat 100A–100J as isolated technical research/prototype increments under the historical Phase 100 record. Do not start more IndexedDB work or production migration unless a demonstrated release requirement makes it necessary.
 
-## 7. Known gaps and reconstruction tasks
+## 7. Historical documentation gaps and active validation
 
-1. Recover the exact original 233-phase roadmap from the original conversation/export or earlier repository history. Some prior conversation records recover Phases 39–42, but the complete original plan is still not available; this index does not claim to reproduce all 233 phases.
-2. Recover missing evidence for Phases 7–16, 43–47, and 58–61. Phase 39–42 titles are known from prior conversation, but their implementation/test evidence still needs mapping.
-3. Preserve the Phase 73–75 and Phase 93 addenda already recorded in the Phase 72 and Phase 92 documents; do not treat their lack of standalone files as missing phase work.
-4. Map every phase to its implementation commits, test files, CI runs, manual QA status, and open defects.
-5. Separate original 233-phase validation gates from later web beta, monetization, Android, and Google Play release gates.
-6. Maintain an explicit list of incomplete tests and real-device acceptance work; do not mark them passed based on CI alone.
+1. The complete original 233-phase source has not been recovered. In the inspected Remix branch, phase descriptions are not independently available for Phases 7–16, 43–47, and 58–61; Phases 101–233 have no complete plan in the currently inspected repository evidence. These are historical documentation gaps, not proof that implementation or testing was skipped.
+2. Do not block practical release-quality validation on reconstructing these missing descriptions. Do not invent phase titles, acceptance criteria, or a new Phase 101.
+3. Preserve the Phase 73–75 and Phase 93 addenda recorded in the Phase 72 and Phase 92 documents; their lack of standalone files is not a missing-work finding.
+4. Map historical evidence where useful, but prioritize concrete current defects, test coverage gaps, and release-critical manual/device checks.
+5. Keep web beta, monetization, Android, and Google Play as separate downstream release gates.
+6. Maintain an explicit list of incomplete checks and real-device acceptance work; do not mark them passed based on CI alone.
 
 ## 8. Verification log
 
