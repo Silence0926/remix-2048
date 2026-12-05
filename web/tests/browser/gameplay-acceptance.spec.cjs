@@ -159,6 +159,52 @@ test("mobile and tablet viewports keep the board usable without horizontal page 
   expect(tablet.board).toBeGreaterThan(400);
 });
 
+test("a real TouchEvent swipe moves the board in a mobile browser context", async ({ page }) => {
+  const singleTileBoard = [
+    [2, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0]
+  ];
+  await restoreDeterministicRound(page, singleTileBoard);
+  await page.locator("#pauseBtn").click();
+
+  await page.evaluate(() => {
+    const board = document.querySelector("#board");
+    const start = new Touch({
+      identifier: 1,
+      target: board,
+      clientX: 80,
+      clientY: 80
+    });
+    board.dispatchEvent(new TouchEvent("touchstart", {
+      touches: [start],
+      targetTouches: [start],
+      changedTouches: [start],
+      bubbles: true,
+      cancelable: true
+    }));
+
+    const end = new Touch({
+      identifier: 1,
+      target: board,
+      clientX: 132,
+      clientY: 82
+    });
+    board.dispatchEvent(new TouchEvent("touchend", {
+      touches: [],
+      targetTouches: [],
+      changedTouches: [end],
+      bubbles: true,
+      cancelable: true
+    }));
+  });
+
+  await expect(page.locator("#steps")).toHaveText("1");
+  const cells = await page.locator("#board .cell").allTextContents();
+  expect(cells.slice(0, 4)).toEqual(["", "", "", "2"]);
+});
+
 test("keyboard movement, undo and restart preserve a playable round", async ({ page }) => {
   const directions = ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"];
   for (const direction of directions) {
