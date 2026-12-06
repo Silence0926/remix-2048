@@ -3085,6 +3085,7 @@ class Remix2048Web {
     const stage = stages[stageIndex];
     const next = stages[stageIndex + 1];
     panel.dataset.stage = String(stageIndex + 1);
+    document.documentElement.dataset.candyStage = String(stageIndex + 1);
     const creature = document.getElementById("companionCreature");
     const name = document.getElementById("companionName");
     const message = document.getElementById("companionMessage");
@@ -3134,7 +3135,9 @@ class Remix2048Web {
       const node = this.getCellNode(r, c);
       const isSpawned = spawnedPos && spawnedPos[0] === r && spawnedPos[1] === c;
       const isMerged = merged.some(([mr, mc]) => mr === r && mc === c);
-      node.classList.remove("tile-spawn", "tile-merge", "tile-pop");
+      const mergedValue = isMerged ? nextGrid[r][c] : 0;
+      node.classList.remove("tile-spawn", "tile-merge", "tile-pop", "merge-tier-1", "merge-tier-2", "merge-tier-3", "merge-tier-4");
+      if (isMerged) node.classList.add(mergedValue >= 1024 ? "merge-tier-4" : mergedValue >= 128 ? "merge-tier-3" : mergedValue >= 16 ? "merge-tier-2" : "merge-tier-1");
       void node.offsetWidth;
       node.classList.add(isSpawned ? "tile-spawn" : (isMerged ? "tile-merge" : "tile-pop"));
     });
@@ -3155,7 +3158,7 @@ class Remix2048Web {
     window.setTimeout(() => {
       if (generation !== this.animationGeneration) return;
       changed.forEach(([r, c]) => {
-        this.getCellNode(r, c).classList.remove("tile-spawn", "tile-merge", "tile-pop");
+        this.getCellNode(r, c).classList.remove("tile-spawn", "tile-merge", "tile-pop", "merge-tier-1", "merge-tier-2", "merge-tier-3", "merge-tier-4");
       });
       this.isAnimating = false;
       this.renderTools();
