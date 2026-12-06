@@ -67,4 +67,13 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 
 ## User visual review — item 02
 
-- **Status:** Awaiting user selection.
+- **Review item:** Number typography / numeral treatment
+- **User selection:** **E — Mixed typography**
+- **User feedback (original):** “数字必须清晰易读，同时有糖果质感。”
+- **Interpretation:** Numeral treatment may vary with tile tier and confectionery material, but immediate readability is mandatory. Candy styling must enhance, not obscure, the value.
+- **Implementation guidance:**
+  - Keep numerals high-contrast and legible at all supported board sizes.
+  - Integrate candy-like depth, gloss, soft highlights, embossing, or material response without distorting digit recognition.
+  - Allow tier-specific treatment while maintaining a coherent typographic system.
+- **Next review:** Item 03 — tile material / surface finish.
+- **Production impact:** None. This review does not authorize merging PR #22 or changing production.
