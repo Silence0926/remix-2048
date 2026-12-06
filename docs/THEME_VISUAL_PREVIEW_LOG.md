@@ -226,3 +226,24 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - **Change under test:** Added value-tier-specific candy silhouettes (jelly/bonbon, wrapped-candy, polygonal crystal, round hard-candy, and ultimate prism profiles) while retaining tier color/material treatments.
 - **Scope of evidence:** These automated suites pass; they do not prove the silhouettes are visually attractive or sufficiently distinct at actual device sizes. Human visual acceptance remains pending.
 - **Production impact:** None. Feature branch only; no merge and no deployment.
+
+
+## Automated verification update — latest Candy World branch commit
+
+- **Tested commit:** `e20341bc330d2657c8a5f84068cc251ba1bdcbe4`
+- **Branch:** `implementation/candy-world-complete`
+- **Web Game Logic Tests:** PASS — [run 47644554458](https://github.com/Silence0926/remix-2048/actions/runs/47644554458)
+- **Browser Acceptance Tests:** PASS — [run 47644554448](https://github.com/Silence0926/remix-2048/actions/runs/47644554448)
+- **Cross-browser Compatibility:** PASS — [run 47644554463](https://github.com/Silence0926/remix-2048/actions/runs/47644554463)
+- **Interpretation:** All three automated suites pass on the latest branch commit. This still does not replace visual review or physical-device testing.
+- **Production impact:** None. PR #23 remains open and unmerged.
+
+## Isolated preview deployment investigation — 2026-12-06
+
+- **Workflow:** `.github/workflows/deploy-preview.yml` on `main`.
+- **Run 47644571352:** Assembly failed because the workflow checked out the implementation branch into `redesign/` but attempted to copy from `preview/web/`. This was a workflow path mismatch, not an application failure.
+- **Run 47644617442:** Checkout and artifact assembly succeeded; the Pages artifact was uploaded (artifact ID `15985696690`), but `actions/deploy-pages@v4` reported `Deployment failed, try again later.` The job did not publish a confirmed preview URL.
+- **Safety observation:** The preview workflow currently uses the same `github-pages` environment and `github-pages` concurrency group as the production Pages workflow. This is not a sufficiently isolated deployment boundary and must be corrected before another attempt.
+- **Hosting constraint:** The official `actions/deploy-pages@v4` `preview: true` input is documented as alpha and not publicly available; it is not a viable assumption for this repository.
+- **Decision:** Do not retry a deployment to the production Pages site as a workaround. Establish a genuinely separate preview hosting target or dedicated Pages repository, then verify the resulting URL and that the production URL remains unchanged.
+- **Production impact:** No successful preview deployment was reported. PR #23 remains unmerged. The existing production deployment workflow was not modified by this investigation.
