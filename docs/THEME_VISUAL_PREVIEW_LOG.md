@@ -214,3 +214,15 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - **Interpretation:** The three automated suites pass on this commit. This verifies automated gameplay, browser acceptance, and cross-browser checks represented by those workflows; it does not constitute visual acceptance by the user, physical-device acceptance, or a hosted playable preview.
 - **Production impact:** None. No merge to `main`; no production deployment.
 - **Next work:** Deliver an isolated, durable playable preview, then address the remaining visual gap: tile silhouettes/materials must look like distinct confectionery forms rather than mostly similar rounded squares. Capture and inspect actual desktop/mobile renders before asking for visual acceptance.
+
+
+## Automated verification update — Candy tile silhouette pass
+
+- **Tested commit:** `adbb089a9f1fd2df9f4c1643f1ab7b40f61b581e`
+- **Branch:** `implementation/candy-world-complete`
+- **Web Game Logic Tests:** PASS — [run 47639197614](https://github.com/Silence0926/remix-2048/actions/runs/47639197614)
+- **Browser Acceptance Tests:** PASS — [run 47639197538](https://github.com/Silence0926/remix-2048/actions/runs/47639197538)
+- **Cross-browser Compatibility:** PASS — [run 47639197547](https://github.com/Silence0926/remix-2048/actions/runs/47639197547)
+- **Change under test:** Added value-tier-specific candy silhouettes (jelly/bonbon, wrapped-candy, polygonal crystal, round hard-candy, and ultimate prism profiles) while retaining tier color/material treatments.
+- **Scope of evidence:** These automated suites pass; they do not prove the silhouettes are visually attractive or sufficiently distinct at actual device sizes. Human visual acceptance remains pending.
+- **Production impact:** None. Feature branch only; no merge and no deployment.
