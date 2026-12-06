@@ -49,3 +49,22 @@ Candy World tiles are being redesigned as physical confectionery objects rather 
 ### Acceptance gate
 
 Do not merge into `main`, replace the production theme, or begin the next theme's final visual implementation until the user can play this Candy World build and explicitly accepts its visual direction.
+
+
+## User visual review — item 01
+
+- **Review item:** Overall tile silhouette / shape language
+- **User selection:** **E — Mixed design**
+- **User feedback (original):** “更精致一点的话能做到吗？目前已经可以了，但毕竟要吸引人”
+- **Interpretation:** The current direction is acceptable as a baseline, but the final art direction must be more polished and compelling. This is approval of the mixed-shape direction only, not final acceptance of the entire Candy World theme or permission to merge.
+- **Implementation guidance:**
+  - Use a deliberate mix of jelly bonbons, candy-shaped pieces, lollipops, and faceted candy gems across tile tiers.
+  - Refine silhouettes, edge treatment, bevels, material response, highlights, reflections, shadows, and micro-detail.
+  - Make each tile tier visually distinctive while preserving legibility and gameplay readability.
+  - Match spawn, merge, and combo feedback to the physical material; avoid relying only on generic scale animations.
+- **Next review:** Item 02 — number typography / numeral treatment.
+- **Production impact:** None. This review does not authorize merging PR #22 or changing production.
+
+## User visual review — item 02
+
+- **Status:** Awaiting user selection.
