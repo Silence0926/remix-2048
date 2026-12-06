@@ -247,3 +247,12 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - **Hosting constraint:** The official `actions/deploy-pages@v4` `preview: true` input is documented as alpha and not publicly available; it is not a viable assumption for this repository.
 - **Decision:** Do not retry a deployment to the production Pages site as a workaround. Establish a genuinely separate preview hosting target or dedicated Pages repository, then verify the resulting URL and that the production URL remains unchanged.
 - **Production impact:** No successful preview deployment was reported. PR #23 remains unmerged. The existing production deployment workflow was not modified by this investigation.
+
+
+## Preview deployment safety correction — 2026-12-06
+
+- **Root cause confirmed from run 47644617442 logs:** The preview artifact assembled and uploaded successfully (artifact ID `15985696690`), but the workflow then called `actions/deploy-pages@v4` with `preview: false`. GitHub attempted to create a Pages deployment for commit `cd48fbed61e7ff353523e035fb551265e8ec7674` and returned `Deployment failed, try again later.` No preview URL was confirmed.
+- **Important correction:** This was not a confirmed isolated Pages deployment. The action targeted the repository's regular Pages endpoint and used the `github-pages` concurrency group/environment. It must not be described as an independent hosting environment.
+- **Safety change:** Main-branch workflow `.github/workflows/deploy-preview.yml` was changed in commit `6998f5bfe6c3767633dc764a341480c5ea1d3ec8` to build and upload a seven-day review artifact only. It no longer requests Pages write / OIDC permissions, no longer uses the production Pages environment/concurrency group, and no longer calls `actions/deploy-pages`.
+- **Current limitation:** A GitHub Actions artifact is downloadable but is not a public, directly playable website. A separate hosting target is still required before providing a browser-playable preview URL.
+- **Production safety:** The existing `deploy-pages.yml` workflow and production Pages content were not modified. PR #23 remains open and unmerged.
