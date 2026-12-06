@@ -138,3 +138,18 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
   - Preserve board contrast, performance, reduced-motion accessibility, and responsive layout.
 - **Next review:** Item 07 — tile spawn animation.
 - **Production impact:** None. This review does not authorize merging PR #22 or changing production.
+
+
+## User visual review — item 07
+
+- **Review item:** Tile spawn animation
+- **User selection:** **E — Mixed, material-aware spawn animation**
+- **User feedback (original):** “希望新糖果出现时有明显的弹出感和漂亮的粒子效果，但不能拖慢游戏。”
+- **Interpretation:** New tiles should have a satisfying, clearly visible entrance with attractive particles, while input responsiveness and game pacing remain immediate.
+- **Implementation guidance:**
+  - Select spawn motion according to tile material and tier: jelly bounce, candy burst, magical condensation, or a restrained spin where appropriate.
+  - Use a crisp scale / squash-and-stretch entrance with polished particle accents.
+  - Keep animation duration short and non-blocking; never delay the next player input solely for visual flourish.
+  - Respect reduced-motion settings and avoid excessive particle load on mobile devices.
+- **Next review:** Item 08 — tile merge animation.
+- **Production impact:** None. This review does not authorize merging PR #22 or changing production.
