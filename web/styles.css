@@ -1233,3 +1233,20 @@ html[data-theme="candy"] #gameOverModal[data-outcome="defeat"] .result-confetti 
  html[data-theme="candy"] .board-stage.candy-combo-burst::after,
  html[data-theme="candy"] .board-stage.candy-ultimate-burst::after { animation:none!important; opacity:.16; }
 }
+
+
+/* Replace placeholder emoji with an original scalable Candy World mascot. */
+.candy-companion { display:none; }
+html[data-theme="candy"] .candy-companion { display:grid; }
+html[data-theme="candy"] .companion-creature { isolation:isolate; overflow:visible; }
+html[data-theme="candy"] .candy-mascot { display:block; width:100%; height:100%; overflow:visible; }
+html[data-theme="candy"] .mascot-wings,html[data-theme="candy"] .mascot-horns,html[data-theme="candy"] .mascot-crown { opacity:0; transition:opacity .35s ease,transform .35s ease; transform-origin:50% 50%; }
+html[data-theme="candy"] .candy-companion[data-stage="2"] .mascot-horns,
+html[data-theme="candy"] .candy-companion[data-stage="3"] .mascot-horns { opacity:.7; }
+html[data-theme="candy"] .candy-companion[data-stage="4"] .mascot-horns,
+html[data-theme="candy"] .candy-companion[data-stage="5"] .mascot-horns,
+html[data-theme="candy"] .candy-companion[data-stage="4"] .mascot-wings,
+html[data-theme="candy"] .candy-companion[data-stage="5"] .mascot-wings { opacity:1; }
+html[data-theme="candy"] .candy-companion[data-stage="5"] .mascot-crown { opacity:1; }
+html[data-theme="candy"] .candy-companion[data-stage="5"] .companion-creature { filter:drop-shadow(0 0 9px rgba(255,210,110,.75)); }
+@media(prefers-reduced-motion:reduce) { html[data-theme="candy"] .mascot-wings,html[data-theme="candy"] .mascot-horns,html[data-theme="candy"] .mascot-crown { transition:none; } }
