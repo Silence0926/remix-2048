@@ -1,5 +1,5 @@
-name: Deploy isolated redesign preview
-# Preview refresh marker: Phase 68 Chromium acceptance and responsive CSS v42 — refresh isolated preview
+name: Build isolated redesign preview artifact
+# Artifact-only workflow. It must never deploy to the production GitHub Pages target.
 
 on:
   push:
@@ -11,18 +11,13 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: github-pages
+  group: candy-world-preview-artifact
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build-preview:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout production source
@@ -37,7 +32,7 @@ jobs:
           ref: implementation/candy-world-complete
           path: preview
 
-      - name: Assemble production site and isolated preview
+      - name: Assemble production reference and isolated preview
         run: |
           mkdir -p dist/preview
           cp -a production/web/. dist/
@@ -47,18 +42,12 @@ jobs:
           test -f dist/preview/index.html
           test -f dist/preview/styles.css
           test -f dist/preview/app.js
+          test -f dist/preview/manifest.webmanifest
 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload complete Pages artifact
-        uses: actions/upload-pages-artifact@v4
+      - name: Upload review artifact (not a hosted preview URL)
+        uses: actions/upload-artifact@v4
         with:
-          path: dist
-          name: github-pages-preview-${{ github.run_id }}-${{ github.run_attempt }}
-
-      - name: Deploy preview without replacing production files
-        id: deployment
-        uses: actions/deploy-pages@v4
-        with:
-          artifact_name: github-pages-preview-${{ github.run_id }}-${{ github.run_attempt }}
+          name: candy-world-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/preview/
+          retention-days: 7
+          if-no-files-found: error
