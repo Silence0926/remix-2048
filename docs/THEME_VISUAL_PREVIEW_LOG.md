@@ -256,3 +256,13 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - **Safety change:** Main-branch workflow `.github/workflows/deploy-preview.yml` was changed in commit `6998f5bfe6c3767633dc764a341480c5ea1d3ec8` to build and upload a seven-day review artifact only. It no longer requests Pages write / OIDC permissions, no longer uses the production Pages environment/concurrency group, and no longer calls `actions/deploy-pages`.
 - **Current limitation:** A GitHub Actions artifact is downloadable but is not a public, directly playable website. A separate hosting target is still required before providing a browser-playable preview URL.
 - **Production safety:** The existing `deploy-pages.yml` workflow and production Pages content were not modified. PR #23 remains open and unmerged.
+
+
+## Verification after preview safety correction — 2026-12-06
+
+- **Candy World branch commit:** `8f7e7ca0f1d0854a7e767596761f5d2690d006b4`
+- **Web Game Logic Tests:** PASS — [run 47644794790](https://github.com/Silence0926/remix-2048/actions/runs/47644794790)
+- **Browser Acceptance Tests:** PASS — [run 47644794617](https://github.com/Silence0926/remix-2048/actions/runs/47644794617)
+- **Cross-browser Compatibility:** PASS — [run 47644794618](https://github.com/Silence0926/remix-2048/actions/runs/47644794618)
+- **Artifact-only workflow:** PASS — [run 47644981573](https://github.com/Silence0926/remix-2048/actions/runs/47644981573), on main commit `6998f5bf`. This verifies static-site assembly and artifact upload, not hosted playability.
+- **Production impact:** No Pages deployment was performed by the corrected preview workflow. Production deployment workflow was not changed.
