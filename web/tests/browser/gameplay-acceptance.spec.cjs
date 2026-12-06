@@ -118,6 +118,7 @@ test("Candy World companion is theme-scoped and remains below the board on mobil
   await expect(companion).toBeVisible();
   await expect(companion.locator(".candy-mascot")).toBeVisible();
   await expect(page.locator("#companionName")).toHaveText("Gumdrop");
+  await test.info().attach("candy-world-desktop", { body: await page.screenshot({ animations: "disabled" }), contentType: "image/png" });
 
   await page.locator("#themeBtn").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "ocean");
@@ -135,6 +136,7 @@ test("Candy World companion is theme-scoped and remains below the board on mobil
   expect(companionBox.y).toBeGreaterThanOrEqual(boardBox.y + boardBox.height - 1);
   expect(companionBox.x).toBeGreaterThanOrEqual(0);
   expect(companionBox.x + companionBox.width).toBeLessThanOrEqual(376);
+  await test.info().attach("candy-world-mobile", { body: await page.screenshot({ animations: "disabled" }), contentType: "image/png" });
 });
 
 test("board size selection rebuilds the grid with the selected dimensions", async ({ page }) => {
