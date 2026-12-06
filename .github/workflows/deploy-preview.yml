@@ -35,7 +35,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           ref: implementation/candy-world-complete
-          path: redesign
+          path: preview
 
       - name: Assemble production site and isolated preview
         run: |
