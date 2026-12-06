@@ -70,9 +70,17 @@ Deliver a genuinely playable 2048 experience whose Candy World theme is a cohesi
 | Performance | No excessive particle accumulation or long blocking animation |
 | Production safety | Review branch only; no merge or deployment without explicit user acceptance |
 
-## Current known baseline / limitations
+## Current implementation state
 
-The existing review PR has dimensional tile CSS and spawn / merge effects, but the complete companion, score-reactive environment, full combo presentation, and distinct end-state sequences are not yet verified as implemented. Browser rendering and real touch-device acceptance are also pending. Do not report these as complete until tested.
+The implementation branch now contains:
+- Dimensional candy tile treatments with distinct silhouette / material tiers and a visible spawn sprinkle ring.
+- Tier-scaled merge choreography, including prismatic / legendary impact.
+- Five-stage original SVG companion with score-based growth, idle animation, cheer reaction and reduced-motion handling.
+- Score-reactive ambient lighting, combo bursts and 2048 ultimate feedback.
+- New-record and defeat-specific end-of-round presentation.
+- Mobile companion placement below the board, with a browser assertion that the two regions do not overlap.
+
+The automated browser suite has exercised the new theme-scoping and narrow-screen companion layout. The screenshots captured by CI are being reviewed separately; automated layout assertions do not substitute for human visual acceptance.
 
 ## Release gate
 
@@ -94,8 +102,10 @@ Deliver a stable playable preview and show it to the user. Only after explicit v
 ### Automated validation
 - The first CI pass exposed DOM-mock compatibility errors and stale freeze-timeout expectations. DOM guards and test assertions were corrected.
 - The next CI pass exposed move-animation tests that still expected the former 740 ms input lock. The implementation now uses 260 ms and those assertions were updated accordingly.
-- Latest CI run IDs are being monitored; do not call the suite passed until GitHub reports a successful conclusion.
-- Automated browser acceptance and cross-browser smoke checks now pass; actual visual review at desktop / mobile sizes and physical touch-device testing remain pending.
+- The new companion stage tests initially exposed an incorrect test assertion; it was corrected, and the subsequent logic run passed 273 / 273.
+- Browser acceptance passed 51 / 51, including theme isolation and mobile layout. The latest run additionally stores full-page desktop / mobile screenshots for visual inspection.
+- Cross-browser smoke checks passed on Chromium, Firefox and WebKit.
+- Actual human visual acceptance and physical touch-device testing remain pending.
 
 ### Known visual limitation\n- The companion is now an original vector prototype rather than emoji, but it is not yet a production-grade illustrated character set; its silhouette and expression still require rendered visual review.\n\n### Still outstanding before visual acceptance
 - Inspect actual rendered output at desktop and narrow mobile sizes.
