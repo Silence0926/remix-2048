@@ -153,3 +153,19 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
   - Respect reduced-motion settings and avoid excessive particle load on mobile devices.
 - **Next review:** Item 08 — tile merge animation.
 - **Production impact:** None. This review does not authorize merging PR #22 or changing production.
+
+
+## User visual review — item 08
+
+- **Review item:** Tile merge animation
+- **User selection:** **E — Tier-based mixed fusion**
+- **User feedback (original):** “希望合并有明显的融合过程和冲击感，尤其高等级糖果合并时更华丽。”
+- **Interpretation:** A merge must read as a complete physical / magical fusion event, not a simple pop or scale change. Its impact and visual complexity should increase with the resulting tile's tier.
+- **Implementation guidance:**
+  - Use tier- and material-aware fusion choreography: show the two source candies reacting, compressing / stretching or releasing energy, then visibly combining into the resulting candy.
+  - Give the fusion a clear impact beat, such as a restrained shockwave, sugar particles, light burst, or material-specific effect.
+  - Escalate the spectacle for high-tier merges; reserve the strongest refraction, glow, ornamentation, and celebratory impact for rare tiers.
+  - Keep the resulting numeral immediately readable, preserve board clarity, and respect reduced-motion and mobile performance.
+  - The effect must remain responsive and must not block subsequent player input.
+- **Next review:** Item 09 — combo / high-score feedback.
+- **Production impact:** None. This review does not authorize merging PR #22 or changing production.
