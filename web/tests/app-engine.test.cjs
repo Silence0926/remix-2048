@@ -5387,3 +5387,61 @@ test("Phase 92: legacy migration, explicit import, and a later completion keep r
   assert.equal(primary.data.stats.games, 21);
   assert.equal(primary.data.completedRoundIds.includes("phase92-after-import"), true);
 });
+
+
+test("Candy World companion advances through five current-run score stages", () => {
+  const originalDocument = sandbox.document;
+  const panel = { dataset: {}, setAttribute() {}, classList: { add() {}, remove() {} } };
+  const name = { textContent: "" };
+  const message = { textContent: "" };
+  const label = { textContent: "" };
+  const progress = { style: { width: "" } };
+  const elements = {
+    candyCompanion: panel,
+    companionCreature: panel,
+    companionName: name,
+    companionMessage: message,
+    companionStage: label,
+    companionProgress: progress
+  };
+  sandbox.document = {
+    documentElement: { dataset: { theme: "candy" } },
+    getElementById(id) { return elements[id] || null; }
+  };
+  try {
+    const game = Object.create(Game.prototype);
+    for (const [score, expectedName, expectedStage] of [
+      [0, "Gumdrop", "Stage 1 · Sweet Sprout"],
+      [256, "Jellybean", "Stage 2 · Jelly Buddy"],
+      [1024, "Bonbon", "Stage 3 · Candy Hopper"],
+      [4096, "Lolli", "Stage 4 · Sugar Guardian"],
+      [12000, "Prism", "Stage 5 · Legendary Sweet Spirit"]
+    ]) {
+      game.score = score;
+      game.renderCandyWorld();
+      assert.equal(name.textContent, expectedName);
+      assert.equal(label.textContent, expectedStage);
+      assert.equal(panel.dataset.stage, String(Number(expectedStage.match(/Stage (\\d)/)[1])));
+    }
+    assert.equal(progress.style.width, "100%");
+  } finally {
+    sandbox.document = originalDocument;
+  }
+});
+
+test("Candy World companion does not update while another theme is active", () => {
+  const originalDocument = sandbox.document;
+  const panel = { dataset: {}, setAttribute() {} };
+  sandbox.document = {
+    documentElement: { dataset: { theme: "ocean" } },
+    getElementById() { return panel; }
+  };
+  try {
+    const game = Object.create(Game.prototype);
+    game.score = 12000;
+    game.renderCandyWorld();
+    assert.deepEqual(Object.keys(panel.dataset), []);
+  } finally {
+    sandbox.document = originalDocument;
+  }
+});
