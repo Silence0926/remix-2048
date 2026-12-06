@@ -122,3 +122,19 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
   - Ensure the companion's position and animation do not interfere with board interaction, responsive layouts, or accessibility.
 - **Next review:** Item 06 — background / environment visual direction.
 - **Production impact:** None. This review does not authorize merging PR #22 or changing production.
+
+
+## User visual review — item 06
+
+- **Review item:** Animated background / environment
+- **User selection:** **E — Complete animated Candy World**
+- **User feedback (original):** “希望背景有持续的动态，例如漂浮糖果、光点、云朵，宠物可以在旁边活动，积分越高环境也可以逐渐变化。”
+- **Interpretation:** The environment should feel alive through continuous, layered ambient motion, with the companion visibly inhabiting the space. The world itself should respond to score progression.
+- **Implementation guidance:**
+  - Build a cohesive candy-world environment combining sky, kingdom, and presentation-stage elements.
+  - Include restrained continuous motion such as floating candies, drifting clouds, sparkles, and ambient light.
+  - Let the companion move and idle in a designated peripheral area without obscuring gameplay.
+  - Progressively evolve environmental elements with the current run's score, creating a sense of journey and achievement.
+  - Preserve board contrast, performance, reduced-motion accessibility, and responsive layout.
+- **Next review:** Item 07 — tile spawn animation.
+- **Production impact:** None. This review does not authorize merging PR #22 or changing production.
