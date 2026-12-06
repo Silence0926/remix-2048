@@ -169,3 +169,19 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
   - The effect must remain responsive and must not block subsequent player input.
 - **Next review:** Item 09 — combo / high-score feedback.
 - **Production impact:** None. This review does not authorize merging PR #22 or changing production.
+
+## User visual review — item 09
+
+- **Review item:** Combo / high-score feedback
+- **User selection:** **E — Complete combination**
+- **User feedback:** User confirmed the default E selection.
+- **Interpretation:** Combo and high-score events should trigger a coordinated response across the interface and Candy World environment, rather than relying on a counter alone.
+- **Implementation guidance:**
+  - Show a clear combo counter / multiplier with candy-styled typography and escalating emphasis as the chain grows.
+  - Add tiered particle celebrations, such as candy fragments, stars, sparkles, and confetti, with intensity scaled to the achievement.
+  - Make the companion react to combos and milestones through expressive actions, growth cues, or special abilities, without obstructing gameplay.
+  - Let the environment respond to major combos and high-score milestones through lighting, sky, kingdom, and ambient animation changes.
+  - Distinguish ordinary combo feedback from major milestones / new records; reserve the most elaborate celebration for meaningful achievements.
+  - Preserve numeral readability, board focus, responsive performance, reduced-motion support, and immediate input responsiveness.
+- **Next review:** Item 10 — win / lose and overall game atmosphere.
+- **Production impact:** None. This review does not authorize merging PR #22 or changing production.
