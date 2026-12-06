@@ -3091,11 +3091,11 @@ class Remix2048Web {
     const panel = document.getElementById("candyCompanion");
     if (!panel || document.documentElement.dataset.theme !== "candy") return;
     const stages = [
-      { min: 0, name: "Gumdrop", title: "Sweet Sprout", creature: "🍡", message: "Your little candy friend is waking up." },
-      { min: 256, name: "Jellybean", title: "Jelly Buddy", creature: "🐣", message: "A little sparkle is growing inside!" },
-      { min: 1024, name: "Bonbon", title: "Candy Hopper", creature: "🐰", message: "Your companion is getting brighter!" },
-      { min: 4096, name: "Lolli", title: "Sugar Guardian", creature: "🐉", message: "A rare candy guardian has awakened!" },
-      { min: 12000, name: "Prism", title: "Legendary Sweet Spirit", creature: "🐲", message: "The Candy Kingdom shines with you!" }
+      { min: 0, name: "Gumdrop", title: "Sweet Sprout", message: "Your little candy friend is waking up." },
+      { min: 256, name: "Jellybean", title: "Jelly Buddy", message: "A little sparkle is growing inside!" },
+      { min: 1024, name: "Bonbon", title: "Candy Hopper", message: "Your companion is getting brighter!" },
+      { min: 4096, name: "Lolli", title: "Sugar Guardian", message: "A rare candy guardian has awakened!" },
+      { min: 12000, name: "Prism", title: "Legendary Sweet Spirit", message: "The Candy Kingdom shines with you!" }
     ];
     const stageIndex = stages.reduce((best, stage, index) => this.score >= stage.min ? index : best, 0);
     const stage = stages[stageIndex];
@@ -3107,7 +3107,7 @@ class Remix2048Web {
     const message = document.getElementById("companionMessage");
     const label = document.getElementById("companionStage");
     const progress = document.getElementById("companionProgress");
-    if (creature) creature.textContent = stage.creature;
+    if (creature) creature.setAttribute("aria-label", stage.name);
     if (name) name.textContent = stage.name;
     if (message) message.textContent = stage.message;
     if (label) label.textContent = `Stage ${stageIndex + 1} · ${stage.title}`;
