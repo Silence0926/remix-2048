@@ -182,6 +182,7 @@ class Remix2048Web {
       playerName: document.getElementById("playerName"),
       cloudStatus: document.getElementById("cloudStatus"),
       gameOverModal: document.getElementById("gameOverModal"),
+      gameOverTitle: document.getElementById("gameOverTitle"),
       finalReason: document.getElementById("finalReason"),
       finalScore: document.getElementById("finalScore"),
       finalTile: document.getElementById("finalTile"),
@@ -2106,6 +2107,7 @@ class Remix2048Web {
     this.setPauseMaskVisible(false);
     this.stopTimer();
 
+    const isNewRecord = this.score > this.bestScore;
     this.bestScore = Math.max(this.bestScore, this.score);
     const completion = this.createRoundCompletionRecord();
     this.pendingRoundCompletion = completion;
@@ -2121,6 +2123,19 @@ class Remix2048Web {
     this.refreshOnlineLeaderboards(true);
     this.renderAll();
 
+    if (this.refs.gameOverModal && document.documentElement.dataset.theme === "candy") {
+      this.refs.gameOverModal.dataset.outcome = isNewRecord ? "record" : "defeat";
+      if (this.refs.gameOverTitle) this.refs.gameOverTitle.textContent = isNewRecord ? "A Sweet New Record!" : "Every Candy Counts!";
+      const panel = document.getElementById("candyCompanion");
+      if (panel) {
+        panel.classList.remove("companion-cheer");
+        panel.dataset.mood = "comfort";
+        const message = document.getElementById("companionMessage");
+        if (message) message.textContent = isNewRecord ? "We did it! What a sparkling record!" : "That was a lovely adventure. Let's try again!";
+      }
+    } else if (this.refs.gameOverTitle) {
+      this.refs.gameOverTitle.textContent = "Nice run!";
+    }
     this.refs.finalReason.textContent = reason || "Every move counts. Ready for another round?";
     this.refs.finalScore.textContent = this.score.toLocaleString();
     this.refs.finalTile.textContent = String(this.maxTile);
@@ -3142,6 +3157,18 @@ class Remix2048Web {
       node.classList.add(isSpawned ? "tile-spawn" : (isMerged ? "tile-merge" : "tile-pop"));
     });
     if (merged.length > 0) {
+      const mergedValues = merged.map(([r, c]) => nextGrid[r][c]);
+      const reachedUltimate = mergedValues.includes(2048);
+      if (document.documentElement.dataset.theme === "candy") {
+        const stage = document.querySelector(".board-stage");
+        if (stage) {
+          stage.classList.remove("candy-combo-burst", "candy-ultimate-burst");
+          void stage.offsetWidth;
+          stage.classList.add(reachedUltimate ? "candy-ultimate-burst" : "candy-combo-burst");
+          window.setTimeout(() => stage.classList.remove("candy-combo-burst", "candy-ultimate-burst"), reachedUltimate ? 1000 : 520);
+        }
+        if (reachedUltimate) this.toast("LEGENDARY! The 2048 Sweet Spirit has awakened!");
+      }
       this.refs.combo.parentElement.classList.remove("combo-active");
       void this.refs.combo.parentElement.offsetWidth;
       this.refs.combo.parentElement.classList.add("combo-active");
