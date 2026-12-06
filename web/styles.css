@@ -1118,3 +1118,39 @@ html[data-theme="candy"] .cell.tile-spawn::after {
 @media (prefers-reduced-motion: reduce) {
   html[data-theme="candy"] .cell[data-value="2048"] { animation: none !important; }
 }
+
+
+/* Candy World companion — peripheral, score-reactive and non-interactive. */
+html[data-theme="candy"] .candy-companion {
+  position: relative; display: grid; grid-template-columns: 72px minmax(0,1fr);
+  align-items: center; gap: 12px; max-width: 520px; margin: 16px auto 4px;
+  padding: 12px 16px 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.92);
+  border-radius: 22px; background: linear-gradient(135deg,rgba(255,255,255,.88),rgba(255,235,244,.78));
+  box-shadow: 0 10px 28px rgba(190,103,124,.12),inset 0 1px 0 #fff;
+}
+html[data-theme="candy"] .companion-creature {
+  position: relative; z-index: 1; display:grid; place-items:center; width:68px; height:68px;
+  border-radius: 50%; font-size: 38px; background: radial-gradient(circle at 32% 24%,#fff 0 9%,#ffe6f0 35%,#f3a9c5 76%,#db7da7 100%);
+  box-shadow: inset 0 4px 0 rgba(255,255,255,.95),0 6px 0 #d58aaa,0 10px 16px rgba(160,75,117,.16);
+  animation: candy-companion-float 3s ease-in-out infinite;
+}
+html[data-theme="candy"] .companion-copy { min-width:0; display:flex; flex-direction:column; gap:2px; }
+html[data-theme="candy"] .companion-copy strong { color:#75415e; font:700 16px Fredoka,sans-serif; }
+html[data-theme="candy"] .companion-copy span { color:#765d6d; font-size:12px; }
+html[data-theme="candy"] .companion-copy small { color:#a16a86; font-size:10px; font-weight:700; letter-spacing:.04em; }
+html[data-theme="candy"] .companion-progress { position:absolute; left:16px; right:16px; bottom:7px; height:4px; overflow:hidden; border-radius:9px; background:rgba(207,133,165,.18); }
+html[data-theme="candy"] .companion-progress span { display:block; width:0; height:100%; border-radius:inherit; background:linear-gradient(90deg,#f28cab,#ffc76d,#b69aef); transition:width .45s ease; }
+html[data-theme="candy"] .companion-orbit { position:absolute; left:24px; top:20px; width:58px; height:44px; pointer-events:none; }
+html[data-theme="candy"] .companion-orbit span { position:absolute; width:5px; height:5px; border-radius:50%; background:#ffd16e; box-shadow:0 0 8px #ffb6cf; animation:candy-companion-spark 2.4s ease-in-out infinite; }
+html[data-theme="candy"] .companion-orbit span:nth-child(2) { left:45px; top:4px; animation-delay:-.8s; }
+html[data-theme="candy"] .companion-orbit span:nth-child(3) { left:32px; top:34px; animation-delay:-1.5s; }
+html[data-theme="candy"] .candy-companion[data-stage="2"] .companion-creature { filter:hue-rotate(12deg); transform:scale(1.04); }
+html[data-theme="candy"] .candy-companion[data-stage="3"] .companion-creature { filter:saturate(1.18); transform:scale(1.1); }
+html[data-theme="candy"] .candy-companion[data-stage="4"] .companion-creature,
+html[data-theme="candy"] .candy-companion[data-stage="5"] .companion-creature { transform:scale(1.18); box-shadow:inset 0 4px 0 #fff,0 0 0 3px #fff,0 0 22px rgba(239,130,177,.42); }
+html[data-theme="candy"] .candy-companion.companion-cheer .companion-creature { animation:candy-companion-cheer .58s cubic-bezier(.2,1.4,.3,1); }
+@keyframes candy-companion-float { 0%,100%{transform:translateY(0) rotate(-3deg)} 50%{transform:translateY(-6px) rotate(3deg)} }
+@keyframes candy-companion-spark { 0%,100%{opacity:.25;transform:scale(.7)} 50%{opacity:1;transform:scale(1.5)} }
+@keyframes candy-companion-cheer { 0%,100%{translate:0 0} 35%{translate:0 -12px;rotate:12deg;scale:1.16} 70%{translate:0 2px;rotate:-8deg;scale:.96} }
+@media(max-width:520px) { html[data-theme="candy"] .candy-companion { max-width:none; margin:12px 2px 2px; padding:10px 12px 15px; grid-template-columns:60px minmax(0,1fr); } html[data-theme="candy"] .companion-creature { width:56px;height:56px;font-size:32px; } }
+@media(prefers-reduced-motion:reduce) { html[data-theme="candy"] .companion-creature,html[data-theme="candy"] .companion-orbit span { animation:none!important; } html[data-theme="candy"] .companion-progress span { transition:none; } }
