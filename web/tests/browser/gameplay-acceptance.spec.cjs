@@ -164,7 +164,7 @@ test("Candy World companion scales through all five stages on desktop and mobile
     await restoreDeterministicRound(page, grid, item.score);
     await expect(companion).toHaveAttribute("data-stage", item.stage);
     await expect(page.locator("#companionName")).toHaveText(item.name);
-    const renderedWidth = await creature.evaluate((node) => node.offsetWidth);
+    const renderedWidth = await creature.evaluate((node) => Number.parseFloat(getComputedStyle(node).width));
     expect(Math.abs(renderedWidth - item.desktop)).toBeLessThanOrEqual(1);
     await test.info().attach(`candy-companion-desktop-stage-${item.stage}`, {
       body: await companion.screenshot({ animations: "disabled" }),
@@ -176,7 +176,7 @@ test("Candy World companion scales through all five stages on desktop and mobile
   for (const item of stages) {
     await restoreDeterministicRound(page, grid, item.score);
     await expect(companion).toHaveAttribute("data-stage", item.stage);
-    const renderedWidth = await creature.evaluate((node) => node.offsetWidth);
+    const renderedWidth = await creature.evaluate((node) => Number.parseFloat(getComputedStyle(node).width));
     expect(Math.abs(renderedWidth - item.mobile)).toBeLessThanOrEqual(1);
     const boardBox = await page.locator(".board-stage").boundingBox();
     const companionBox = await companion.boundingBox();
