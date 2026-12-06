@@ -81,7 +81,7 @@ jobs:
           manifest["name"] = "2048 Remix — Candy World Preview"
           manifest["short_name"] = "Candy World"
           manifest_path.write_text(
-              json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n",
+              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
               encoding="utf-8",
           )
 
@@ -97,7 +97,7 @@ jobs:
               "production_release": False,
           }
           (preview / "preview-build.json").write_text(
-              json.dumps(metadata, ensure_ascii=False, indent=2) + "\\n",
+              json.dumps(metadata, ensure_ascii=False, indent=2) + "\n",
               encoding="utf-8",
           )
           PY
