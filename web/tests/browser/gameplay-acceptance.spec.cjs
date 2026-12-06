@@ -164,24 +164,10 @@ test("Candy World companion scales through all five stages on desktop and mobile
     await restoreDeterministicRound(page, grid, item.score);
     await expect(companion).toHaveAttribute("data-stage", item.stage);
     await expect(page.locator("#companionName")).toHaveText(item.name);
-    const dimensions = await creature.evaluate((node) => {
-      const style = getComputedStyle(node);
-      const rect = node.getBoundingClientRect();
-      return {
-        cssWidth: style.width,
-        minWidth: style.minWidth,
-        boxSizing: style.boxSizing,
-        paddingLeft: style.paddingLeft,
-        paddingRight: style.paddingRight,
-        borderLeft: style.borderLeftWidth,
-        borderRight: style.borderRightWidth,
-        transform: style.transform,
-        rectWidth: rect.width
-      };
-    });
-    console.log("Candy companion desktop stage dimensions", { score: item.score, expected: item.desktop, stage: item.stage, dimensions });
-    const renderedWidth = Number.parseFloat(dimensions.cssWidth);
-    expect(Math.abs(renderedWidth - item.desktop)).toBeLessThanOrEqual(1);
+    await expect.poll(
+      () => creature.evaluate((node) => Number.parseFloat(getComputedStyle(node).width)),
+      { message: `desktop companion stage ${item.stage} width`, timeout: 1500 }
+    ).toBe(item.desktop);
     await test.info().attach(`candy-companion-desktop-stage-${item.stage}`, {
       body: await companion.screenshot({ animations: "disabled" }),
       contentType: "image/png"
@@ -192,8 +178,10 @@ test("Candy World companion scales through all five stages on desktop and mobile
   for (const item of stages) {
     await restoreDeterministicRound(page, grid, item.score);
     await expect(companion).toHaveAttribute("data-stage", item.stage);
-    const renderedWidth = await creature.evaluate((node) => Number.parseFloat(getComputedStyle(node).width));
-    expect(Math.abs(renderedWidth - item.mobile)).toBeLessThanOrEqual(1);
+    await expect.poll(
+      () => creature.evaluate((node) => Number.parseFloat(getComputedStyle(node).width)),
+      { message: `mobile companion stage ${item.stage} width`, timeout: 1500 }
+    ).toBe(item.mobile);
     const boardBox = await page.locator(".board-stage").boundingBox();
     const companionBox = await companion.boundingBox();
     expect(companionBox.y).toBeGreaterThanOrEqual(boardBox.y + boardBox.height - 1);
