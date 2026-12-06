@@ -5421,7 +5421,7 @@ test("Candy World companion advances through five current-run score stages", () 
       game.renderCandyWorld();
       assert.equal(name.textContent, expectedName);
       assert.equal(label.textContent, expectedStage);
-      assert.equal(panel.dataset.stage, String(Number(expectedStage.match(/Stage (\\d)/)[1])));
+      assert.equal(panel.dataset.stage, String(stageNumber));
     }
     assert.equal(progress.style.width, "100%");
   } finally {
