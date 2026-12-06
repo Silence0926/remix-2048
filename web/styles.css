@@ -1359,3 +1359,44 @@ html[data-theme="candy"] .candy-companion[data-stage="5"] .companion-creature { 
   html[data-theme="candy"] .candy-companion[data-stage="4"] .companion-creature { width:76px; height:76px; }
   html[data-theme="candy"] .candy-companion[data-stage="5"] .companion-creature { width:82px; height:82px; }
 }
+
+
+/* Candy World silhouette pass — distinct confectionery profiles by value tier.
+   Keep the numeral layer centered and unclipped while the tile body gains a
+   recognizable candy outline. The 2048 prism is the only fully faceted crown. */
+html[data-theme="candy"] .cell[data-value="2"] {
+  border-radius: 46% 46% 42% 42% / 40% 40% 48% 48%;
+}
+html[data-theme="candy"] .cell[data-value="4"] {
+  border-radius: 34% 34% 24% 24% / 28% 28% 38% 38%;
+  clip-path: polygon(12% 0,88% 0,100% 50%,88% 100%,12% 100%,0 50%);
+}
+html[data-theme="candy"] .cell[data-value="8"] {
+  border-radius: 24%;
+  clip-path: polygon(0 24%,18% 24%,28% 8%,72% 8%,82% 24%,100% 24%,88% 50%,100% 76%,82% 76%,72% 92%,28% 92%,18% 76%,0 76%,12% 50%);
+}
+html[data-theme="candy"] .cell[data-value="16"] {
+  border-radius: 38% 22% 38% 22% / 22% 38% 22% 38%;
+}
+html[data-theme="candy"] .cell[data-value="32"],
+html[data-theme="candy"] .cell[data-value="64"] {
+  border-radius: 22%;
+  clip-path: polygon(50% 0,88% 12%,100% 50%,88% 88%,50% 100%,12% 88%,0 50%,12% 12%);
+}
+html[data-theme="candy"] .cell[data-value="128"],
+html[data-theme="candy"] .cell[data-value="256"],
+html[data-theme="candy"] .cell[data-value="512"] {
+  border-radius: 50%;
+  clip-path: circle(49% at 50% 50%);
+}
+html[data-theme="candy"] .cell[data-value="1024"] {
+  border-radius: 24%;
+  clip-path: polygon(50% 0,88% 10%,100% 42%,88% 88%,50% 100%,12% 88%,0 42%,12% 10%);
+}
+html[data-theme="candy"] .cell[data-value="2048"] {
+  border-radius: 20%;
+  clip-path: polygon(50% 0,84% 12%,100% 42%,88% 82%,50% 100%,12% 82%,0 42%,16% 12%);
+}
+@media(prefers-reduced-motion:reduce) {
+  html[data-theme="candy"] .cell[data-value] { transition:none; }
+}
