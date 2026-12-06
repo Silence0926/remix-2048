@@ -118,7 +118,8 @@ test("Candy World companion is theme-scoped and remains below the board on mobil
   await expect(companion).toBeVisible();
   await expect(companion.locator(".candy-mascot")).toBeVisible();
   await expect(page.locator("#companionName")).toHaveText("Gumdrop");
-  await test.info().attach("candy-world-desktop", { body: await page.screenshot({ animations: "disabled", fullPage: true }), contentType: "image/png" });
+  await page.setViewportSize({ width: 1280, height: 1600 });
+  await test.info().attach("candy-world-desktop", { body: await page.screenshot({ animations: "disabled" }), contentType: "image/png" });
 
   await page.locator("#themeBtn").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "ocean");
