@@ -201,3 +201,16 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
   - Keep all sequences skippable or brief, avoid blocking restart / gameplay controls, and respect reduced-motion settings and mobile performance.
 - **Review milestone:** All 10 Candy World visual review items have now been selected. Consolidate the accepted direction into an implementation specification, then implement and test a genuinely playable Candy World preview for user visual acceptance.
 - **Production impact:** None. This review does not authorize merging PR #22 or changing production.
+
+
+## Automated verification update — 2026-12-06
+
+- **Tested commit:** `6656c9244a4707cedbd9d16dbd57792ca444e6d1`
+- **Branch:** `implementation/candy-world-complete`
+- **Web Game Logic Tests:** PASS — [run 47637146279](https://github.com/Silence0926/remix-2048/actions/runs/47637146279)
+- **Browser Acceptance Tests:** PASS — [run 47637146275](https://github.com/Silence0926/remix-2048/actions/runs/47637146275)
+- **Cross-browser Compatibility:** PASS — [run 47637146284](https://github.com/Silence0926/remix-2048/actions/runs/47637146284)
+- **Specific regression addressed:** Companion growth dimensions are animated with a 400ms CSS transition. The browser test previously sampled computed width immediately after changing stages and could observe an intermediate width. It now polls until the expected computed width is reached (up to 1.5s), then checks desktop and mobile stage sizes.
+- **Interpretation:** The three automated suites pass on this commit. This verifies automated gameplay, browser acceptance, and cross-browser checks represented by those workflows; it does not constitute visual acceptance by the user, physical-device acceptance, or a hosted playable preview.
+- **Production impact:** None. No merge to `main`; no production deployment.
+- **Next work:** Deliver an isolated, durable playable preview, then address the remaining visual gap: tile silhouettes/materials must look like distinct confectionery forms rather than mostly similar rounded squares. Capture and inspect actual desktop/mobile renders before asking for visual acceptance.
