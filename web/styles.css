@@ -1323,17 +1323,20 @@ html[data-theme="candy"] .candy-board-layout .candy-companion[data-stage="5"] .c
   html[data-theme="candy"] .candy-board-layout { grid-template-columns:minmax(0,1fr);gap:10px; }
   html[data-theme="candy"] .candy-board-layout .board-stage { grid-column:1;grid-row:1; }
   html[data-theme="candy"] .candy-board-layout .candy-companion {
-    grid-column:1;grid-row:2;display:grid;grid-template-columns:60px minmax(0,1fr);
+    grid-column:1;grid-row:2;display:grid;grid-template-columns:88px minmax(0,1fr);
     flex-direction:initial;min-height:0;max-width:none;width:auto;margin:10px 2px 2px;
     padding:10px 12px 15px;text-align:left;
   }
-  html[data-theme="candy"] .candy-board-layout .companion-creature { width:56px;height:56px;margin:0; }
+  html[data-theme="candy"] .candy-board-layout .companion-creature { width:58px;height:58px;margin:0; }
   html[data-theme="candy"] .candy-board-layout .companion-copy { align-items:flex-start; }
   html[data-theme="candy"] .candy-board-layout .companion-orbit { left:24px;top:20px;transform:none; }
-  html[data-theme="candy"] .candy-board-layout .candy-companion[data-stage="2"] .companion-creature,
-  html[data-theme="candy"] .candy-board-layout .candy-companion[data-stage="3"] .companion-creature,
-  html[data-theme="candy"] .candy-board-layout .candy-companion[data-stage="4"] .companion-creature,
-  html[data-theme="candy"] .candy-board-layout .candy-companion[data-stage="5"] .companion-creature { width:56px;height:56px; }
+  html[data-theme="candy"] .candy-board-layout .candy-companion[data-stage="2"] .companion-creature { width:64px;height:64px; }
+  html[data-theme="candy"] .candy-board-layout .candy-companion[data-stage="3"] .companion-creature { width:70px;height:70px; }
+  html[data-theme="candy"] .candy-board-layout .candy-companion[data-stage="4"] .companion-creature { width:76px;height:76px; }
+  html[data-theme="candy"] .candy-board-layout .candy-companion[data-stage="5"] .companion-creature {
+    width:82px;height:82px;
+    filter:drop-shadow(0 0 8px rgba(255,210,110,.85)) drop-shadow(0 0 15px rgba(239,130,177,.5));
+  }
 }
 @media(prefers-reduced-motion:reduce) {
   html[data-theme="candy"] .candy-board-layout .companion-creature { transition:none; }
