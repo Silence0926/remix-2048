@@ -164,9 +164,8 @@ test("Candy World companion scales through all five stages on desktop and mobile
     await restoreDeterministicRound(page, grid, item.score);
     await expect(companion).toHaveAttribute("data-stage", item.stage);
     await expect(page.locator("#companionName")).toHaveText(item.name);
-    const box = await creature.boundingBox();
-    expect(box).not.toBeNull();
-    expect(Math.abs(box.width - item.desktop)).toBeLessThanOrEqual(1);
+    const renderedWidth = await creature.evaluate((node) => node.offsetWidth);
+    expect(Math.abs(renderedWidth - item.desktop)).toBeLessThanOrEqual(1);
     await test.info().attach(`candy-companion-desktop-stage-${item.stage}`, {
       body: await companion.screenshot({ animations: "disabled" }),
       contentType: "image/png"
@@ -177,9 +176,8 @@ test("Candy World companion scales through all five stages on desktop and mobile
   for (const item of stages) {
     await restoreDeterministicRound(page, grid, item.score);
     await expect(companion).toHaveAttribute("data-stage", item.stage);
-    const box = await creature.boundingBox();
-    expect(box).not.toBeNull();
-    expect(Math.abs(box.width - item.mobile)).toBeLessThanOrEqual(1);
+    const renderedWidth = await creature.evaluate((node) => node.offsetWidth);
+    expect(Math.abs(renderedWidth - item.mobile)).toBeLessThanOrEqual(1);
     const boardBox = await page.locator(".board-stage").boundingBox();
     const companionBox = await companion.boundingBox();
     expect(companionBox.y).toBeGreaterThanOrEqual(boardBox.y + boardBox.height - 1);
