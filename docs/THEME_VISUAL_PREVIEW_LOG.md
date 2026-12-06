@@ -106,3 +106,19 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
   - Ensure the 2048 tile is visually unmistakable without compromising board readability.
 - **Next review:** Item 05 — board / cell design.
 - **Production impact:** None. This review does not authorize merging PR #22 or changing production.
+
+
+## User visual review — item 05
+
+- **Review item:** Board / cell design
+- **User selection:** **E — Hybrid board design**
+- **User feedback (original):** “棋盘也需要有立体感和精致边框，但不能让背景抢走方块的注意力。我希望背景是动态的，或者可以放个小宠物或是什么生物在旁边当局积分越高其成长越惊人。”
+- **Interpretation:** The board should combine a refined candy tray foundation with selective cream / glass / candy-world details. It needs dimensional depth and a polished frame, while the playfield remains the visual priority. The surrounding environment may be animated, and a companion creature beside the board is a strong candidate feature.
+- **New companion-system direction:** A small pet / creature can accompany the player and visibly evolve as the current game score increases. Its growth should become increasingly impressive at higher scores. Treat this as a proposed Candy World feature requiring its own design and gameplay-readability review; do not let it obscure the board or tiles.
+- **Implementation guidance:**
+  - Give the board a dimensional tray structure, refined border, layered edge highlights, and restrained supporting decoration.
+  - Keep background motion low-contrast and peripheral so it does not distract from tile recognition.
+  - Explore a score-reactive companion with clear growth stages, expressive idle animations, and a memorable high-score evolution.
+  - Ensure the companion's position and animation do not interfere with board interaction, responsive layouts, or accessibility.
+- **Next review:** Item 06 — background / environment visual direction.
+- **Production impact:** None. This review does not authorize merging PR #22 or changing production.
