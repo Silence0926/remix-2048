@@ -3061,6 +3061,7 @@ class Remix2048Web {
   }
 
   renderStats() {
+    this.renderCandyWorld();
     this.refs.score.textContent = String(this.score);
     this.refs.combo.textContent = `x${this.getComboMultiplier().toFixed(1)}`;
     this.refs.combo.parentElement.classList.toggle("combo-ready", this.comboStreak > 0);
@@ -3068,6 +3069,32 @@ class Remix2048Web {
     const record = this.getCurrentPersonalRecord();
     this.refs.best.textContent = String(record ? record.score : 0);
     if (this.refs.bestContext) this.refs.bestContext.textContent = this.getCurrentPersonalRecordLabel();
+  }
+
+  renderCandyWorld() {
+    const panel = document.getElementById("candyCompanion");
+    if (!panel || document.documentElement.dataset.theme !== "candy") return;
+    const stages = [
+      { min: 0, name: "Gumdrop", title: "Sweet Sprout", creature: "🍡", message: "Your little candy friend is waking up." },
+      { min: 256, name: "Jellybean", title: "Jelly Buddy", creature: "🐣", message: "A little sparkle is growing inside!" },
+      { min: 1024, name: "Bonbon", title: "Candy Hopper", creature: "🐰", message: "Your companion is getting brighter!" },
+      { min: 4096, name: "Lolli", title: "Sugar Guardian", creature: "🐉", message: "A rare candy guardian has awakened!" },
+      { min: 12000, name: "Prism", title: "Legendary Sweet Spirit", creature: "🐲", message: "The Candy Kingdom shines with you!" }
+    ];
+    const stageIndex = stages.reduce((best, stage, index) => this.score >= stage.min ? index : best, 0);
+    const stage = stages[stageIndex];
+    const next = stages[stageIndex + 1];
+    panel.dataset.stage = String(stageIndex + 1);
+    const creature = document.getElementById("companionCreature");
+    const name = document.getElementById("companionName");
+    const message = document.getElementById("companionMessage");
+    const label = document.getElementById("companionStage");
+    const progress = document.getElementById("companionProgress");
+    if (creature) creature.textContent = stage.creature;
+    if (name) name.textContent = stage.name;
+    if (message) message.textContent = stage.message;
+    if (label) label.textContent = `Stage ${stageIndex + 1} · ${stage.title}`;
+    if (progress) progress.style.width = next ? `${Math.max(0, Math.min(100, ((this.score - stage.min) / (next.min - stage.min)) * 100))}%` : "100%";
   }
 
   renderAll() {
@@ -3115,6 +3142,13 @@ class Remix2048Web {
       this.refs.combo.parentElement.classList.remove("combo-active");
       void this.refs.combo.parentElement.offsetWidth;
       this.refs.combo.parentElement.classList.add("combo-active");
+      const panel = document.getElementById("candyCompanion");
+      if (panel && document.documentElement.dataset.theme === "candy") {
+        panel.classList.remove("companion-cheer");
+        void panel.offsetWidth;
+        panel.classList.add("companion-cheer");
+        panel.dataset.combo = String(Math.min(merged.length, 5));
+      }
     }
     const duration = prefersReducedMotion() ? 40 : 740;
     const generation = this.animationGeneration;
