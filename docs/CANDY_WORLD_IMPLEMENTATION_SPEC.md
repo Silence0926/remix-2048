@@ -82,7 +82,7 @@ Deliver a stable playable preview and show it to the user. Only after explicit v
 
 ### Implemented on the isolated implementation branch
 - Added a companion panel beneath the board, outside the interactive playfield.
-- Added five current-run score stages with stage name, character, status message and progress bar.
+- Added five current-run score stages with stage name, original inline-SVG candy mascot, status message and progress bar. The mascot gains horns, wings and a crown as the run progresses; it is no longer an emoji placeholder.
 - Added idle float / sparkle motion, merge cheer, and responsive compact layout.
 - Added reduced-motion fallbacks.
 - Added subtle ambient particle drift and score-stage lighting changes.
@@ -97,7 +97,7 @@ Deliver a stable playable preview and show it to the user. Only after explicit v
 - Latest CI run IDs are being monitored; do not call the suite passed until GitHub reports a successful conclusion.
 - Browser acceptance and Chromium / Firefox / WebKit compatibility checks remain pending.
 
-### Still outstanding before visual acceptance
+### Known visual limitation\n- The companion is now an original vector prototype rather than emoji, but it is not yet a production-grade illustrated character set; its silhouette and expression still require rendered visual review.\n\n### Still outstanding before visual acceptance
 - Inspect actual rendered output at desktop and narrow mobile sizes.
 - Verify tile materials / silhouettes and board presentation against the accepted art direction, not just the new effects.
 - Verify companion growth and score-reactive world progression in a real browser.
