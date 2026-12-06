@@ -19,12 +19,14 @@ test.beforeEach(async ({ page }) => {
     try {
       let fixture = null;
       let pendingCompletion = null;
+      let fixtureScore = 0;
       let hasFixture = false;
       try {
         const candidate = JSON.parse(window.name || "null");
         if (candidate && candidate.remix2048Fixture === true) {
           hasFixture = true;
           if (Array.isArray(candidate.grid)) fixture = candidate.grid;
+          if (Number.isFinite(candidate.score)) fixtureScore = candidate.score;
           if (candidate.pendingCompletion && typeof candidate.pendingCompletion === "object") {
             pendingCompletion = candidate.pendingCompletion;
           }
@@ -38,7 +40,7 @@ test.beforeEach(async ({ page }) => {
         if (fixture) {
         const state = {
           grid: fixture,
-          score: Number.isFinite(candidate.score) ? candidate.score : 0,
+          score: fixtureScore,
           comboStreak: 0,
           gameOver: false,
           maxTile: Math.max(...fixture.flat()),
