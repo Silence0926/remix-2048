@@ -5410,12 +5410,12 @@ test("Candy World companion advances through five current-run score stages", () 
   };
   try {
     const game = Object.create(Game.prototype);
-    for (const [score, expectedName, expectedStage] of [
-      [0, "Gumdrop", "Stage 1 · Sweet Sprout"],
-      [256, "Jellybean", "Stage 2 · Jelly Buddy"],
-      [1024, "Bonbon", "Stage 3 · Candy Hopper"],
-      [4096, "Lolli", "Stage 4 · Sugar Guardian"],
-      [12000, "Prism", "Stage 5 · Legendary Sweet Spirit"]
+    for (const [score, expectedName, expectedStage, stageNumber] of [
+      [0, "Gumdrop", "Stage 1 · Sweet Sprout", 1],
+      [256, "Jellybean", "Stage 2 · Jelly Buddy", 2],
+      [1024, "Bonbon", "Stage 3 · Candy Hopper", 3],
+      [4096, "Lolli", "Stage 4 · Sugar Guardian", 4],
+      [12000, "Prism", "Stage 5 · Legendary Sweet Spirit", 5]
     ]) {
       game.score = score;
       game.renderCandyWorld();
