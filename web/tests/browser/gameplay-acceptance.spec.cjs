@@ -164,7 +164,23 @@ test("Candy World companion scales through all five stages on desktop and mobile
     await restoreDeterministicRound(page, grid, item.score);
     await expect(companion).toHaveAttribute("data-stage", item.stage);
     await expect(page.locator("#companionName")).toHaveText(item.name);
-    const renderedWidth = await creature.evaluate((node) => Number.parseFloat(getComputedStyle(node).width));
+    const dimensions = await creature.evaluate((node) => {
+      const style = getComputedStyle(node);
+      const rect = node.getBoundingClientRect();
+      return {
+        cssWidth: style.width,
+        minWidth: style.minWidth,
+        boxSizing: style.boxSizing,
+        paddingLeft: style.paddingLeft,
+        paddingRight: style.paddingRight,
+        borderLeft: style.borderLeftWidth,
+        borderRight: style.borderRightWidth,
+        transform: style.transform,
+        rectWidth: rect.width
+      };
+    });
+    console.log("Candy companion desktop stage dimensions", { score: item.score, expected: item.desktop, stage: item.stage, dimensions });
+    const renderedWidth = Number.parseFloat(dimensions.cssWidth);
     expect(Math.abs(renderedWidth - item.desktop)).toBeLessThanOrEqual(1);
     await test.info().attach(`candy-companion-desktop-stage-${item.stage}`, {
       body: await companion.screenshot({ animations: "disabled" }),
