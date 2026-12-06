@@ -1271,7 +1271,7 @@ html[data-theme="candy"] .candy-companion.companion-cheer .mascot-wings { animat
 /* Desktop Candy World composition: companion stands beside the active board. */
 html[data-theme="candy"] .candy-board-layout {
   display:grid;
-  grid-template-columns:minmax(0,1fr) 164px;
+  grid-template-columns:minmax(0,1fr) 174px;
   align-items:center;
   justify-content:center;
   gap:18px;
@@ -1291,7 +1291,7 @@ html[data-theme="candy"] .candy-board-layout .candy-companion {
   justify-content:center;
   gap:8px;
   width:100%;
-  max-width:164px;
+  max-width:174px;
   min-height:220px;
   margin:0;
   padding:14px 10px 18px;
@@ -1300,6 +1300,7 @@ html[data-theme="candy"] .candy-board-layout .candy-companion {
 html[data-theme="candy"] .candy-board-layout .companion-creature {
   box-sizing:border-box;
   padding:0;
+  flex:0 0 auto;
   width:104px;
   height:104px;
   margin:0 auto;
