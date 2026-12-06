@@ -95,4 +95,14 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 
 ## User visual review — item 04
 
-- **Status:** Awaiting user selection.
+- **Review item:** Visual differentiation and progression across tile values
+- **User selection:** **E — Comprehensive progression**
+- **User feedback (original):** “数字越高，糖果应该越华丽、越稀有，2048 要有明显的终极奖励感。”
+- **Interpretation:** Progression must be multi-dimensional, not a simple hue shift. Higher values should feel increasingly elaborate and rare, culminating in a distinctive 2048 reward.
+- **Implementation guidance:**
+  - Progressively evolve silhouette, material, ornamentation, lighting, and rarity cues.
+  - Keep low-value tiles charming and readable; reserve stronger visual complexity for higher tiers.
+  - Give 1024 and especially 2048 a clearly premium, celebratory identity.
+  - Ensure the 2048 tile is visually unmistakable without compromising board readability.
+- **Next review:** Item 05 — board / cell design.
+- **Production impact:** None. This review does not authorize merging PR #22 or changing production.
