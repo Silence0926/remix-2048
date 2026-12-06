@@ -1343,3 +1343,18 @@ html[data-theme="candy"] .candy-board-layout .candy-companion[data-stage="5"] .c
 @media(prefers-reduced-motion:reduce) {
   html[data-theme="candy"] .candy-board-layout .companion-creature { transition:none; }
 }
+
+
+/* Explicit companion growth sizing: keep stage dimensions independent of layout wrappers. */
+html[data-theme="candy"] .candy-companion[data-stage="1"] .companion-creature { width:104px; height:104px; }
+html[data-theme="candy"] .candy-companion[data-stage="2"] .companion-creature { width:112px; height:112px; }
+html[data-theme="candy"] .candy-companion[data-stage="3"] .companion-creature { width:122px; height:122px; }
+html[data-theme="candy"] .candy-companion[data-stage="4"] .companion-creature { width:136px; height:136px; }
+html[data-theme="candy"] .candy-companion[data-stage="5"] .companion-creature { width:150px; height:150px; }
+@media(max-width:700px) {
+  html[data-theme="candy"] .candy-companion[data-stage="1"] .companion-creature { width:58px; height:58px; }
+  html[data-theme="candy"] .candy-companion[data-stage="2"] .companion-creature { width:64px; height:64px; }
+  html[data-theme="candy"] .candy-companion[data-stage="3"] .companion-creature { width:70px; height:70px; }
+  html[data-theme="candy"] .candy-companion[data-stage="4"] .companion-creature { width:76px; height:76px; }
+  html[data-theme="candy"] .candy-companion[data-stage="5"] .companion-creature { width:82px; height:82px; }
+}
