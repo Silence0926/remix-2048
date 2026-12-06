@@ -3181,7 +3181,8 @@ class Remix2048Web {
         panel.dataset.combo = String(Math.min(merged.length, 5));
       }
     }
-    const duration = prefersReducedMotion() ? 40 : 740;
+    // Keep the input lock short; the longer visual choreography may finish independently.
+    const duration = prefersReducedMotion() ? 40 : 260;
     const generation = this.animationGeneration;
     window.setTimeout(() => {
       if (generation !== this.animationGeneration) return;
