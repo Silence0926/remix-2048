@@ -2123,7 +2123,7 @@ class Remix2048Web {
     this.refreshOnlineLeaderboards(true);
     this.renderAll();
 
-    if (this.refs.gameOverModal && document.documentElement.dataset.theme === "candy") {
+    if (this.refs.gameOverModal && document.documentElement && document.documentElement.dataset && document.documentElement.dataset.theme === "candy") {
       this.refs.gameOverModal.dataset.outcome = isNewRecord ? "record" : "defeat";
       if (this.refs.gameOverTitle) this.refs.gameOverTitle.textContent = isNewRecord ? "A Sweet New Record!" : "Every Candy Counts!";
       const panel = document.getElementById("candyCompanion");
@@ -3087,6 +3087,7 @@ class Remix2048Web {
   }
 
   renderCandyWorld() {
+    if (typeof document === "undefined" || typeof document.getElementById !== "function" || !document.documentElement || !document.documentElement.dataset) return;
     const panel = document.getElementById("candyCompanion");
     if (!panel || document.documentElement.dataset.theme !== "candy") return;
     const stages = [
@@ -3159,8 +3160,8 @@ class Remix2048Web {
     if (merged.length > 0) {
       const mergedValues = merged.map(([r, c]) => nextGrid[r][c]);
       const reachedUltimate = mergedValues.includes(2048);
-      if (document.documentElement.dataset.theme === "candy") {
-        const stage = document.querySelector(".board-stage");
+      if (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.theme === "candy") {
+        const stage = typeof document.querySelector === "function" ? document.querySelector(".board-stage") : null;
         if (stage) {
           stage.classList.remove("candy-combo-burst", "candy-ultimate-burst");
           void stage.offsetWidth;
@@ -3173,7 +3174,7 @@ class Remix2048Web {
       void this.refs.combo.parentElement.offsetWidth;
       this.refs.combo.parentElement.classList.add("combo-active");
       const panel = document.getElementById("candyCompanion");
-      if (panel && document.documentElement.dataset.theme === "candy") {
+      if (panel && document.documentElement && document.documentElement.dataset && document.documentElement.dataset.theme === "candy") {
         panel.classList.remove("companion-cheer");
         void panel.offsetWidth;
         panel.classList.add("companion-cheer");
