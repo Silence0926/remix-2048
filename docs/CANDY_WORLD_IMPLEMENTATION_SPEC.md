@@ -95,12 +95,12 @@ Deliver a stable playable preview and show it to the user. Only after explicit v
 - The first CI pass exposed DOM-mock compatibility errors and stale freeze-timeout expectations. DOM guards and test assertions were corrected.
 - The next CI pass exposed move-animation tests that still expected the former 740 ms input lock. The implementation now uses 260 ms and those assertions were updated accordingly.
 - Latest CI run IDs are being monitored; do not call the suite passed until GitHub reports a successful conclusion.
-- Browser acceptance and Chromium / Firefox / WebKit compatibility checks remain pending.
+- Automated browser acceptance and cross-browser smoke checks now pass; actual visual review at desktop / mobile sizes and physical touch-device testing remain pending.
 
 ### Known visual limitation\n- The companion is now an original vector prototype rather than emoji, but it is not yet a production-grade illustrated character set; its silhouette and expression still require rendered visual review.\n\n### Still outstanding before visual acceptance
 - Inspect actual rendered output at desktop and narrow mobile sizes.
 - Verify tile materials / silhouettes and board presentation against the accepted art direction, not just the new effects.
 - Verify companion growth and score-reactive world progression in a real browser.
 - Verify win / defeat / new-record sequences and reduced-motion behavior.
-- Review browser test artifacts and address any regressions.
+- Review browser test artifacts and address any regressions; visual rendering of the theme has not yet been signed off.
 - No production merge or deployment is authorized by this progress entry.
