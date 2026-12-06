@@ -31,17 +31,17 @@ jobs:
           ref: main
           path: production
 
-      - name: Checkout redesign branch
+      - name: Checkout Candy World implementation branch
         uses: actions/checkout@v6
         with:
-          ref: redesign/visual-foundation
+          ref: implementation/candy-world-complete
           path: redesign
 
       - name: Assemble production site and isolated preview
         run: |
           mkdir -p dist/preview
           cp -a production/web/. dist/
-          cp -a redesign/web/. dist/preview/
+          cp -a preview/web/. dist/preview/
           sed -i 's/remix2048-web-/remix2048-preview-web-/g' dist/preview/service-worker.js
           test -f dist/index.html
           test -f dist/preview/index.html
