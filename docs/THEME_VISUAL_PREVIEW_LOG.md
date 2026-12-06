@@ -77,3 +77,22 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
   - Allow tier-specific treatment while maintaining a coherent typographic system.
 - **Next review:** Item 03 — tile material / surface finish.
 - **Production impact:** None. This review does not authorize merging PR #22 or changing production.
+
+
+## User visual review — item 03
+
+- **Review item:** Tile materials / surface finish
+- **User selection:** **E — Mixed materials by tile tier**
+- **User feedback (original):** “希望材质有真实的光泽、厚度和细节，不要只是平面渐变。”
+- **Interpretation:** Materials should read as tangible confectionery, with dimensional construction and convincing surface response; flat color gradients alone are insufficient.
+- **Implementation guidance:**
+  - Assign distinct material families to different tile tiers, coordinated with the mixed silhouette system.
+  - Add visible thickness, bevels, layered edges, highlights, reflections, shadows, and material-specific micro-details.
+  - Use translucency/refraction for jelly, polished reflections for hard candy, soft diffuse response for marshmallow, and crisp facets for sugar crystal where appropriate.
+  - Preserve strong numeral contrast and avoid visual clutter.
+- **Next review:** Item 04 — visual differentiation between tile values.
+- **Production impact:** None. This review does not authorize merging PR #22 or changing production.
+
+## User visual review — item 04
+
+- **Status:** Awaiting user selection.
