@@ -1298,6 +1298,8 @@ html[data-theme="candy"] .candy-board-layout .candy-companion {
   text-align:center;
 }
 html[data-theme="candy"] .candy-board-layout .companion-creature {
+  box-sizing:border-box;
+  padding:0;
   width:104px;
   height:104px;
   margin:0 auto;
