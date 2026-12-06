@@ -112,6 +112,31 @@ test("all five visual themes cycle and persist after reload", async ({ page }) =
   await expect(page.locator("html")).toHaveAttribute("data-theme", "candy");
 });
 
+test("Candy World companion is theme-scoped and remains below the board on mobile", async ({ page }) => {
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "candy");
+  const companion = page.locator("#candyCompanion");
+  await expect(companion).toBeVisible();
+  await expect(companion.locator(".candy-mascot")).toBeVisible();
+  await expect(page.locator("#companionName")).toHaveText("Gumdrop");
+
+  await page.locator("#themeBtn").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "ocean");
+  await expect(companion).toBeHidden();
+
+  for (let i = 0; i < 4; i += 1) await page.locator("#themeBtn").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "candy");
+  await expect(companion).toBeVisible();
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  const boardBox = await page.locator(".board-stage").boundingBox();
+  const companionBox = await companion.boundingBox();
+  expect(boardBox).not.toBeNull();
+  expect(companionBox).not.toBeNull();
+  expect(companionBox.y).toBeGreaterThanOrEqual(boardBox.y + boardBox.height - 1);
+  expect(companionBox.x).toBeGreaterThanOrEqual(0);
+  expect(companionBox.x + companionBox.width).toBeLessThanOrEqual(376);
+});
+
 test("board size selection rebuilds the grid with the selected dimensions", async ({ page }) => {
   await page.getByLabel("Grid size").selectOption("5");
   await expect(page.locator("#board .cell")).toHaveCount(25);
