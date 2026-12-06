@@ -1250,3 +1250,19 @@ html[data-theme="candy"] .candy-companion[data-stage="5"] .mascot-wings { opacit
 html[data-theme="candy"] .candy-companion[data-stage="5"] .mascot-crown { opacity:1; }
 html[data-theme="candy"] .candy-companion[data-stage="5"] .companion-creature { filter:drop-shadow(0 0 9px rgba(255,210,110,.75)); }
 @media(prefers-reduced-motion:reduce) { html[data-theme="candy"] .mascot-wings,html[data-theme="candy"] .mascot-horns,html[data-theme="candy"] .mascot-crown { transition:none; } }
+
+
+/* Original Candy World mascot motion — lightweight, layered SVG animation. */
+html[data-theme="candy"] .candy-mascot { transform-origin:50% 58%; animation:candy-mascot-breathe 2.8s ease-in-out infinite; }
+html[data-theme="candy"] .mascot-wings { animation:candy-mascot-wingbeat 2.1s ease-in-out infinite; }
+html[data-theme="candy"] .mascot-sparkles { transform-origin:50% 50%; animation:candy-mascot-glimmer 2.2s ease-in-out infinite; }
+html[data-theme="candy"] .candy-companion[data-stage="5"] .mascot-crown { animation:candy-mascot-crown 2.6s ease-in-out infinite; transform-origin:50% 18%; }
+html[data-theme="candy"] .candy-companion.companion-cheer .mascot-wings { animation-duration:.42s; }
+@keyframes candy-mascot-breathe { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-1.5px) scale(1.025, .985)} }
+@keyframes candy-mascot-wingbeat { 0%,100%{transform:rotate(0) scaleY(1)} 50%{transform:rotate(-3deg) scaleY(1.08)} }
+@keyframes candy-mascot-glimmer { 0%,100%{opacity:.55} 50%{opacity:1} }
+@keyframes candy-mascot-crown { 0%,100%{transform:translateY(0) rotate(-2deg)} 50%{transform:translateY(-2px) rotate(2deg)} }
+@media(prefers-reduced-motion:reduce) {
+ html[data-theme="candy"] .candy-mascot,html[data-theme="candy"] .mascot-wings,
+ html[data-theme="candy"] .mascot-sparkles,html[data-theme="candy"] .mascot-crown { animation:none!important; }
+}
