@@ -1,53 +1,130 @@
-name: Build isolated redesign preview artifact
-# Artifact-only workflow. It must never deploy to the production GitHub Pages target.
+name: Publish Candy World review route
+
+# Manual-only deployment. The artifact contains the unchanged production site plus
+# the Candy World review build under /candy-world-preview/.
+# This workflow must never run automatically on pushes or PRs.
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/deploy-preview.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 concurrency:
-  group: candy-world-preview-artifact
-  cancel-in-progress: true
+  # This is the same Pages site as production; serialize all deployments.
+  group: github-pages
+  cancel-in-progress: false
 
 jobs:
-  build-preview:
+  deploy-preview:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}candy-world-preview/
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout production source
+      - name: Checkout current legacy production source
         uses: actions/checkout@v6
         with:
           ref: main
-          path: production
+          path: source-main
 
-      - name: Checkout Candy World implementation branch
+      - name: Checkout current multi-theme production source
+        uses: actions/checkout@v6
+        with:
+          ref: redesign/visual-foundation
+          path: source-remix
+
+      - name: Checkout Candy World review implementation
         uses: actions/checkout@v6
         with:
           ref: implementation/candy-world-complete
-          path: preview
+          path: source-candy
 
-      - name: Assemble production reference and isolated preview
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Assemble unchanged production site plus isolated Candy World route
         run: |
-          mkdir -p dist/preview
-          cp -a production/web/. dist/
-          cp -a preview/web/. dist/preview/
-          sed -i 's/remix2048-web-/remix2048-preview-web-/g' dist/preview/service-worker.js
-          test -f dist/index.html
-          test -f dist/preview/index.html
-          test -f dist/preview/styles.css
-          test -f dist/preview/app.js
-          test -f dist/preview/manifest.webmanifest
+          set -euo pipefail
+          CANDY_COMMIT="$(git -C source-candy rev-parse HEAD)"
+          mkdir -p _site/legacy _site/candy-world-preview
+          cp -R source-remix/web/. _site/
+          cp -R source-main/web/. _site/legacy/
+          cp -R source-candy/web/. _site/candy-world-preview/
 
-      - name: Upload review artifact (not a hosted preview URL)
-        uses: actions/upload-artifact@v4
+          # Keep the preview's service worker and cache namespace isolated from
+          # the root production app and the legacy app.
+          export CANDY_COMMIT
+          python - <<'PY'
+          import json
+          import re
+          import os
+          from pathlib import Path
+
+          preview = Path("_site/candy-world-preview")
+          worker = preview / "service-worker.js"
+          source = worker.read_text(encoding="utf-8")
+          source, count = re.subn(
+              r'const CACHE_PREFIX = "[^"]+";',
+              'const CACHE_PREFIX = "remix2048-candy-preview-";',
+              source,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not isolate Candy World service-worker cache prefix")
+          worker.write_text(source, encoding="utf-8")
+
+          manifest_path = preview / "manifest.webmanifest"
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          manifest["name"] = "2048 Remix — Candy World Preview"
+          manifest["short_name"] = "Candy World"
+          manifest_path.write_text(
+              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
+
+          metadata = {
+              "project": "remix-2048",
+              "preview": "candy-world",
+              "source_branch": "implementation/candy-world-complete",
+              "source_commit": os.environ["CANDY_COMMIT"],
+              "production_root": "redesign/visual-foundation",
+              "legacy_route": "/legacy/",
+              "preview_route": "/candy-world-preview/",
+              "user_visual_acceptance": "pending",
+              "production_release": False,
+          }
+          (preview / "preview-build.json").write_text(
+              json.dumps(metadata, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          PY
+
+          test -f _site/index.html
+          test -f _site/app.js
+          test -f _site/styles.css
+          test -f _site/service-worker.js
+          test -f _site/legacy/index.html
+          test -f _site/legacy/app.js
+          test -f _site/candy-world-preview/index.html
+          test -f _site/candy-world-preview/app.js
+          test -f _site/candy-world-preview/styles.css
+          test -f _site/candy-world-preview/manifest.webmanifest
+          test -f _site/candy-world-preview/preview-build.json
+          grep -q 'remix2048-candy-preview-' _site/candy-world-preview/service-worker.js
+          ! grep -q 'remix2048-candy-preview-' _site/service-worker.js
+          ! grep -q 'remix2048-candy-preview-' _site/legacy/service-worker.js
+
+      - name: Upload complete Pages site
+        uses: actions/upload-pages-artifact@v4
         with:
-          name: candy-world-review-${{ github.run_id }}-${{ github.run_attempt }}
-          path: dist/preview/
-          retention-days: 7
-          if-no-files-found: error
+          path: _site
+          name: github-pages-candy-preview-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Deploy preview route while preserving production routes
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-candy-preview-${{ github.run_id }}-${{ github.run_attempt }}
