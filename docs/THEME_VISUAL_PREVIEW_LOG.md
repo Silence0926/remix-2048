@@ -185,3 +185,19 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
   - Preserve numeral readability, board focus, responsive performance, reduced-motion support, and immediate input responsiveness.
 - **Next review:** Item 10 — win / lose and overall game atmosphere.
 - **Production impact:** None. This review does not authorize merging PR #22 or changing production.
+
+## User visual review — item 10
+
+- **Review item:** Victory, defeat, and overall game atmosphere
+- **User selection:** **E — Complete combination**
+- **User feedback:** User selected E.
+- **Interpretation:** End-state presentation should complete the Candy World experience through coordinated celebration / story beats, companion behavior, and environment transitions. Victory, defeat, new records, and the 2048 ultimate merge should remain visually distinct events.
+- **Implementation guidance:**
+  - Create distinct, polished sequences for victory, defeat, new records, and the 2048 ultimate merge; do not reuse one generic overlay for every event.
+  - Combine celebratory effects, concise story-like presentation, companion reactions, and responsive world-environment changes.
+  - Make victory feel rewarding and grand; make defeat gentle and encouraging rather than punitive, with a clear path to restart.
+  - Give the companion meaningful end-state behavior, including celebration on success and supportive behavior after defeat.
+  - Coordinate lighting, ambient motion, particles, and sound-ready visual cues with each state while preserving user control.
+  - Keep all sequences skippable or brief, avoid blocking restart / gameplay controls, and respect reduced-motion settings and mobile performance.
+- **Review milestone:** All 10 Candy World visual review items have now been selected. Consolidate the accepted direction into an implementation specification, then implement and test a genuinely playable Candy World preview for user visual acceptance.
+- **Production impact:** None. This review does not authorize merging PR #22 or changing production.
