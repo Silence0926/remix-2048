@@ -5,10 +5,10 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-async function restoreDeterministicRound(page, grid) {
-  await page.evaluate((savedGrid) => {
-    window.name = JSON.stringify({ remix2048Fixture: true, grid: savedGrid });
-  }, grid);
+async function restoreDeterministicRound(page, grid, score = 0) {
+  await page.evaluate(({ savedGrid, savedScore }) => {
+    window.name = JSON.stringify({ remix2048Fixture: true, grid: savedGrid, score: savedScore });
+  }, { savedGrid: grid, savedScore: score });
   await page.reload();
   await expect(page.locator("#board .cell")).toHaveCount(grid.length * grid.length);
   await expect(page.locator("#toast")).toContainText("Your previous round has been restored.");
@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
         if (fixture) {
         const state = {
           grid: fixture,
-          score: 0,
+          score: Number.isFinite(candidate.score) ? candidate.score : 0,
           comboStreak: 0,
           gameOver: false,
           maxTile: Math.max(...fixture.flat()),
@@ -138,6 +138,55 @@ test("Candy World companion is theme-scoped and remains below the board on mobil
   expect(companionBox.x).toBeGreaterThanOrEqual(0);
   expect(companionBox.x + companionBox.width).toBeLessThanOrEqual(376);
   await test.info().attach("candy-world-mobile", { body: await page.screenshot({ animations: "disabled" }), contentType: "image/png" });
+});
+
+
+test("Candy World companion scales through all five stages on desktop and mobile", async ({ page }) => {
+  const grid = [
+    [2, 0, 0, 0],
+    [0, 4, 0, 0],
+    [0, 0, 8, 0],
+    [0, 0, 0, 16]
+  ];
+  const stages = [
+    { score: 0, name: "Gumdrop", stage: "1", desktop: 104, mobile: 58 },
+    { score: 256, name: "Jellybean", stage: "2", desktop: 112, mobile: 64 },
+    { score: 1024, name: "Bonbon", stage: "3", desktop: 122, mobile: 70 },
+    { score: 4096, name: "Lolli", stage: "4", desktop: 136, mobile: 76 },
+    { score: 12000, name: "Prism", stage: "5", desktop: 150, mobile: 82 }
+  ];
+  const creature = page.locator("#companionCreature");
+  const companion = page.locator("#candyCompanion");
+
+  for (const item of stages) {
+    await restoreDeterministicRound(page, grid, item.score);
+    await expect(companion).toHaveAttribute("data-stage", item.stage);
+    await expect(page.locator("#companionName")).toHaveText(item.name);
+    const box = await creature.boundingBox();
+    expect(box).not.toBeNull();
+    expect(Math.abs(box.width - item.desktop)).toBeLessThanOrEqual(1);
+    await test.info().attach(`candy-companion-desktop-stage-${item.stage}`, {
+      body: await companion.screenshot({ animations: "disabled" }),
+      contentType: "image/png"
+    });
+  }
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const item of stages) {
+    await restoreDeterministicRound(page, grid, item.score);
+    await expect(companion).toHaveAttribute("data-stage", item.stage);
+    const box = await creature.boundingBox();
+    expect(box).not.toBeNull();
+    expect(Math.abs(box.width - item.mobile)).toBeLessThanOrEqual(1);
+    const boardBox = await page.locator(".board-stage").boundingBox();
+    const companionBox = await companion.boundingBox();
+    expect(companionBox.y).toBeGreaterThanOrEqual(boardBox.y + boardBox.height - 1);
+    expect(companionBox.x + companionBox.width).toBeLessThanOrEqual(376);
+    await test.info().attach(`candy-companion-mobile-stage-${item.stage}`, {
+      body: await companion.screenshot({ animations: "disabled" }),
+      contentType: "image/png"
+    });
+  }
 });
 
 test("board size selection rebuilds the grid with the selected dimensions", async ({ page }) => {
