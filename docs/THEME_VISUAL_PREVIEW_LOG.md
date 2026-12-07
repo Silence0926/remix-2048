@@ -399,3 +399,15 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - Remaining visual work: the environment and mascot still lean strongly toward a soft illustrated pastel style; tile 2 still reads as a glossy rounded confection rather than a highly distinctive premium object. The user has not yet accepted v7; this is a better review candidate, not final art sign-off.
 - Preview URL: `https://silence0926.github.io/remix-2048/candy-world-preview/`. Main production root and `/legacy/` remain unchanged.
 - Temporary validation PR #27 was closed without merging. Main PR #23 remains draft / unmerged. No production merge / release is authorized.
+
+
+## Candy Atelier v8 — material identity and score-reactive evolution — 2026-12-07
+
+- Implementation commit: `97f0d632481a235abaae291338f9b6bcb0c9bd61`.
+- The value-2 tile is redesigned as a sculpted sugar pearl with a defined shell line, inset gloss and a darker grounded bevel rather than a smooth generic bubble.
+- The value tiers now use more distinguishable physical signatures: pressed wafer, radial hard-candy spiral, folded taffy, cut jelly, differentiated crystal silhouettes, premium gold crystal and a multi-cut 2048 crown prism.
+- The 2048 tile receives a dedicated 16-point crown silhouette, inset diamond facet, stronger warm halo and a restrained breathing highlight. Numeral contrast remains dark and high-contrast.
+- Companion score stages now have a clearer size / lift / shadow progression and increasingly prominent orbit effects. The environment shifts at the final two stages so the world itself responds to the player's run.
+- This is a CSS-only presentation pass; game rules, scoring, persistence and input handling are unchanged.
+- **Verification status at commit time:** pending fresh exact-head Browser Acceptance, Web Game Logic and Chromium / Firefox / WebKit CI; pending updated preview deployment and screenshot inspection. Do not treat the source changes as visually accepted until reviewed.
+- **User acceptance:** pending. **Production merge / release:** not authorized.
