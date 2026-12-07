@@ -276,3 +276,14 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - Companion redraw: https://github.com/Silence0926/remix-2048/commit/8b7e503a4b68b42ea3e85ec1f404362998e8df79 replaces the basic blob mascot with a more dimensional sugar-sprite SVG and retains the existing score-stage accessory hooks.
 - Automated status: Logic tests passed for the tile-material commit (run 47759834070). Browser acceptance (47759834202) and cross-browser compatibility (47759834129) were still running when this record was written. The later mascot commit still requires its own CI confirmation.
 - Acceptance: Actual rendered desktop/mobile review and user visual acceptance remain pending. No production merge or release is authorized.
+
+
+## Candy Atelier v3 and refreshed preview deployment — 2026-12-07
+
+- Commit `774f87149e0f36560a8bfec34a32d880ca12264a`: replaced the flat ambient composition with a layered confectionery scene, detailed lollipop forms and striped candy accents; deepened the board tray, made empty wells recede, and refined the per-tier candy material treatment including the 2048 prism.
+- Visual audit of the prior browser report exposed a real weakness: the page read like a pastel dashboard and the board wells dominated as empty soft shapes. This pass targets scene depth, board hierarchy and material contrast instead of adding more feature widgets.
+- Previous commit `d7eba134593596ed0bf27e9de6d13ac03f5dfb5a` passed logic, browser acceptance and cross-browser workflows (runs 47760001370, 47760001381, 47760001420). These results predate v3 and must not be represented as tests of `774f871`.
+- Preview deployment was rerun successfully: [workflow run 47646214394, attempt 2](https://github.com/Silence0926/remix-2048/actions/runs/47646214394). Deployment logs confirm the Candy source checked out at `774f87149e0f36560a8bfec34a32d880ca12264a` and Pages deployment succeeded.
+- Preview URL: https://silence0926.github.io/remix-2048/candy-world-preview/
+- Root production and `/legacy/` are preserved by the deployment assembly. Candy preview service-worker cache prefix remains isolated.
+- Latest CSS commit still needs a fresh browser run and human visual inspection. User acceptance remains PENDING; no production merge/release is authorized.
