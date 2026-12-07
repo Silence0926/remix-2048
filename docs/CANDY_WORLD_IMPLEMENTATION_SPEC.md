@@ -173,3 +173,15 @@ The first user preview was rejected as materially worse than the previous versio
 - Browser acceptance workflow run `47825515523` was CANCELLED; its artifact is useful for visual review but cannot be counted as a successful full browser test. Logic and Chromium/Firefox/WebKit smoke jobs passed on the same pre-v5 commit.
 - Candy Atelier v5 commit: `51b991af120161608bea5307fd65dd0b936e2563`. It recedes empty wells, changes the low-tier gumdrop geometry, and assigns more distinct silhouettes/material patterns to wafer, taffy, jelly and crystal tiers.
 - v5 remains unverified. Require a fresh exact-commit browser run and screenshot review before acceptance.
+
+
+## Candy Atelier v5 — exact commit test results — 2026-12-07
+
+- Exact tested commit: `44700755f917c45485ab5eeace9c0d39d4a1f67d`.
+- Browser Acceptance run `47827999592`: SUCCESS; report artifact `16062438276`.
+- Web Game Logic run `47827999524`: SUCCESS.
+- Cross-browser run `47827999426`: Chromium, Firefox and WebKit all SUCCESS.
+- Visual review of the v5 mobile screenshot shows darker empty wells and improved tile separation. The value-2 object remains a rounded gumdrop, not yet accepted by the user.
+- The Browser Acceptance report records a failed first attempt in the two-tab Service Worker update test: the controlled worker remained on v1 after update() and timed out at 15 seconds. Overall workflow SUCCESS is due to retry; treat this as a flaky test requiring investigation, not a clean first-pass result.
+- v5 preview deployment run `47646214394`, attempt 6: SUCCESS; branch head `44700755f917c45485ab5eeace9c0d39d4a1f67d`.
+- PR #25 was a temporary draft PR solely to trigger CI for the exact v5 commit; it was closed after results were collected. PR #23 remains open/draft/unmerged.
