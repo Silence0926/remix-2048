@@ -411,3 +411,17 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - This is a CSS-only presentation pass; game rules, scoring, persistence and input handling are unchanged.
 - **Verification status at commit time:** pending fresh exact-head Browser Acceptance, Web Game Logic and Chromium / Firefox / WebKit CI; pending updated preview deployment and screenshot inspection. Do not treat the source changes as visually accepted until reviewed.
 - **User acceptance:** pending. **Production merge / release:** not authorized.
+
+
+### v8 exact-head verification and isolated preview deployment
+
+- Exact tested implementation + documentation head: `8db6c7574399bca930add977020fd9c429557d12`; v8 CSS implementation commit: `97f0d632481a235abaae291338f9b6bcb0c9bd61`.
+- Browser Acceptance run [47838235496](https://github.com/Silence0926/remix-2048/actions/runs/47838235496): **SUCCESS, 52 passed (1.5m)**. The two-tab Service Worker update test passed in 1.2s.
+- Web Game Logic run [47838235526](https://github.com/Silence0926/remix-2048/actions/runs/47838235526): **SUCCESS**.
+- Cross-browser run [47838235821](https://github.com/Silence0926/remix-2048/actions/runs/47838235821): Chromium, Firefox and WebKit jobs all **SUCCESS**.
+- Browser screenshot artifact `16068905755` was inspected. The 375×812 mobile capture confirms the redesigned sugar-pearl tile and recessed cocoa board render without breaking the 4×4 layout. The 1280×720 capture confirms the desktop board / page composition renders. Stage captures 1–5 show the companion's milestone presentation; the final stage includes its crown and stronger aura.
+- Visual qualification: the preview still has a light illustrated background at early score stages, and the companion retains the same base creature silhouette across stages. v8 improves material cues and scale / aura progression, but it is not final visual sign-off. The 2048 ultimate tile still needs a dedicated rendered screenshot / in-game merge review; the standard acceptance suite does not itself demonstrate that event.
+- Isolated preview deployment [run 47646214394, attempt 7](https://github.com/Silence0926/remix-2048/actions/runs/47646214394): **SUCCESS**. Deployment log confirms Candy source checkout `8db6c7574399bca930add977020fd9c429557d12` and preview route `/candy-world-preview/`.
+- Preview URL: https://silence0926.github.io/remix-2048/candy-world-preview/
+- The deployment workflow assembles the review route separately from the root and `/legacy/` routes and applies the isolated Candy service-worker cache prefix. No production merge or release occurred.
+- User visual acceptance remains pending. PR #23 remains draft / unmerged.
