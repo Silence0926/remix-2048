@@ -355,3 +355,11 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - A second manual rerun of the same Browser Acceptance job was attempted as a repeatability check, but GitHub Actions cancelled that rerun during the test step (`run_attempt=2`). It is not counted as a pass or failure of the test itself.
 - The first execution remains a clean pass: 52/52 browser tests, including the two-tab Service Worker update case. The repeatability check is inconclusive; keep the historical flakiness item open until repeated independent runs pass.
 - Temporary validation PR #26 has been closed without merging. No code from it was merged; the lifecycle test commit remains on the implementation branch through PR #23.
+
+
+## Candy Atelier v6 — numeral and silhouette refinement — 2026-12-07
+
+- Screenshot review of v5 at 375px showed the value numeral was too small relative to its tile and the value-2 candy still read as an oversized rounded bubble.
+- CSS commit `0cbd218794f4338fbdac6e83ef7d44511bdfbd9e` (v6) increases numeral size / weight / contrast, tightens the value-2 gumdrop silhouette, and refines the wafer, taffy and crystal corner profiles.
+- v6 has not yet been browser-tested or deployed. The next required step is a fresh exact-commit browser run and isolated preview deployment, followed by screenshot review.
+- No production merge / release is authorized.
