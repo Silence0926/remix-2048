@@ -257,3 +257,15 @@ The first user preview was rejected as materially worse than the previous versio
 - Companion presentation scales its creature, orbit, lighting and shadow across the five score stages. The late-run environment shifts its ambient palette at stages 4 and 5.
 - All visual flourishes remain CSS-only and retain a reduced-motion override. Gameplay logic and persistence are not changed.
 - This is an implementation iteration, not final art acceptance. Exact-head browser / logic / cross-browser CI, preview deployment and rendered screenshot review are required before requesting visual sign-off.
+
+
+### v8 verification record
+
+- CSS implementation: `97f0d632481a235abaae291338f9b6bcb0c9bd61`.
+- Exact validation head: `8db6c7574399bca930add977020fd9c429557d12`.
+- Browser Acceptance: run `47838235496`, SUCCESS, 52 passed (1.5m).
+- Web Game Logic: run `47838235526`, SUCCESS.
+- Cross-browser: run `47838235821`, Chromium / Firefox / WebKit all SUCCESS.
+- Isolated preview deployment: run `47646214394`, attempt 7, SUCCESS; source checkout confirmed the exact validation head above.
+- Screenshot evidence: artifact `16068905755`, desktop 1280×720 and mobile 375×812. Mobile board / tile rendering and all five companion stage cards were reviewed.
+- Remaining visual gates: capture a genuine 2048 merge / high-tier board state; improve the early-stage environment beyond a mostly light pastel presentation; evolve the companion's silhouette more substantially instead of relying mainly on size, wings, crown and aura. User acceptance remains pending.
