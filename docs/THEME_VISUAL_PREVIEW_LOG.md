@@ -321,3 +321,17 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - Corrective commit `51b991af120161608bea5307fd65dd0b936e2563` (Candy Atelier v5): darkens and de-glosses empty wells; changes the value-2 silhouette toward a flattened gumdrop; gives 4 / 8 / 16 / 32 / 64 and crystal tiers more distinct silhouettes and surface patterns; preserves a separate 2048 prism silhouette.
 - v5 is not yet browser-tested. The GitHub connector's contents-API commit did not create a new PR workflow run for the v5 commit; no test result is claimed for it.
 - Next gates: deploy the latest branch head to isolated preview, run browser acceptance on the exact v5 code, inspect screenshots at mobile and desktop sizes, and resolve the existing Service Worker two-tab update flake. Production remains untouched; PR #23 remains draft and unmerged.
+
+
+## Candy Atelier v5 exact-commit validation and preview — 2026-12-07
+
+- Exact tested source commit: `44700755f917c45485ab5eeace9c0d39d4a1f67d` (includes Candy Atelier v5).
+- Validation was triggered through temporary draft PR #25, then collected and the temporary PR was closed after validation:
+  - [Browser Acceptance Tests run 47827999592](https://github.com/Silence0926/remix-2048/actions/runs/47827999592) — SUCCESS.
+  - [Web Game Logic Tests run 47827999524](https://github.com/Silence0926/remix-2048/actions/runs/47827999524) — SUCCESS.
+  - [Cross-browser Compatibility run 47827999426](https://github.com/Silence0926/remix-2048/actions/runs/47827999426) — Chromium, Firefox and WebKit all SUCCESS.
+- Browser artifact `16062438276` inspected. The mobile capture confirms empty wells are now darker and less glossy, so the occupied pieces are more legible. The value-2 tile still reads as a rounded gumdrop / domed candy; visual quality remains subject to user acceptance. Desktop capture still retains the pastel candy environment and companion layout.
+- Important test-quality qualification: the browser report includes a failed first attempt in `pwa-update-acceptance.spec.cjs` — the two-tab Service Worker update test timed out after 15 seconds while the controlled worker remained on v1 instead of v2. The workflow eventually concluded SUCCESS after retry, so this test is flaky and not yet robust. Track and fix the underlying fixture/update race before release.
+- Latest isolated preview deployment [run 47646214394, attempt 6](https://github.com/Silence0926/remix-2048/actions/runs/47646214394) completed SUCCESS and checked out branch head `44700755f917c45485ab5eeace9c0d39d4a1f67d`.
+- Preview URL: https://silence0926.github.io/remix-2048/candy-world-preview/
+- PR #25 was temporary validation-only and was closed after CI collection. Main implementation PR #23 remains draft / open / unmerged. Production is unchanged; no release is authorized.
