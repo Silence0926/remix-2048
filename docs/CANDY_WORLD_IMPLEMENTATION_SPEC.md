@@ -137,3 +137,13 @@ The first user preview was rejected as materially worse than the previous versio
 - The mascot redraw commit followed those runs; its final CI results must be checked separately.
 - Rendered visual quality has NOT been signed off. CSS improvements and passing logic tests do not prove the design is attractive.
 - User visual acceptance: PENDING. Production merge / release: NOT AUTHORIZED.
+
+
+## Scene and material hierarchy pass — 2026-12-07
+
+- Commit `774f87149e0f36560a8bfec34a32d880ca12264a` adds Candy Atelier v3 styling: a confectionery environment with layered lollipop forms, striped candy accents, restrained ambient gradients, deeper board tray shading, recessed empty wells, and stronger per-tier tile material separation. The 2048 prism has a dedicated opalescent face and inset facet line.
+- The automated browser report for the prior visual commit `d7eba134593596ed0bf27e9de6d13ac03f5dfb5a` was inspected. It showed the page still reading as a pastel dashboard with overly empty/soft board wells; that screenshot is the reason for this scene/material hierarchy pass. The prior commit's logic, browser and cross-browser workflows all passed, but those passes do not certify the new CSS commit.
+- A fresh CI run was not created for commit `774f871...` through the GitHub contents integration. The successful preview deployment below confirms site assembly and Pages deployment, not browser acceptance for this latest CSS.
+- Preview deployment: workflow run `47646214394`, attempt 2, SUCCESS. The deploy log confirms it checked out Candy branch commit `774f87149e0f36560a8bfec34a32d880ca12264a` and published the review route `https://silence0926.github.io/remix-2048/candy-world-preview/`.
+- The deployed route contains the Candy preview only; production root and `/legacy/` are copied unchanged from their existing source branches. Preview service-worker cache namespace remains isolated.
+- User visual acceptance: PENDING. Production merge / release: NOT AUTHORIZED.
