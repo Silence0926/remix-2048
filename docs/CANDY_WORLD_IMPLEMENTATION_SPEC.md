@@ -225,3 +225,13 @@ The first user preview was rejected as materially worse than the previous versio
 - The second manual rerun of the previous test workflow was cancelled and is documented as inconclusive; the exact v6 test run is a fresh successful run.
 - Preview URL remains `https://silence0926.github.io/remix-2048/candy-world-preview/`. Production root and `/legacy/` were assembled unchanged.
 - PR #23 remains draft / unmerged; no production merge or release is authorized.
+
+
+## Candy Atelier v7 — confectionery atelier art direction — 2026-12-07
+
+- CSS commit `b255e7d39f03d2b2c261910a10d5767e44f29376` changes the Candy theme's visual foundation rather than adding another layer of pastel decoration.
+- Palette shifts to warm confectioner's ivory, berry lacquer, toasted wafer and dark cocoa. The board becomes a deeper lacquered tray with recessed cocoa wells and a more substantial layered rim.
+- Value families now have stronger material separation: sugar pearl, toasted wafer, striped hard candy, fruit taffy, berry jelly, faceted sugar crystal, premium gold crystal and a distinct opalescent 2048 prism.
+- Companion panel, HUD, controls and action buttons are restyled to belong to the same confectionery atelier rather than the generic light dashboard.
+- This is a CSS-only visual change. It has not yet passed a fresh browser run, screenshot review or preview deployment. The exact source commit must be tested before it is shown as a verified update.
+- User visual acceptance remains pending. No production merge / release is authorized.
