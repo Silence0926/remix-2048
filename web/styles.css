@@ -1940,3 +1940,102 @@ html[data-theme="candy"] .cell[data-value="2048"] {
   html[data-theme="candy"] .scene-orb-one { opacity:.34; }
   html[data-theme="candy"] .scene-orb-two { opacity:.3; }
 }
+
+
+
+/* Candy Atelier v5 — fix the two defects visible in the v4 mobile capture:
+   empty wells are too glossy, and the first tile reads as a plain sphere.
+   Geometry and surface finish now carry the tier identity before color does. */
+html[data-theme="candy"] .cell[data-value="0"] {
+  border:1px solid rgba(255,231,240,.18);
+  border-radius:15px;
+  background:
+    linear-gradient(155deg,rgba(255,255,255,.035),rgba(67,24,52,.16)),
+    #a95f82;
+  box-shadow:
+    inset 0 5px 11px rgba(73,25,53,.32),
+    inset 0 -1px 0 rgba(255,255,255,.12);
+  transform:none;
+}
+html[data-theme="candy"] .cell[data-value="0"]::before,
+html[data-theme="candy"] .cell[data-value="0"]::after {
+  content:none!important;
+  display:none!important;
+}
+html[data-theme="candy"] .cell[data-value="2"] {
+  border-radius:46% 46% 38% 38% / 42% 42% 30% 30%;
+  border:2px solid rgba(255,255,255,.96);
+  background:
+    radial-gradient(circle at 24% 32%,rgba(255,255,255,.78) 0 1px,transparent 2px),
+    radial-gradient(circle at 72% 64%,rgba(255,255,255,.52) 0 1px,transparent 2px),
+    radial-gradient(ellipse at 27% 13%,#fff 0 4%,rgba(255,255,255,.48) 13%,transparent 32%),
+    radial-gradient(ellipse at 70% 88%,rgba(145,57,95,.3),transparent 55%),
+    linear-gradient(145deg,#fffefa 0%,#ffe9ed 46%,#e49ab8 100%);
+  background-size:19px 19px,27px 27px,auto,auto,auto;
+  box-shadow:
+    inset 0 4px 2px rgba(255,255,255,.99),
+    inset 0 -8px 11px rgba(157,68,109,.27),
+    0 3px 0 #bd7293,
+    0 8px 13px rgba(101,37,72,.3);
+}
+html[data-theme="candy"] .cell[data-value="4"] {
+  border-radius:23% 23% 28% 28%;
+  clip-path:none;
+  background:
+    repeating-linear-gradient(0deg,rgba(255,255,255,.16) 0 2px,transparent 2px 8px),
+    linear-gradient(90deg,rgba(255,255,255,.52),transparent 18% 82%,rgba(120,67,29,.18)),
+    linear-gradient(155deg,#fff0c6 0%,#eac17f 58%,#a96b3d 100%);
+  box-shadow:inset 0 4px 2px rgba(255,255,255,.92),inset 0 -7px 11px rgba(111,65,31,.28),0 4px 0 #98613a,0 9px 14px rgba(111,65,31,.26);
+}
+html[data-theme="candy"] .cell[data-value="8"] {
+  border-radius:18% 30% 18% 30%;
+  clip-path:none;
+  background:
+    repeating-linear-gradient(115deg,rgba(255,255,255,.24) 0 4px,rgba(151,67,36,.08) 4px 8px,transparent 8px 15px),
+    radial-gradient(ellipse at 28% 15%,rgba(255,255,255,.98) 0 5%,transparent 32%),
+    linear-gradient(145deg,#fff0bf 0%,#f9b65e 46%,#b85b3f 100%);
+}
+html[data-theme="candy"] .cell[data-value="16"] {
+  border-radius:36% 18% 36% 18% / 18% 36% 18% 36%;
+  clip-path:none;
+}
+html[data-theme="candy"] .cell[data-value="32"] {
+  border-radius:27% 18% 27% 18%;
+  clip-path:none;
+  background:
+    radial-gradient(circle at 22% 28%,rgba(255,255,255,.56) 0 1px,transparent 2px),
+    radial-gradient(circle at 72% 68%,rgba(255,255,255,.36) 0 1px,transparent 2px),
+    radial-gradient(ellipse at 25% 13%,#fff 0 5%,transparent 33%),
+    linear-gradient(145deg,#ffdce8 0%,#ec75a0 48%,#96305f 100%);
+  background-size:15px 15px,21px 21px,auto,auto;
+}
+html[data-theme="candy"] .cell[data-value="64"] {
+  border-radius:20%;
+  clip-path:polygon(50% 0,88% 12%,100% 50%,88% 88%,50% 100%,12% 88%,0 50%,12% 12%);
+}
+html[data-theme="candy"] .cell[data-value="128"],
+html[data-theme="candy"] .cell[data-value="256"],
+html[data-theme="candy"] .cell[data-value="512"] {
+  border-radius:20%;
+  clip-path:polygon(50% 0,88% 12%,100% 50%,88% 88%,50% 100%,12% 88%,0 50%,12% 12%);
+}
+html[data-theme="candy"] .cell[data-value="128"] {
+  background:conic-gradient(from 25deg at 50% 50%,#fff0ff,#dcb5f2,#8d65bd,#b5e4ed,#fff0ff);
+}
+html[data-theme="candy"] .cell[data-value="256"] {
+  background:conic-gradient(from 12deg at 50% 50%,#e9fbff,#9bd9ed,#467ba9,#d1f1f4,#e9fbff);
+}
+html[data-theme="candy"] .cell[data-value="512"] {
+  background:conic-gradient(from 35deg at 50% 50%,#f5eaff,#b59be9,#6250a9,#d7c8fa,#f5eaff);
+}
+html[data-theme="candy"] .cell[data-value="1024"] {
+  border-radius:18%;
+  clip-path:polygon(50% 0,88% 10%,100% 42%,88% 88%,50% 100%,12% 88%,0 42%,12% 10%);
+}
+html[data-theme="candy"] .cell[data-value="2048"] {
+  border-radius:15%;
+  clip-path:polygon(50% 0,84% 8%,100% 38%,92% 78%,50% 100%,8% 78%,0 38%,16% 8%);
+}
+@media(max-width:700px) {
+  html[data-theme="candy"] .cell[data-value="0"] { border-radius:12px; }
+}
