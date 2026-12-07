@@ -248,3 +248,12 @@ The first user preview was rejected as materially worse than the previous versio
 - Remaining visual work: the environment and mascot still lean strongly toward a soft illustrated pastel style; tile 2 still reads as a glossy rounded confection rather than a highly distinctive premium object. The user has not yet accepted v7; this is a better review candidate, not final art sign-off.
 - Preview URL: `https://silence0926.github.io/remix-2048/candy-world-preview/`. Main production root and `/legacy/` remain unchanged.
 - Temporary validation PR #27 was closed without merging. Main PR #23 remains draft / unmerged. No production merge / release is authorized.
+
+
+## Candy Atelier v8 — material identity and score-reactive evolution
+
+- The value-2 sugar pearl now has a sculpted shell silhouette, inset shell line, micro-sugar highlights and a deeper grounded bevel; it should read as a crafted confection rather than a generic sphere.
+- Values 4, 8, 16 and 32–64 use separate wafer, radial hard-candy, folded taffy and cut-jelly signatures. Crystal tiers use different cuts rather than a shared octagon; 1024 is the gold rarity tier and 2048 is a 16-point crown prism with an inset diamond facet.
+- Companion presentation scales its creature, orbit, lighting and shadow across the five score stages. The late-run environment shifts its ambient palette at stages 4 and 5.
+- All visual flourishes remain CSS-only and retain a reduced-motion override. Gameplay logic and persistence are not changed.
+- This is an implementation iteration, not final art acceptance. Exact-head browser / logic / cross-browser CI, preview deployment and rendered screenshot review are required before requesting visual sign-off.
