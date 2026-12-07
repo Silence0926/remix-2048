@@ -156,3 +156,12 @@ The first user preview was rejected as materially worse than the previous versio
 - Screenshot review at 1280×720 and 375×812 found the current composition still overly pastel: the large background lollipops compete with the playfield; empty board wells are too bright; the first occupied tile looks like a smooth bubble. This is a visual acceptance failure even though functional CI is green.
 - Corrective commit `a4c525e6bdd2209b75cc93a76a3fafaf5e5f4cc0` introduces Candy Atelier v4: lower background ornament prominence, stronger board/well contrast, and more distinctive per-value surface patterns and facets.
 - v4 has not yet been tested. Required next gates: fresh CI on the v4 commit, inspect new browser screenshots, fix the Service Worker test flake, and only then request user visual acceptance. No production merge/release is authorized.
+
+
+## v4 preview redeployment — 2026-12-07
+
+- Preview workflow run `47646214394`, rerun attempt 3, completed SUCCESS.
+- Deployment job `146650933636` checked out Candy branch head `50f8fa5e6dc229bbfe06df098afdcf96932eff53`, which includes the v4 CSS commit `a4c525e6bdd2209b75cc93a76a3fafaf5e5f4cc0` and its implementation / visual audit documentation.
+- Preview route redeployed: https://silence0926.github.io/remix-2048/candy-world-preview/
+- This confirms the deployment job completed against the latest branch head. It does not replace the missing v4 browser regression run or human visual acceptance.
+- PR #23 remains open / draft / unmerged; production merge and release remain unauthorized.
