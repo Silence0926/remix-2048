@@ -1399,3 +1399,39 @@ test("damaged canonical progress remains read-only and points to portable backup
   }));
   expect(copiesAfterRejectedImport).toEqual(canonicalCopies);
 });
+
+
+test("Candy World 2048 merge renders the ultimate crown prism on desktop and mobile", async ({ page }) => {
+  const nearVictory = [
+    [1024, 1024, 0, 0],
+    [2, 4, 8, 16],
+    [4, 8, 16, 32],
+    [8, 16, 32, 64]
+  ];
+  await restoreDeterministicRound(page, nearVictory);
+  await page.locator("#pauseBtn").click();
+  await page.keyboard.press("ArrowLeft");
+
+  const ultimate = page.locator('#board .cell[data-value="2048"]');
+  await expect(ultimate).toHaveCount(1);
+  await expect.poll(() => ultimate.evaluate((node) => getComputedStyle(node).clipPath)).not.toBe("none");
+  await expect.poll(() => ultimate.evaluate((node) => getComputedStyle(node).animationName)).toBe("candy-ultimate-crown");
+  await expect(page.locator(".board-stage")).toHaveClass(/candy-ultimate-burst/);
+  await test.info().attach("candy-world-2048-ultimate-desktop", {
+    body: await page.locator(".board-stage").screenshot({ animations: "disabled" }),
+    contentType: "image/png"
+  });
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(ultimate).toBeVisible();
+  const tileBox = await ultimate.boundingBox();
+  const boardBox = await page.locator("#board").boundingBox();
+  expect(tileBox).not.toBeNull();
+  expect(boardBox).not.toBeNull();
+  expect(tileBox.x).toBeGreaterThanOrEqual(boardBox.x);
+  expect(tileBox.x + tileBox.width).toBeLessThanOrEqual(boardBox.x + boardBox.width + 1);
+  await test.info().attach("candy-world-2048-ultimate-mobile", {
+    body: await page.locator(".board-stage").screenshot({ animations: "disabled" }),
+    contentType: "image/png"
+  });
+});
