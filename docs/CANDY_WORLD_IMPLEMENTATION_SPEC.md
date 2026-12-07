@@ -183,5 +183,5 @@ The first user preview was rejected as materially worse than the previous versio
 - Cross-browser run `47827999426`: Chromium, Firefox and WebKit all SUCCESS.
 - Visual review of the v5 mobile screenshot shows darker empty wells and improved tile separation. The value-2 object remains a rounded gumdrop, not yet accepted by the user.
 - The Browser Acceptance report records a failed first attempt in the two-tab Service Worker update test: the controlled worker remained on v1 after update() and timed out at 15 seconds. Overall workflow SUCCESS is due to retry; treat this as a flaky test requiring investigation, not a clean first-pass result.
-- v5 preview deployment run `47646214394`, attempt 6: SUCCESS; branch head `44700755f917c45485ab5eeace9c0d39d4a1f67d`.
+- v5 preview deployment run `47646214394`, attempt 4: SUCCESS; branch head `44700755f917c45485ab5eeace9c0d39d4a1f67d`.
 - PR #25 was a temporary draft PR solely to trigger CI for the exact v5 commit; it was closed after results were collected. PR #23 remains open/draft/unmerged.
