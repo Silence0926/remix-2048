@@ -437,3 +437,11 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - Screenshot artifact `16067638117` reviewed: the 560×561 board-stage capture shows the 2048 prism together with the pearl, wafer, radial hard candy, taffy, jelly and crystal tiers; the 375×812 mobile capture confirms the 4×4 board remains inside the viewport.
 - The test demonstrates the 2048 merge / ultimate presentation and layout bounds. It does not establish final aesthetic acceptance; the companion's base silhouette and early-stage pastel environment remain candidates for a further art pass.
 - PR #29 was closed without merging after evidence collection. PR #23 remains draft / unmerged.
+
+
+### Preview deployment retry qualification
+
+- The v8 application source was successfully deployed by run `47646214394`, attempt 7, with Candy checkout `8db6c7574399bca930add977020fd9c429557d12`. This is the deployed v8 CSS / application build currently available at the preview URL.
+- After the browser-only acceptance test and documentation commits, deployment attempts 8 and 9 assembled the site successfully and uploaded their Pages artifacts, but `actions/deploy-pages@v4` failed to retrieve artifact metadata. Both logs reported: “Fetching artifact metadata failed” and “No artifacts named ... were found for this workflow run.”
+- These are deployment-service / artifact-metadata failures after successful artifact upload, not application build or browser-test failures. The successful attempt-7 deployment remains the current preview. The later branch commits changed browser tests and documentation only; no application runtime files changed after the deployed v8 source.
+- Do not claim attempt 8 or 9 deployed. A future deployment retry is required only if the deployed source needs to advance beyond `8db6c7574399bca930add977020fd9c429557d12`.
