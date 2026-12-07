@@ -204,3 +204,11 @@ The first user preview was rejected as materially worse than the previous versio
 - A manual repeat execution was cancelled by GitHub Actions during the test step; it is inconclusive and is not counted as either pass or fail.
 - Therefore the test instrumentation has one clean passing execution, but repeated-run stability is not yet established.
 - Temporary validation PR #26 was closed without merging. Main implementation PR #23 remains draft / unmerged.
+
+
+## Candy Atelier v6 — numeral and silhouette refinement — 2026-12-07
+
+- Screenshot review of v5 at 375px showed the value numeral was too small relative to its tile and the value-2 candy still read as an oversized rounded bubble.
+- CSS commit `0cbd218794f4338fbdac6e83ef7d44511bdfbd9e` (v6) increases numeral size / weight / contrast, tightens the value-2 gumdrop silhouette, and refines the wafer, taffy and crystal corner profiles.
+- v6 has not yet been browser-tested or deployed. The next required step is a fresh exact-commit browser run and isolated preview deployment, followed by screenshot review.
+- No production merge / release is authorized.
