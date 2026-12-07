@@ -311,3 +311,13 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - Preview route redeployed: https://silence0926.github.io/remix-2048/candy-world-preview/
 - This confirms the deployment job completed against the latest branch head. It does not replace the missing v4 browser regression run or human visual acceptance.
 - PR #23 remains open / draft / unmerged; production merge and release remain unauthorized.
+
+
+## v4 screenshot findings and Candy Atelier v5 — 2026-12-07
+
+- Inspected the Playwright artifact `16062328744` from workflow run `47825515523`, tied to implementation commit `50f8fa5e6dc229bbfe06df098afdcf96932eff53`.
+- The report contains mobile screenshots and companion-stage captures. The 375px mobile gameplay screenshot still showed high-gloss empty wells competing with the occupied tiles; the value-2 tile read as a near-spherical pink bubble. Therefore v4 did not pass visual acceptance.
+- Workflow state for that exact commit: logic tests SUCCESS; Chromium, Firefox and WebKit compatibility jobs SUCCESS; full Browser Acceptance job CANCELLED (not PASS). The screenshot artifact exists despite cancellation.
+- Corrective commit `51b991af120161608bea5307fd65dd0b936e2563` (Candy Atelier v5): darkens and de-glosses empty wells; changes the value-2 silhouette toward a flattened gumdrop; gives 4 / 8 / 16 / 32 / 64 and crystal tiers more distinct silhouettes and surface patterns; preserves a separate 2048 prism silhouette.
+- v5 is not yet browser-tested. The GitHub connector's contents-API commit did not create a new PR workflow run for the v5 commit; no test result is claimed for it.
+- Next gates: deploy the latest branch head to isolated preview, run browser acceptance on the exact v5 code, inspect screenshots at mobile and desktop sizes, and resolve the existing Service Worker two-tab update flake. Production remains untouched; PR #23 remains draft and unmerged.
