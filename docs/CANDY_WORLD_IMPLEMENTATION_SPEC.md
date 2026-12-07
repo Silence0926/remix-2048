@@ -212,3 +212,16 @@ The first user preview was rejected as materially worse than the previous versio
 - CSS commit `0cbd218794f4338fbdac6e83ef7d44511bdfbd9e` (v6) increases numeral size / weight / contrast, tightens the value-2 gumdrop silhouette, and refines the wafer, taffy and crystal corner profiles.
 - v6 has not yet been browser-tested or deployed. The next required step is a fresh exact-commit browser run and isolated preview deployment, followed by screenshot review.
 - No production merge / release is authorized.
+
+
+## Candy Atelier v6 validation and preview — 2026-12-07
+
+- Exact implementation + documentation head tested: `d58442b46a07d7f45fdae23b275056f735b79359` (includes CSS v6 commit `0cbd218794f4338fbdac6e83ef7d44511bdfbd9e`).
+- [Browser Acceptance run 47830380774](https://github.com/Silence0926/remix-2048/actions/runs/47830380774) — SUCCESS; job log confirms **52 passed (1.0m)**, including the updated two-tab Service Worker update test passing in 1.2s.
+- [Web Game Logic run 47830380735](https://github.com/Silence0926/remix-2048/actions/runs/47830380735) — SUCCESS.
+- [Cross-browser run 47830380874](https://github.com/Silence0926/remix-2048/actions/runs/47830380874) — Chromium, Firefox and WebKit all SUCCESS.
+- Preview deployment [run 47646214394, attempt 5](https://github.com/Silence0926/remix-2048/actions/runs/47646214394) — SUCCESS; checkout log confirms Candy branch head `d58442b46a07d7f45fdae23b275056f735b79359`.
+- v6 screenshot review at 375px confirms the value numeral is more legible and the value-2 silhouette is less circular. However the overall scene still reads as a soft pastel UI with a fairly plain board; this remains an iterative visual build, not final visual acceptance.
+- The second manual rerun of the previous test workflow was cancelled and is documented as inconclusive; the exact v6 test run is a fresh successful run.
+- Preview URL remains `https://silence0926.github.io/remix-2048/candy-world-preview/`. Production root and `/legacy/` were assembled unchanged.
+- PR #23 remains draft / unmerged; no production merge or release is authorized.
