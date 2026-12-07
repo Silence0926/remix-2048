@@ -165,3 +165,11 @@ The first user preview was rejected as materially worse than the previous versio
 - Preview route redeployed: https://silence0926.github.io/remix-2048/candy-world-preview/
 - This confirms the deployment job completed against the latest branch head. It does not replace the missing v4 browser regression run or human visual acceptance.
 - PR #23 remains open / draft / unmerged; production merge and release remain unauthorized.
+
+
+## v5 correction from real mobile screenshot review — 2026-12-07
+
+- Review of browser artifact `16062328744` found the v4 mobile board still had overly glossy/high-contrast empty wells and a value-2 tile that read as a generic sphere.
+- Browser acceptance workflow run `47825515523` was CANCELLED; its artifact is useful for visual review but cannot be counted as a successful full browser test. Logic and Chromium/Firefox/WebKit smoke jobs passed on the same pre-v5 commit.
+- Candy Atelier v5 commit: `51b991af120161608bea5307fd65dd0b936e2563`. It recedes empty wells, changes the low-tier gumdrop geometry, and assigns more distinct silhouettes/material patterns to wafer, taffy, jelly and crystal tiers.
+- v5 remains unverified. Require a fresh exact-commit browser run and screenshot review before acceptance.
