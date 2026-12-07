@@ -280,3 +280,10 @@ The first user preview was rejected as materially worse than the previous versio
 - Web Game Logic run `47839285272`: SUCCESS.
 - Screenshot artifact `16067638117` includes the full tier board, desktop and mobile evidence. The 2048 tile and mobile layout were visually inspected.
 - Remaining sign-off items: improve the companion's underlying silhouette and early-stage world environment; visual acceptance by the user is still pending.
+
+
+### Preview deployment retry note
+
+- The application build containing v8 CSS was deployed successfully at run `47646214394`, attempt 7, from Candy source `8db6c7574399bca930add977020fd9c429557d12`.
+- Attempts 8 and 9 uploaded their Pages artifacts successfully but failed during `actions/deploy-pages@v4` artifact-metadata retrieval. They did not replace the current preview.
+- The subsequent branch changes were limited to browser acceptance tests and documentation; the runtime application content in the current preview remains the v8 build from attempt 7.
