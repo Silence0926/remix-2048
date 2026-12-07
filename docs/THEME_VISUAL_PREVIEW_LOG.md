@@ -335,3 +335,16 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - Latest isolated preview deployment [run 47646214394, attempt 4](https://github.com/Silence0926/remix-2048/actions/runs/47646214394) completed SUCCESS and checked out branch head `44700755f917c45485ab5eeace9c0d39d4a1f67d`.
 - Preview URL: https://silence0926.github.io/remix-2048/candy-world-preview/
 - PR #25 was temporary validation-only and was closed after CI collection. Main implementation PR #23 remains draft / open / unmerged. Production is unchanged; no release is authorized.
+
+
+## Service Worker lifecycle test correction — 2026-12-07
+
+- Root test gap located in `web/tests/browser/pwa-update-acceptance.spec.cjs`: the test invoked `registration.update()` and immediately polled the controller version without explicitly observing the registration's update lifecycle. That made the timeout diagnostically ambiguous.
+- Test-only correction commit: `87dee839871403eb4bd688e7b65578db6e34ea8d`. The test now registers an `updatefound` observer before calling `update()`, waits for the installing worker to reach `activated`, then separately verifies both existing tabs are controlled by v2 and that origin storage survives.
+- Exact-commit CI: [Browser Acceptance run 47829295317](https://github.com/Silence0926/remix-2048/actions/runs/47829295317) — first execution SUCCESS; job log reports **52 passed (1.1m)**, including the two-tab Service Worker update test passing in 1.2s.
+- [Web Game Logic run 47829295297](https://github.com/Silence0926/remix-2048/actions/runs/47829295297) — SUCCESS.
+- [Cross-browser run 47829295337](https://github.com/Silence0926/remix-2048/actions/runs/47829295337) — Chromium, Firefox and WebKit all SUCCESS.
+- A second Browser Acceptance execution of the same exact commit is running to check repeatability. One passing run is encouraging but does not yet prove the flake is eliminated.
+- The test change is on the Candy implementation branch; it does not alter the production Service Worker implementation.
+- Visual review of v5 mobile capture still shows the number glyph is undersized relative to the tile and the overall scene remains too pale / flat for final visual acceptance. Visual redesign is still required; no claim of finished art direction.
+- Temporary validation PR #26 is being used only to trigger CI and will be closed after the repeat run is collected. Main PR #23 remains draft / unmerged.
