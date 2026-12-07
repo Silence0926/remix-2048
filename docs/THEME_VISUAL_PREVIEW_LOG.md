@@ -302,3 +302,12 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - v4 is not yet browser-tested or visually accepted. Its commit must receive fresh CI and a fresh rendered screenshot review before calling the result improved.
 - Preview deployment URL remains `https://silence0926.github.io/remix-2048/candy-world-preview/`; the existing deployed preview currently predates v4 until a new deployment is confirmed.
 - PR #23 remains open, draft and unmerged. Production remains unchanged. No production merge or release is authorized.
+
+
+## v4 preview redeployment — 2026-12-07
+
+- Preview workflow run `47646214394`, rerun attempt 3, completed SUCCESS.
+- Deployment job `146650933636` checked out Candy branch head `50f8fa5e6dc229bbfe06df098afdcf96932eff53`, which includes the v4 CSS commit `a4c525e6bdd2209b75cc93a76a3fafaf5e5f4cc0` and its implementation / visual audit documentation.
+- Preview route redeployed: https://silence0926.github.io/remix-2048/candy-world-preview/
+- This confirms the deployment job completed against the latest branch head. It does not replace the missing v4 browser regression run or human visual acceptance.
+- PR #23 remains open / draft / unmerged; production merge and release remain unauthorized.
