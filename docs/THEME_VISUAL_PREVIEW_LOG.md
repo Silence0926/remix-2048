@@ -348,3 +348,10 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - The test change is on the Candy implementation branch; it does not alter the production Service Worker implementation.
 - Visual review of v5 mobile capture still shows the number glyph is undersized relative to the tile and the overall scene remains too pale / flat for final visual acceptance. Visual redesign is still required; no claim of finished art direction.
 - Temporary validation PR #26 is being used only to trigger CI and will be closed after the repeat run is collected. Main PR #23 remains draft / unmerged.
+
+
+### Repeat-run note
+
+- A second manual rerun of the same Browser Acceptance job was attempted as a repeatability check, but GitHub Actions cancelled that rerun during the test step (`run_attempt=2`). It is not counted as a pass or failure of the test itself.
+- The first execution remains a clean pass: 52/52 browser tests, including the two-tab Service Worker update case. The repeatability check is inconclusive; keep the historical flakiness item open until repeated independent runs pass.
+- Temporary validation PR #26 has been closed without merging. No code from it was merged; the lifecycle test commit remains on the implementation branch through PR #23.
