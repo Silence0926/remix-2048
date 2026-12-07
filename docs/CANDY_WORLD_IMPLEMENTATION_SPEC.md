@@ -114,3 +114,26 @@ Deliver a stable playable preview and show it to the user. Only after explicit v
 - Verify win / defeat / new-record sequences and reduced-motion behavior.
 - Review browser test artifacts and address any regressions; visual rendering of the theme has not yet been signed off.
 - No production merge or deployment is authorized by this progress entry.
+
+
+## Visual rebuild — 2026-12-07
+
+The first user preview was rejected as materially worse than the previous version. The response is to correct the visual foundation rather than add more feature effects.
+
+### Audit findings
+- The earlier Candy theme's generic theme selectors flattened tile faces into broad gradients shared by multiple values.
+- The later silhouette pass changed outlines but did not provide convincing material rendering: layered specular highlights, recessed shading, bevel/edge depth and grounded cast shadows.
+- The companion was a simple vector prototype with limited form language and facial detail.
+- Existing CI coverage validated game logic and layout behavior, not whether the art direction was visually successful.
+
+### Changes made on the implementation branch
+- Commit 628e88790f508015a08aaa757da23bde5f041929: Added a Candy Atelier material layer that overrides generic Candy tile fills with tier-specific highlight, body, shadow, edge and numeral treatments. Rebuilt the board as a layered candy tray with a raised rim and shallow perspective. Tile families progress from pearl / wafer to wrapped taffy, fruit jelly, hard-candy medallions, premium sugar crystal and an opalescent 2048 prism.
+- Commit 8b7e503a4b68b42ea3e85ec1f404362998e8df79: Replaced the simple mascot SVG with a more dimensional sugar-sprite illustration using layered body shading, a defined silhouette, tail, wings, candy markings, facial details and milestone accessories.
+
+### Verification status
+- Web Game Logic Tests: PASS — https://github.com/Silence0926/remix-2048/actions/runs/47759834070, triggered for the tile-material commit.
+- Browser Acceptance Tests: IN PROGRESS — https://github.com/Silence0926/remix-2048/actions/runs/47759834202, triggered for the tile-material commit.
+- Cross-browser Compatibility: IN PROGRESS — https://github.com/Silence0926/remix-2048/actions/runs/47759834129, triggered for the tile-material commit.
+- The mascot redraw commit followed those runs; its final CI results must be checked separately.
+- Rendered visual quality has NOT been signed off. CSS improvements and passing logic tests do not prove the design is attractive.
+- User visual acceptance: PENDING. Production merge / release: NOT AUTHORIZED.
