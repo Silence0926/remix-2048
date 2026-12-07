@@ -1549,3 +1549,257 @@ html[data-theme="candy"] .cell[data-value="2048"]:hover {
 @media(prefers-reduced-motion:reduce) {
   html[data-theme="candy"] .cell[data-value="2048"] { animation:none!important; }
 }
+
+
+/* Candy Atelier v3 — give the board a confectionery world, not a pastel dashboard. */
+html[data-theme="candy"] body {
+  background-color:#fff0e9;
+  background-image:
+    radial-gradient(ellipse at 50% 48%, rgba(255,255,255,.72) 0 22%, transparent 58%),
+    radial-gradient(ellipse at 8% 18%, rgba(255,185,207,.46), transparent 34%),
+    radial-gradient(ellipse at 94% 78%, rgba(255,207,157,.44), transparent 32%),
+    linear-gradient(132deg,#fff4ee 0%,#ffe2ed 42%,#fff0d9 100%);
+  background-attachment:fixed;
+}
+html[data-theme="candy"] .theme-scene {
+  opacity:1;
+  background:
+    radial-gradient(ellipse at 50% 100%,rgba(255,255,255,.22),transparent 54%),
+    radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.2),transparent 48%);
+}
+html[data-theme="candy"] .scene-orb-one {
+  width:clamp(150px,18vw,245px);
+  height:clamp(150px,18vw,245px);
+  top:8%;
+  right:max(-78px,calc((100vw - 1180px)/2));
+  border:12px solid rgba(255,255,255,.82);
+  background:
+    radial-gradient(circle at 50% 50%,#fff5d9 0 9%,#f4a2bd 10% 16%,transparent 17%),
+    conic-gradient(from -12deg,#f8a0b8 0 15deg,#fff0d5 15deg 30deg,#b8dfd1 30deg 45deg,#fff0d5 45deg 60deg,#c7b6ed 60deg 75deg,#fff0d5 75deg 90deg,#f8a0b8 90deg 105deg,#fff0d5 105deg 120deg,#b8dfd1 120deg 135deg,#fff0d5 135deg 150deg,#c7b6ed 150deg 165deg,#fff0d5 165deg 180deg,#f8a0b8 180deg 195deg,#fff0d5 195deg 210deg,#b8dfd1 210deg 225deg,#fff0d5 225deg 240deg,#c7b6ed 240deg 255deg,#fff0d5 255deg 270deg,#f8a0b8 270deg 285deg,#fff0d5 285deg 300deg,#b8dfd1 300deg 315deg,#fff0d5 315deg 330deg,#c7b6ed 330deg 345deg,#fff0d5 345deg 360deg);
+  box-shadow:inset 0 0 0 5px rgba(255,255,255,.48),0 16px 42px rgba(194,104,139,.2);
+  animation:candy-world-drift 18s ease-in-out infinite;
+}
+html[data-theme="candy"] .scene-orb-one::before {
+  content:"";
+  position:absolute;
+  inset:14%;
+  border:2px solid rgba(255,255,255,.45);
+  border-radius:50%;
+  box-shadow:inset 0 0 18px rgba(255,255,255,.38),0 0 20px rgba(255,255,255,.22);
+}
+html[data-theme="candy"] .scene-orb-two {
+  width:clamp(170px,22vw,285px);
+  height:clamp(170px,22vw,285px);
+  bottom:4%;
+  left:max(-110px,calc((100vw - 1160px)/2));
+  border:13px solid rgba(255,255,255,.7);
+  background:
+    radial-gradient(circle at 34% 28%,rgba(255,255,255,.96) 0 7%,rgba(255,255,255,.25) 14%,transparent 27%),
+    radial-gradient(circle at 50% 50%,#fff0cb 0 13%,#f6b0c7 14% 30%,#e77d9f 31% 57%,#bd6594 58% 100%);
+  box-shadow:inset 0 0 0 7px rgba(255,255,255,.25),0 18px 46px rgba(172,84,123,.18);
+  animation:candy-world-drift 22s ease-in-out infinite reverse;
+}
+html[data-theme="candy"] .scene-orb-two::after {
+  content:"";
+  position:absolute;
+  inset:23%;
+  border-radius:50%;
+  border:2px solid rgba(255,255,255,.58);
+  box-shadow:inset 0 0 16px rgba(255,255,255,.28);
+}
+html[data-theme="candy"] .scene-accent {
+  width:18px;height:76px;
+  border-radius:999px;
+  background:repeating-linear-gradient(135deg,#fff 0 7px,#f28eae 7px 14px);
+  border:2px solid rgba(255,255,255,.85);
+  box-shadow:0 5px 12px rgba(184,82,124,.2);
+}
+html[data-theme="candy"] .scene-accent-one { transform:rotate(24deg); }
+html[data-theme="candy"] .scene-accent-two { transform:rotate(-32deg); }
+@keyframes candy-world-drift {
+  0%,100% { transform:translate3d(0,0,0) rotate(-3deg); }
+  50% { transform:translate3d(0,-13px,0) rotate(3deg); }
+}
+
+/* Empty wells recede; occupied sweets become sculpted, tactile objects. */
+html[data-theme="candy"] .board {
+  background:
+    linear-gradient(145deg,rgba(255,255,255,.42),rgba(255,255,255,.06)),
+    linear-gradient(160deg,#eaaec6 0%,#d58aaa 54%,#bf7398 100%);
+  border:3px solid rgba(255,255,255,.96);
+  box-shadow:
+    inset 0 3px 0 rgba(255,255,255,.96),
+    inset 0 -8px 18px rgba(112,45,85,.18),
+    0 4px 0 #c67c9f,
+    0 11px 0 #aa6287,
+    0 22px 42px rgba(126,53,91,.22);
+}
+html[data-theme="candy"] .cell:not([data-value]),
+html[data-theme="candy"] .cell[data-value="0"] {
+  border:1px solid rgba(255,255,255,.44);
+  border-radius:18px;
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.3),transparent 72%),
+    linear-gradient(145deg,rgba(120,48,83,.09),rgba(255,255,255,.13));
+  box-shadow:inset 0 4px 9px rgba(112,45,82,.11),inset 0 -1px 0 rgba(255,255,255,.32);
+}
+html[data-theme="candy"] .cell[data-value] {
+  display:grid;
+  place-items:center;
+  min-width:0;
+  position:relative;
+  isolation:isolate;
+  overflow:visible;
+  font-size:clamp(1.18rem,3.5vw,2rem);
+  line-height:1;
+  letter-spacing:-.055em;
+  font-weight:800;
+  border:2px solid rgba(255,255,255,.9);
+  transform:translateY(-2px);
+  transition:transform .16s ease,filter .16s ease,box-shadow .16s ease;
+}
+html[data-theme="candy"] .cell[data-value]::before {
+  z-index:0;
+  inset:5% 9% auto;
+  height:30%;
+  border-radius:50%;
+  background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,0));
+  filter:blur(1px);
+  opacity:.88;
+}
+html[data-theme="candy"] .cell[data-value="2"] {
+  border-radius:48% 48% 44% 44% / 43% 43% 51% 51%;
+  background:
+    radial-gradient(ellipse at 27% 15%,#fff 0 4%,rgba(255,255,255,.52) 13%,transparent 31%),
+    radial-gradient(ellipse at 70% 82%,rgba(168,78,111,.24),transparent 55%),
+    linear-gradient(145deg,#fffefa 0%,#ffe8ed 48%,#e9a8c0 100%);
+  color:#80516b;
+  box-shadow:inset 0 4px 2px rgba(255,255,255,.98),inset 0 -7px 10px rgba(157,68,109,.22),0 3px 0 #cf86a5,0 8px 13px rgba(121,49,86,.23);
+}
+html[data-theme="candy"] .cell[data-value="4"] {
+  border-radius:25% 25% 30% 30%;
+  clip-path:none;
+  background:
+    linear-gradient(90deg,rgba(255,255,255,.55),transparent 23% 78%,rgba(142,83,39,.12)),
+    radial-gradient(ellipse at 25% 13%,#fff8df,transparent 38%),
+    linear-gradient(155deg,#fff0c6 0%,#eac17f 58%,#b87943 100%);
+  color:#70492d;
+  box-shadow:inset 0 4px 2px rgba(255,255,255,.9),inset 0 -7px 10px rgba(111,65,31,.25),0 4px 0 #a96e3b,0 9px 14px rgba(111,65,31,.23);
+}
+html[data-theme="candy"] .cell[data-value="8"] {
+  border-radius:20px;
+  clip-path:none;
+  background:
+    radial-gradient(ellipse at 28% 15%,rgba(255,255,255,.98) 0 5%,transparent 32%),
+    repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 3px,transparent 3px 10px),
+    linear-gradient(145deg,#fff0bf 0%,#f9b65e 46%,#c96c48 100%);
+  color:#75452d;
+  box-shadow:inset 0 4px 2px rgba(255,255,255,.92),inset 0 -8px 12px rgba(123,56,34,.25),0 4px 0 #b66542,0 9px 14px rgba(124,58,38,.22);
+}
+html[data-theme="candy"] .cell[data-value="16"] {
+  border-radius:32% 18% 32% 18% / 18% 32% 18% 32%;
+  background:
+    radial-gradient(ellipse at 26% 14%,rgba(255,255,255,.96) 0 5%,transparent 32%),
+    linear-gradient(135deg,rgba(255,255,255,.2),transparent 42%),
+    linear-gradient(145deg,#ffe0d4 0%,#f28b81 52%,#ad4d60 100%);
+  color:#fffaf5;
+  box-shadow:inset 0 4px 2px rgba(255,255,255,.92),inset 0 -8px 12px rgba(95,35,54,.3),0 4px 0 #a8495c,0 9px 15px rgba(122,49,71,.25);
+}
+html[data-theme="candy"] .cell[data-value="32"],
+html[data-theme="candy"] .cell[data-value="64"] {
+  border-radius:25%;
+  clip-path:none;
+  background:
+    radial-gradient(ellipse at 25% 14%,rgba(255,255,255,.96) 0 5%,transparent 33%),
+    radial-gradient(ellipse at 70% 85%,rgba(77,20,58,.3),transparent 58%),
+    linear-gradient(145deg,#ffdce8 0%,#ec75a0 48%,#9d356b 100%);
+  color:#fff;
+  box-shadow:inset 0 4px 2px rgba(255,255,255,.92),inset 0 -8px 12px rgba(70,17,51,.34),0 4px 0 #8f2f62,0 10px 16px rgba(99,27,70,.28);
+}
+html[data-theme="candy"] .cell[data-value="64"] {
+  background:
+    radial-gradient(ellipse at 24% 13%,rgba(255,255,255,.96) 0 5%,transparent 33%),
+    repeating-linear-gradient(45deg,rgba(255,255,255,.12) 0 2px,transparent 2px 8px),
+    linear-gradient(145deg,#ffd5e5 0%,#d44e88 50%,#79245e 100%);
+}
+html[data-theme="candy"] .cell[data-value="128"],
+html[data-theme="candy"] .cell[data-value="256"],
+html[data-theme="candy"] .cell[data-value="512"] {
+  border-radius:50%;
+  clip-path:none;
+  background:
+    radial-gradient(ellipse at 28% 14%,rgba(255,255,255,.98) 0 6%,transparent 35%),
+    conic-gradient(from 220deg at 50% 50%,#fff0ff,#d4b5f1,#8b6bc0,#b4e3ef,#fff0ff);
+  color:#4d3869;
+  box-shadow:inset 0 4px 2px rgba(255,255,255,.98),inset 0 -9px 14px rgba(65,38,104,.3),0 4px 0 #71549f,0 10px 18px rgba(70,49,111,.3);
+}
+html[data-theme="candy"] .cell[data-value="256"] {
+  background:
+    radial-gradient(ellipse at 28% 14%,rgba(255,255,255,.98) 0 6%,transparent 35%),
+    conic-gradient(from 40deg at 50% 50%,#e9fbff,#8bd5e8,#4c8bb5,#b6e6ed,#e9fbff);
+  color:#174666;
+}
+html[data-theme="candy"] .cell[data-value="512"] {
+  background:
+    radial-gradient(ellipse at 28% 14%,rgba(255,255,255,.98) 0 6%,transparent 35%),
+    conic-gradient(from 180deg at 50% 50%,#f8eaff,#bba0eb,#7254b3,#e5c4f5,#f8eaff);
+  color:#fff;
+}
+html[data-theme="candy"] .cell[data-value="1024"] {
+  border-radius:22%;
+  clip-path:none;
+  border:2px solid #fff8d8;
+  background:
+    radial-gradient(ellipse at 24% 12%,#fff 0 6%,transparent 34%),
+    linear-gradient(135deg,rgba(255,255,255,.28),transparent 36%),
+    conic-gradient(from 215deg,#fff3bd,#f0c65f,#a86b32,#f6d987,#fff3bd);
+  color:#65401d;
+  box-shadow:inset 0 5px 2px rgba(255,255,255,.98),inset 0 -10px 14px rgba(104,61,23,.3),0 4px 0 #98612f,0 0 20px rgba(241,192,96,.38),0 11px 19px rgba(109,67,32,.32);
+}
+html[data-theme="candy"] .cell[data-value="2048"] {
+  border-radius:24%;
+  clip-path:none;
+  border:3px solid rgba(255,255,255,.98);
+  background:
+    radial-gradient(ellipse at 23% 12%,#fff 0 7%,rgba(255,255,255,.55) 17%,transparent 36%),
+    conic-gradient(from 225deg,#f7d98b,#f4a7c1,#b5a7ee,#9fe1d4,#f7d98b);
+  color:#563b69;
+  box-shadow:inset 0 5px 2px rgba(255,255,255,1),inset 0 -10px 16px rgba(76,43,104,.3),0 0 0 3px rgba(255,255,255,.7),0 5px 0 #a96f9d,0 0 22px rgba(233,161,207,.65),0 12px 22px rgba(90,53,115,.34);
+  animation:candy-prism-breathe 3.2s ease-in-out infinite;
+}
+html[data-theme="candy"] .cell[data-value="2048"]::after {
+  content:"";
+  position:absolute;
+  z-index:1;
+  inset:10%;
+  border:1px solid rgba(255,255,255,.72);
+  border-radius:20%;
+  box-shadow:inset 0 0 12px rgba(255,255,255,.28);
+  pointer-events:none;
+}
+html[data-theme="candy"] .cell[data-value="1024"],
+html[data-theme="candy"] .cell[data-value="2048"] { font-size:clamp(1.05rem,3vw,1.7rem); }
+html[data-theme="candy"] .candy-companion {
+  background:
+    radial-gradient(ellipse at 15% 0%,rgba(255,255,255,.96),transparent 56%),
+    linear-gradient(145deg,#fffaf0 0%,#ffe4ed 58%,#f4c5d5 100%);
+  border:2px solid rgba(255,255,255,.96);
+  box-shadow:inset 0 2px 0 #fff,0 5px 0 #e7b2c7,0 13px 28px rgba(147,66,105,.16);
+}
+html[data-theme="candy"] .companion-orbit {
+  border-color:rgba(255,255,255,.8);
+  box-shadow:0 0 0 7px rgba(255,255,255,.2),0 0 25px rgba(240,144,184,.24);
+}
+html[data-theme="candy"] .companion-message,
+html[data-theme="candy"] #companionMessage {
+  color:#80536b;
+}
+@media(max-width:700px) {
+  html[data-theme="candy"] .scene-orb-one { top:5%;right:-90px; }
+  html[data-theme="candy"] .scene-orb-two { bottom:8%;left:-110px; }
+  html[data-theme="candy"] .cell[data-value] { font-size:clamp(1rem,5.4vw,1.55rem); }
+}
+@media(prefers-reduced-motion:reduce) {
+  html[data-theme="candy"] .scene-orb-one,
+  html[data-theme="candy"] .scene-orb-two { animation:none!important; }
+}
