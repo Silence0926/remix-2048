@@ -269,3 +269,14 @@ The first user preview was rejected as materially worse than the previous versio
 - Isolated preview deployment: run `47646214394`, attempt 7, SUCCESS; source checkout confirmed the exact validation head above.
 - Screenshot evidence: artifact `16068905755`, desktop 1280×720 and mobile 375×812. Mobile board / tile rendering and all five companion stage cards were reviewed.
 - Remaining visual gates: capture a genuine 2048 merge / high-tier board state; improve the early-stage environment beyond a mostly light pastel presentation; evolve the companion's silhouette more substantially instead of relying mainly on size, wings, crown and aura. User acceptance remains pending.
+
+
+### v8 ultimate-merge acceptance
+
+- Added test commit: `e2b6ffe01695825c0e278f575571b7e8abe656fb`.
+- The browser acceptance test creates a real 1024 + 1024 merge and checks the ultimate prism clip-path, crown animation, board ultimate-burst class and mobile board bounds.
+- Browser Acceptance run `47839296715`: SUCCESS, 53 passed (1.6m); new test passed in 2.2s.
+- Cross-browser run `47839285039`: Chromium / Firefox / WebKit all SUCCESS.
+- Web Game Logic run `47839285272`: SUCCESS.
+- Screenshot artifact `16067638117` includes the full tier board, desktop and mobile evidence. The 2048 tile and mobile layout were visually inspected.
+- Remaining sign-off items: improve the companion's underlying silhouette and early-stage world environment; visual acceptance by the user is still pending.
