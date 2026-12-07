@@ -235,3 +235,16 @@ The first user preview was rejected as materially worse than the previous versio
 - Companion panel, HUD, controls and action buttons are restyled to belong to the same confectionery atelier rather than the generic light dashboard.
 - This is a CSS-only visual change. It has not yet passed a fresh browser run, screenshot review or preview deployment. The exact source commit must be tested before it is shown as a verified update.
 - User visual acceptance remains pending. No production merge / release is authorized.
+
+
+## Candy Atelier v7 — exact-commit verification and preview — 2026-12-07
+
+- Exact tested implementation + documentation head: `c7b90fd7a90db5b92aef085478735225bdeb9c9d`.
+- [Browser Acceptance run 47832234086](https://github.com/Silence0926/remix-2048/actions/runs/47832234086) — SUCCESS; **52 passed (1.2m)**, including the two-tab Service Worker update test (1.2s).
+- [Web Game Logic run 47832234072](https://github.com/Silence0926/remix-2048/actions/runs/47832234072) — SUCCESS.
+- [Cross-browser run 47832234055](https://github.com/Silence0926/remix-2048/actions/runs/47832234055) — Chromium, Firefox and WebKit all SUCCESS.
+- Preview deployment [run 47646214394, attempt 6](https://github.com/Silence0926/remix-2048/actions/runs/47646214394) — SUCCESS; deployment checkout log confirms Candy source commit `c7b90fd7a90db5b92aef085478735225bdeb9c9d`.
+- Screenshot artifact `16064767697` reviewed at desktop and 375px mobile. The board now has a dark cocoa recess, a layered berry-lacquer tray, cream rim and stronger tile-value contrast. The new mobile capture shows substantially clearer board / empty-cell separation than v6.
+- Remaining visual work: the environment and mascot still lean strongly toward a soft illustrated pastel style; tile 2 still reads as a glossy rounded confection rather than a highly distinctive premium object. The user has not yet accepted v7; this is a better review candidate, not final art sign-off.
+- Preview URL: `https://silence0926.github.io/remix-2048/candy-world-preview/`. Main production root and `/legacy/` remain unchanged.
+- Temporary validation PR #27 was closed without merging. Main PR #23 remains draft / unmerged. No production merge / release is authorized.
