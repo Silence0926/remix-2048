@@ -425,3 +425,15 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - Preview URL: https://silence0926.github.io/remix-2048/candy-world-preview/
 - The deployment workflow assembles the review route separately from the root and `/legacy/` routes and applies the isolated Candy service-worker cache prefix. No production merge or release occurred.
 - User visual acceptance remains pending. PR #23 remains draft / unmerged.
+
+
+### v8 ultimate-merge browser acceptance addendum
+
+- Added browser test commit: `e2b6ffe01695825c0e278f575571b7e8abe656fb`.
+- The new test performs a real 1024 + 1024 keyboard merge into 2048, verifies the 2048 tile has a cut-prism clip path and the `candy-ultimate-crown` animation, verifies the board's `candy-ultimate-burst` feedback, and checks that the tile remains within the mobile board bounds.
+- [Browser Acceptance run 47839296715](https://github.com/Silence0926/remix-2048/actions/runs/47839296715): **SUCCESS, 53 passed (1.6m)**; the new ultimate-merge test passed in 2.2s.
+- [Cross-browser run 47839285039](https://github.com/Silence0926/remix-2048/actions/runs/47839285039): Chromium, Firefox and WebKit all **SUCCESS**.
+- [Web Game Logic run 47839285272](https://github.com/Silence0926/remix-2048/actions/runs/47839285272): **SUCCESS**.
+- Screenshot artifact `16067638117` reviewed: the 560×561 board-stage capture shows the 2048 prism together with the pearl, wafer, radial hard candy, taffy, jelly and crystal tiers; the 375×812 mobile capture confirms the 4×4 board remains inside the viewport.
+- The test demonstrates the 2048 merge / ultimate presentation and layout bounds. It does not establish final aesthetic acceptance; the companion's base silhouette and early-stage pastel environment remain candidates for a further art pass.
+- PR #29 was closed without merging after evidence collection. PR #23 remains draft / unmerged.
