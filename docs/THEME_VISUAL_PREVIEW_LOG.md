@@ -266,3 +266,13 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - **Cross-browser Compatibility:** PASS — [run 47644794618](https://github.com/Silence0926/remix-2048/actions/runs/47644794618)
 - **Artifact-only workflow:** PASS — [run 47644981573](https://github.com/Silence0926/remix-2048/actions/runs/47644981573), on main commit `6998f5bf`. This verifies static-site assembly and artifact upload, not hosted playability.
 - **Production impact:** No Pages deployment was performed by the corrected preview workflow. Production deployment workflow was not changed.
+
+
+## Candy World visual rebuild — 2026-12-07
+
+- Reason: User rejected the hosted preview as worse than the previous version and clarified that the delivered work had not met the accepted visual requirements. This is treated as a delivery-quality failure, not as excessive user scope.
+- Audit: Generic Candy theme gradients overrode tier-specific material identity; the previous silhouette pass mainly changed outlines; the companion remained a simple vector prototype. Automated tests had not measured visual quality.
+- Tile + board rebuild: https://github.com/Silence0926/remix-2048/commit/628e88790f508015a08aaa757da23bde5f041929 adds tier-specific layered candy materials (specular highlight, shaded body, recessed edge and cast shadow), a raised tray rim and shallow board perspective. The 2048 tile receives a separate opalescent prism treatment.
+- Companion redraw: https://github.com/Silence0926/remix-2048/commit/8b7e503a4b68b42ea3e85ec1f404362998e8df79 replaces the basic blob mascot with a more dimensional sugar-sprite SVG and retains the existing score-stage accessory hooks.
+- Automated status: Logic tests passed for the tile-material commit (run 47759834070). Browser acceptance (47759834202) and cross-browser compatibility (47759834129) were still running when this record was written. The later mascot commit still requires its own CI confirmation.
+- Acceptance: Actual rendered desktop/mobile review and user visual acceptance remain pending. No production merge or release is authorized.
