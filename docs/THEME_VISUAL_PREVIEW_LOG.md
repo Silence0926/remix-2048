@@ -287,3 +287,18 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - Preview URL: https://silence0926.github.io/remix-2048/candy-world-preview/
 - Root production and `/legacy/` are preserved by the deployment assembly. Candy preview service-worker cache prefix remains isolated.
 - Latest CSS commit still needs a fresh browser run and human visual inspection. User acceptance remains PENDING; no production merge/release is authorized.
+
+
+## Browser-evidence correction and Candy Atelier v4 — 2026-12-07
+
+- Latest implementation PR head before v4: `351398c2acb19cbfafb0b8a5ab40641d5c476fb4`.
+- Fresh workflow runs for that exact PR head all completed successfully:
+  - [Browser Acceptance Tests run 47802079333](https://github.com/Silence0926/remix-2048/actions/runs/47802079333)
+  - [Web Game Logic Tests run 47802078253](https://github.com/Silence0926/remix-2048/actions/runs/47802078253)
+  - [Cross-browser Compatibility run 47802078441](https://github.com/Silence0926/remix-2048/actions/runs/47802078441), with Chromium, Firefox and WebKit jobs all successful.
+- Important qualification: the browser report artifact `16050683642` contains a failed attempt for the real Service Worker two-tab update test. The failure timed out waiting for the active worker to advance from version 1 to version 2. The workflow's final conclusion is success, but the report exposes a retry/flakiness signal; this must be investigated and not hidden behind the green status.
+- Rendered screenshot review of that exact PR head confirmed that the visual target was still not met: background candy ornaments competed with the board, empty wells remained too bright and dominant, and the occupied tile read as a smooth pastel bubble rather than a clearly tactile confection. Automated success does not override this visual finding.
+- New corrective CSS commit: `a4c525e6bdd2209b75cc93a76a3fafaf5e5f4cc0` (Candy Atelier v4). It reduces the size/opacity of background ornaments, strengthens the board tray hierarchy, makes empty wells recede, and adds value-specific material patterning for pearl, wafer, taffy, jelly, sugar crystal and 2048 prism tiers.
+- v4 is not yet browser-tested or visually accepted. Its commit must receive fresh CI and a fresh rendered screenshot review before calling the result improved.
+- Preview deployment URL remains `https://silence0926.github.io/remix-2048/candy-world-preview/`; the existing deployed preview currently predates v4 until a new deployment is confirmed.
+- PR #23 remains open, draft and unmerged. Production remains unchanged. No production merge or release is authorized.
