@@ -196,3 +196,11 @@ The first user preview was rejected as materially worse than the previous versio
 - A second browser acceptance execution of the same commit is running for repeatability. Do not yet declare the intermittent issue permanently resolved.
 - This is test-fixture instrumentation, not a modification to production Service Worker behavior.
 - Visual review still identifies undersized tile numerals and an overly pale / flat Candy scene; final visual acceptance remains outstanding.
+
+
+### Repeat-run qualification
+
+- First exact-commit Browser Acceptance execution passed 52/52 tests, including the updated two-tab Service Worker update test.
+- A manual repeat execution was cancelled by GitHub Actions during the test step; it is inconclusive and is not counted as either pass or fail.
+- Therefore the test instrumentation has one clean passing execution, but repeated-run stability is not yet established.
+- Temporary validation PR #26 was closed without merging. Main implementation PR #23 remains draft / unmerged.
