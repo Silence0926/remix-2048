@@ -185,3 +185,14 @@ The first user preview was rejected as materially worse than the previous versio
 - The Browser Acceptance report records a failed first attempt in the two-tab Service Worker update test: the controlled worker remained on v1 after update() and timed out at 15 seconds. Overall workflow SUCCESS is due to retry; treat this as a flaky test requiring investigation, not a clean first-pass result.
 - v5 preview deployment run `47646214394`, attempt 4: SUCCESS; branch head `44700755f917c45485ab5eeace9c0d39d4a1f67d`.
 - PR #25 was a temporary draft PR solely to trigger CI for the exact v5 commit; it was closed after results were collected. PR #23 remains open/draft/unmerged.
+
+
+## Service Worker test lifecycle instrumentation — 2026-12-07
+
+- Commit `87dee839871403eb4bd688e7b65578db6e34ea8d` changes only the browser acceptance fixture: explicitly observe `updatefound`, wait for the new worker to become `activated`, and then verify controller takeover in both tabs and localStorage preservation.
+- Browser Acceptance exact-commit run `47829295317`: SUCCESS on first execution, **52 passed (1.1m)**; the formerly flaky two-tab Service Worker test passed in 1.2s.
+- Logic tests run `47829295297`: SUCCESS.
+- Chromium / Firefox / WebKit compatibility run `47829295337`: all SUCCESS.
+- A second browser acceptance execution of the same commit is running for repeatability. Do not yet declare the intermittent issue permanently resolved.
+- This is test-fixture instrumentation, not a modification to production Service Worker behavior.
+- Visual review still identifies undersized tile numerals and an overly pale / flat Candy scene; final visual acceptance remains outstanding.
