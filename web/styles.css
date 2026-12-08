@@ -2515,3 +2515,62 @@ html[data-theme="candy"][data-candy-stage="5"] body {
   html[data-theme="candy"] .candy-companion[data-stage] .companion-creature,
   html[data-theme="candy"] .candy-companion[data-stage] .companion-orbit { transition:none!important; }
 }
+
+
+/* Candy World v9 — evolution is a silhouette change, not only a scale filter. */
+html[data-theme="candy"] .mascot-evolution > g {
+  opacity:0;
+  transform-box:fill-box;
+  transform-origin:center;
+  transition:opacity .42s ease,transform .52s cubic-bezier(.2,.8,.2,1);
+}
+html[data-theme="candy"] .evolution-jelly { transform:scale(.72); }
+html[data-theme="candy"] .evolution-bonbon { transform:scale(.7) rotate(-5deg); }
+html[data-theme="candy"] .evolution-guardian { transform:scale(.62) translateY(8px); }
+html[data-theme="candy"] .evolution-prism { transform:scale(.58) translateY(7px); }
+html[data-theme="candy"] .candy-companion[data-stage="2"] .evolution-jelly,
+html[data-theme="candy"] .candy-companion[data-stage="3"] .evolution-jelly,
+html[data-theme="candy"] .candy-companion[data-stage="4"] .evolution-jelly,
+html[data-theme="candy"] .candy-companion[data-stage="5"] .evolution-jelly {
+  opacity:1; transform:scale(1);
+}
+html[data-theme="candy"] .candy-companion[data-stage="3"] .evolution-bonbon,
+html[data-theme="candy"] .candy-companion[data-stage="4"] .evolution-bonbon,
+html[data-theme="candy"] .candy-companion[data-stage="5"] .evolution-bonbon {
+  opacity:1; transform:scale(1) rotate(0);
+}
+html[data-theme="candy"] .candy-companion[data-stage="4"] .evolution-guardian,
+html[data-theme="candy"] .candy-companion[data-stage="5"] .evolution-guardian {
+  opacity:1; transform:scale(1) translateY(0);
+}
+html[data-theme="candy"] .candy-companion[data-stage="5"] .evolution-prism {
+  opacity:1; transform:scale(1) translateY(0);
+}
+html[data-theme="candy"] .candy-companion[data-stage="4"] .mascot-body,
+html[data-theme="candy"] .candy-companion[data-stage="5"] .mascot-body { filter:saturate(1.12); }
+html[data-theme="candy"] .candy-companion[data-stage="5"] .mascot-evolution {
+  filter:drop-shadow(0 0 4px rgba(255,225,151,.8));
+}
+html[data-theme="candy"][data-candy-stage="1"] body {
+  background-image:
+    radial-gradient(ellipse at 50% 18%,rgba(255,246,224,.76),transparent 36%),
+    radial-gradient(ellipse at 8% 82%,rgba(180,87,119,.22),transparent 36%),
+    linear-gradient(135deg,#f1dfd1 0%,#dfb7b4 52%,#c98f9e 100%);
+}
+html[data-theme="candy"][data-candy-stage="2"] body {
+  background-image:
+    radial-gradient(ellipse at 52% 20%,rgba(255,240,217,.72),transparent 34%),
+    radial-gradient(ellipse at 5% 78%,rgba(181,75,119,.28),transparent 38%),
+    radial-gradient(ellipse at 95% 12%,rgba(142,113,179,.22),transparent 34%),
+    linear-gradient(135deg,#ead4c6 0%,#d49aaa 50%,#a98bad 100%);
+}
+html[data-theme="candy"][data-candy-stage="3"] body {
+  background-image:
+    radial-gradient(ellipse at 50% 16%,rgba(255,243,207,.78),transparent 32%),
+    radial-gradient(ellipse at 8% 80%,rgba(176,91,118,.24),transparent 36%),
+    radial-gradient(ellipse at 92% 72%,rgba(76,155,142,.24),transparent 34%),
+    linear-gradient(135deg,#eddec0 0%,#c8b5bd 48%,#9abeb1 100%);
+}
+@media(prefers-reduced-motion:reduce) {
+  html[data-theme="candy"] .mascot-evolution > g { transition:none!important; }
+}
