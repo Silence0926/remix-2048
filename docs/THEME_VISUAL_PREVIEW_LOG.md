@@ -445,3 +445,17 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - After the browser-only acceptance test and documentation commits, deployment attempts 8 and 9 assembled the site successfully and uploaded their Pages artifacts, but `actions/deploy-pages@v4` failed to retrieve artifact metadata. Both logs reported: “Fetching artifact metadata failed” and “No artifacts named ... were found for this workflow run.”
 - These are deployment-service / artifact-metadata failures after successful artifact upload, not application build or browser-test failures. The successful attempt-7 deployment remains the current preview. The later branch commits changed browser tests and documentation only; no application runtime files changed after the deployed v8 source.
 - Do not claim attempt 8 or 9 deployed. A future deployment retry is required only if the deployed source needs to advance beyond `8db6c7574399bca930add977020fd9c429557d12`.
+
+
+### v9 — Candy Kingdom companion evolution and environment pass
+
+- Branch: `work/candy-kingdom-evolution-v9`; based on v8 PR head `478fbbb4053fd529b1f26d8a387b8bf24159cd23`.
+- Reworked the companion's milestone evolution as layered SVG silhouette additions instead of relying only on scale, hue and accessories:
+  - Stage 1: original small gumdrop sprout.
+  - Stage 2: jelly side-fins and mint candy details.
+  - Stage 3: bonbon shoulder/frill silhouette and radial candy accents.
+  - Stage 4: guardian fins plus visible lower sugar-armor / feet shapes.
+  - Stage 5: expanded prism mantle and faceted crest.
+- Added score-reactive environment palettes for stages 1–3; stages 4–5 retain their established late-game palettes. Board remains the focal point; the environmental changes are page-level gradients rather than high-frequency animated decoration.
+- Added reduced-motion handling for the new SVG evolution transitions.
+- This is an implementation pass, not a final visual acceptance. It must pass browser / logic / cross-browser checks and be inspected in stage screenshots before being described as complete.
