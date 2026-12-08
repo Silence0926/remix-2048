@@ -2574,3 +2574,26 @@ html[data-theme="candy"][data-candy-stage="3"] body {
 @media(prefers-reduced-motion:reduce) {
   html[data-theme="candy"] .mascot-evolution > g { transition:none!important; }
 }
+
+/* Candy World v10 — milestone forms extend beyond the base creature silhouette. */
+html[data-theme="candy"] .mascot-form-evolution > g {
+  opacity:0; transform-box:fill-box; transform-origin:center;
+  transition:opacity .38s ease,transform .48s cubic-bezier(.2,.85,.2,1);
+}
+html[data-theme="candy"] .form-jelly { transform:scale(.72); }
+html[data-theme="candy"] .form-bonbon { transform:scale(.68) rotate(-4deg); }
+html[data-theme="candy"] .form-guardian { transform:scale(.62) translateY(7px); }
+html[data-theme="candy"] .form-prism { transform:scale(.56) translateY(8px); }
+html[data-theme="candy"] .candy-companion[data-stage="2"] .form-jelly,
+html[data-theme="candy"] .candy-companion[data-stage="3"] .form-jelly,
+html[data-theme="candy"] .candy-companion[data-stage="4"] .form-jelly,
+html[data-theme="candy"] .candy-companion[data-stage="5"] .form-jelly { opacity:1;transform:scale(1); }
+html[data-theme="candy"] .candy-companion[data-stage="3"] .form-bonbon,
+html[data-theme="candy"] .candy-companion[data-stage="4"] .form-bonbon,
+html[data-theme="candy"] .candy-companion[data-stage="5"] .form-bonbon { opacity:1;transform:scale(1) rotate(0); }
+html[data-theme="candy"] .candy-companion[data-stage="4"] .form-guardian,
+html[data-theme="candy"] .candy-companion[data-stage="5"] .form-guardian { opacity:1;transform:scale(1) translateY(0); }
+html[data-theme="candy"] .candy-companion[data-stage="5"] .form-prism { opacity:1;transform:scale(1) translateY(0);filter:drop-shadow(0 0 3px rgba(255,231,156,.85)); }
+@media(prefers-reduced-motion:reduce) {
+  html[data-theme="candy"] .mascot-form-evolution > g { transition:none!important; }
+}
