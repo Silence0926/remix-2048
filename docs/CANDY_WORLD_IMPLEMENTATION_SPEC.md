@@ -287,3 +287,11 @@ The first user preview was rejected as materially worse than the previous versio
 - The application build containing v8 CSS was deployed successfully at run `47646214394`, attempt 7, from Candy source `8db6c7574399bca930add977020fd9c429557d12`.
 - Attempts 8 and 9 uploaded their Pages artifacts successfully but failed during `actions/deploy-pages@v4` artifact-metadata retrieval. They did not replace the current preview.
 - The subsequent branch changes were limited to browser acceptance tests and documentation; the runtime application content in the current preview remains the v8 build from attempt 7.
+
+
+### v9 companion and world progression
+
+- Companion stage progression now adds distinct SVG silhouette structures at stages 2–5: jelly fins, bonbon shoulder/frill forms, guardian fins/feet and a prism mantle / crest. The original face remains recognizable as the same companion while its body outline changes materially.
+- Stage 1–3 receive separate Candy Kingdom environmental palettes; stage 4–5 retain the established late-game palette treatment.
+- New SVG transitions honor `prefers-reduced-motion`.
+- Validation pending: inspect all five stages at desktop and mobile sizes; confirm no clipping, overlap or board contrast regression; run gameplay, browser acceptance and cross-browser suites.
