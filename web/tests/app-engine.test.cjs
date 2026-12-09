@@ -609,7 +609,7 @@ test("a stale move-animation callback cannot unlock a restarted round", () => {
   let finishAnimation;
   sandbox.window.matchMedia = () => ({ matches: false });
   sandbox.window.setTimeout = (callback, delay) => {
-    assert.equal(delay, 230);
+    assert.equal(delay, 260);
     finishAnimation = callback;
     return 1;
   };
@@ -886,7 +886,7 @@ test("tool, undo and pause controls are disabled while an animation is active", 
 test("move animation refreshes control availability at start and completion", () => {
   let finishAnimation;
   sandbox.window.matchMedia = () => ({ matches: false });
-  sandbox.window.setTimeout = (callback, delay) => { assert.equal(delay, 230); finishAnimation = callback; return 1; };
+  sandbox.window.setTimeout = (callback, delay) => { assert.equal(delay, 260); finishAnimation = callback; return 1; };
   const game = makeStatefulGame([[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
   const node = { classList: { add() {}, remove() {} }, get offsetWidth() { return 1; } };
   game.getCellNode = () => node;
@@ -5386,4 +5386,62 @@ test("Phase 92: legacy migration, explicit import, and a later completion keep r
   assert.equal(backup.revision, 2);
   assert.equal(primary.data.stats.games, 21);
   assert.equal(primary.data.completedRoundIds.includes("phase92-after-import"), true);
+});
+
+
+test("Candy World companion advances through five current-run score stages", () => {
+  const originalDocument = sandbox.document;
+  const panel = { dataset: {}, setAttribute() {}, classList: { add() {}, remove() {} } };
+  const name = { textContent: "" };
+  const message = { textContent: "" };
+  const label = { textContent: "" };
+  const progress = { style: { width: "" } };
+  const elements = {
+    candyCompanion: panel,
+    companionCreature: panel,
+    companionName: name,
+    companionMessage: message,
+    companionStage: label,
+    companionProgress: progress
+  };
+  sandbox.document = {
+    documentElement: { dataset: { theme: "candy" } },
+    getElementById(id) { return elements[id] || null; }
+  };
+  try {
+    const game = Object.create(Game.prototype);
+    for (const [score, expectedName, expectedStage, stageNumber] of [
+      [0, "Gumdrop", "Stage 1 · Sweet Sprout", 1],
+      [256, "Jellybean", "Stage 2 · Jelly Buddy", 2],
+      [1024, "Bonbon", "Stage 3 · Candy Hopper", 3],
+      [4096, "Lolli", "Stage 4 · Sugar Guardian", 4],
+      [12000, "Prism", "Stage 5 · Legendary Sweet Spirit", 5]
+    ]) {
+      game.score = score;
+      game.renderCandyWorld();
+      assert.equal(name.textContent, expectedName);
+      assert.equal(label.textContent, expectedStage);
+      assert.equal(panel.dataset.stage, String(stageNumber));
+    }
+    assert.equal(progress.style.width, "100%");
+  } finally {
+    sandbox.document = originalDocument;
+  }
+});
+
+test("Candy World companion does not update while another theme is active", () => {
+  const originalDocument = sandbox.document;
+  const panel = { dataset: {}, setAttribute() {} };
+  sandbox.document = {
+    documentElement: { dataset: { theme: "ocean" } },
+    getElementById() { return panel; }
+  };
+  try {
+    const game = Object.create(Game.prototype);
+    game.score = 12000;
+    game.renderCandyWorld();
+    assert.deepEqual(Object.keys(panel.dataset), []);
+  } finally {
+    sandbox.document = originalDocument;
+  }
 });
