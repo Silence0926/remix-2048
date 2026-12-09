@@ -79,11 +79,46 @@ test("a real browser-managed Service Worker update takes over two tabs and prese
     await expect.poll(() => controlledWorkerVersion(secondTab)).toBe(1);
 
     fixture.setVersion(2);
-    // A single update check is origin-wide for this registration. Triggering
-    // duplicate concurrent checks from both tabs adds a race without improving
-    // coverage; both controlled clients are still verified below.
-    await firstTab.evaluate(async () => { await window.phase76Registration.update(); });
+    // Observe the browser-managed update lifecycle explicitly. update() only
+    // starts/checks an update; it is not itself a guarantee that the new worker
+    // has installed, activated, or taken control of existing clients.
+    await firstTab.evaluate(async () => {
+      const registration = window.phase76Registration;
+      const installingWorker = new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error("Timed out waiting for Service Worker updatefound")), 10000);
+        const onUpdateFound = () => {
+          clearTimeout(timeout);
+          const worker = registration.installing;
+          if (!worker) {
+            reject(new Error("updatefound fired without an installing worker"));
+            return;
+          }
+          resolve(worker);
+        };
+        registration.addEventListener("updatefound", onUpdateFound, { once: true });
+      });
 
+      await registration.update();
+      const worker = await installingWorker;
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error("New Service Worker did not activate within 10 seconds")), 10000);
+        const onStateChange = () => {
+          if (worker.state === "activated") {
+            clearTimeout(timeout);
+            resolve();
+          } else if (worker.state === "redundant") {
+            clearTimeout(timeout);
+            reject(new Error("New Service Worker became redundant before activation"));
+          }
+        };
+        worker.addEventListener("statechange", onStateChange);
+        onStateChange();
+      });
+    });
+
+    // Activation with clients.claim() must take over both already-open tabs.
+    // Polling the controller is intentionally separate from waiting for the
+    // registration's active worker: it verifies the actual client takeover.
     await expect.poll(() => controlledWorkerVersion(firstTab), { timeout: 15000 }).toBe(2);
     await expect.poll(() => controlledWorkerVersion(secondTab), { timeout: 15000 }).toBe(2);
 
