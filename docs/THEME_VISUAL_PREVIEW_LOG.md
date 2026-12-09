@@ -459,3 +459,17 @@ Do not merge into `main`, replace the production theme, or begin the next theme'
 - Added score-reactive environment palettes for stages 1–3; stages 4–5 retain their established late-game palettes. Board remains the focal point; the environmental changes are page-level gradients rather than high-frequency animated decoration.
 - Added reduced-motion handling for the new SVG evolution transitions.
 - This is an implementation pass, not a final visual acceptance. It must pass browser / logic / cross-browser checks and be inspected in stage screenshots before being described as complete.
+
+## Candy World v10 — companion silhouette evolution and verification — 2026-12-09
+
+- **Implementation branch:** `work/candy-kingdom-evolution-v10`; review PR [#31](https://github.com/Silence0926/remix-2048/pull/31), still draft / unmerged.
+- **Validated implementation head before this documentation update:** `742e5ddebf2e67a1a834d0f449f9a998ad729e96`.
+- **Companion evolution:** stage 1 retains the base Gumdrop form; stage 2 adds prominent jelly fins; stage 3 expands the bonbon frills; stage 4 adds a wider guardian silhouette with lower armor / feet; stage 5 adds the large prism mantle, crest and facets. These are structural silhouette changes, not only scale or recolor changes.
+- The stage selector remains score-driven through `renderCandyWorld()`; the panel and document stage attributes drive the CSS reveal rules. Existing stage thresholds remain Gumdrop (0), Jellybean (256), Bonbon (1024), Lolli (4096), Prism (12000).
+- New evolution transitions honor `prefers-reduced-motion`. No gameplay rules, scoring, persistence or input behavior were intentionally changed.
+- **Web Game Logic:** PASS — run [48090420507](https://github.com/Silence0926/remix-2048/actions/runs/48090420507).
+- **Browser Acceptance:** PASS — run [48090420655](https://github.com/Silence0926/remix-2048/actions/runs/48090420655).
+- **Cross-browser:** PASS — run [48090420444](https://github.com/Silence0926/remix-2048/actions/runs/48090420444); Chromium, Firefox and WebKit all completed successfully. Firefox passed after its cancelled job was rerun.
+- **Screenshot evidence:** Browser Acceptance artifact `16181526407`; desktop and mobile captures plus five stage portraits were inspected. The portraits show a progressively broader and more elaborate companion silhouette. Some auxiliary banner captures include the session-restore prompt; the five stage portrait captures remain usable for silhouette comparison.
+- **Visual qualification:** v10 materially improves the companion's evolution readability compared with v9. It does not establish final art acceptance. Tile-material quality, full scene polish, companion animation behavior in a live session, and physical-device review remain separate acceptance gates.
+- **Preview / production:** This v10 head has not yet been deployed by this record. Production root and `/legacy/` remain unchanged. No merge or production release is authorized.
