@@ -69,7 +69,32 @@ Other existing CI evidence for the implementation head:
 - Logic tests: run `48218388105`, PASS.
 - Cross-browser compatibility: run `48218388121`, PASS on Chromium, Firefox and WebKit.
 
-## 6. Remaining acceptance gates
+## 6. Live visual style audit
+
+A separate isolated browser session inspected computed styles on the deployed preview. The live board itself was not modified; higher-value tile styles were inspected using offscreen cloned elements with the same `.cell` class and `data-value` attributes.
+
+### Confirmed visual implementation
+
+- The starting value-2 candy has a multi-layer radial/linear highlight, patterned surface detail, an asymmetric candy silhouette, a bright rim, inset shading, and a visible lower extrusion/shadow.
+- Values 128 and 512 use different violet conic-gradient palettes and facet highlights, but share the same 18% corner radius and nearly identical shadow treatment.
+- Value 1024 switches to a gold conic-gradient treatment and a more angular 15% radius.
+- Value 2048 uses a multicolor prism conic gradient, 3px pale border, 13% radius, multiple inset/extrusion shadows, and a 34px warm glow.
+- The font family is Fredoka / DM Sans, weight 700. The value labels remain bold and readable in the inspected desktop rendering.
+- The companion's live stage dataset was Stage 1 (Gumdrop). The implementation has separate SVG evolution groups and CSS visibility rules for Jellybean, Bonbon, Lolli, and Prism.
+- Stage-specific body background gradients exist for all five stages. Companion size/orbit treatments and the ambient overlay also change with stage.
+- The 2048 merge path applies a dedicated one-second ultimate board burst and a legendary toast. The ordinary merge path uses tiered 340–680ms fusion animations.
+
+### Visual gaps identified — not accepted as complete
+
+1. The middle tiers 128 and 512 are too close in silhouette and shadow treatment; tier identity depends mainly on color.
+2. The 1024 and 2048 treatments are richer, but 2048's glow and prism gradient alone do not yet prove the ultimate reward is sufficiently spectacular in actual play.
+3. Stage-specific backgrounds are implemented as gradient changes and an ambient overlay; they are not yet evidence of a living world with visibly floating candy, moving clouds, or an animated environment.
+4. The companion evolution is implemented through layered SVG appendages over one base creature. It is more than a simple color/scale change, but the five forms still need direct visual comparison and human sign-off.
+5. The current audit verified computed styles and CSS stage rules, not a full real-score playthrough to 2048 or 12000 in the live page. The ultimate burst and all five evolution thresholds therefore remain partially unverified at runtime.
+
+**Audit conclusion:** The live theme has genuine layered candy material styling and differentiated high-tier effects; it is not merely flat gradients. However, the visual hierarchy between intermediate tiers, the living-world requirement, and the actual in-game ultimate celebration still need improvement or direct acceptance. Do not mark Candy World visual acceptance complete.
+
+## 7. Remaining acceptance gates
 
 The following are **not** certified by this runtime pass:
 
