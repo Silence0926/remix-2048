@@ -295,3 +295,30 @@ The first user preview was rejected as materially worse than the previous versio
 - Stage 1–3 receive separate Candy Kingdom environmental palettes; stage 4–5 retain the established late-game palette treatment.
 - New SVG transitions honor `prefers-reduced-motion`.
 - Validation pending: inspect all five stages at desktop and mobile sizes; confirm no clipping, overlap or board contrast regression; run gameplay, browser acceptance and cross-browser suites.
+
+## v10 implementation record — companion silhouette evolution — 2026-12-09
+
+### Scope
+Strengthen the score-reactive companion's five-stage form language so each milestone changes the creature's actual outline. This iteration addresses the v9 review finding that stage forms still looked too similar.
+
+### Runtime behavior
+- Stage 1 / Gumdrop: base companion form.
+- Stage 2 / Jellybean (score 256): reveal lateral jelly fins and broaden the outline.
+- Stage 3 / Bonbon (score 1024): reveal larger bonbon frills.
+- Stage 4 / Lolli (score 4096): reveal guardian shoulder fins and lower armor / feet.
+- Stage 5 / Prism (score 12000): reveal a large prism mantle, crest and facet details.
+- `renderCandyWorld()` continues to set the stage data attributes from the current score; CSS uses these attributes to reveal the corresponding SVG groups.
+- Evolution transitions are disabled / reduced under `prefers-reduced-motion: reduce`.
+
+### Verification evidence
+- Tested application head: `742e5ddebf2e67a1a834d0f449f9a998ad729e96`.
+- Logic workflow: [48090420507](https://github.com/Silence0926/remix-2048/actions/runs/48090420507) — SUCCESS.
+- Browser acceptance workflow: [48090420655](https://github.com/Silence0926/remix-2048/actions/runs/48090420655) — SUCCESS.
+- Cross-browser workflow: [48090420444](https://github.com/Silence0926/remix-2048/actions/runs/48090420444) — SUCCESS on Chromium, Firefox and WebKit; Firefox passed on the rerun.
+- Browser screenshot artifact: `16181526407`; five stage portraits reviewed, alongside desktop and mobile page captures.
+
+### Acceptance status and limitations
+- Automated behavior and browser compatibility checks pass on the tested head.
+- Stage silhouettes are visibly more differentiated than v9; this is a visual inspection finding, not user sign-off.
+- Full theme acceptance remains pending, including tile materials, environment polish, live companion behavior, reduced-motion inspection and physical-device review.
+- This entry does not authorize merging PR #31 or changing production. Preview deployment must be performed and verified separately.
