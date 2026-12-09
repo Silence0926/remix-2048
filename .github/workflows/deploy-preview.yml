@@ -6,6 +6,12 @@ name: Publish Candy World review route
 
 on:
   workflow_dispatch:
+    inputs:
+      candy_ref:
+        description: "Candy World implementation branch to publish to the isolated preview route"
+        required: true
+        type: string
+        default: "work/candy-kingdom-evolution-v10"
 
 permissions:
   contents: read
@@ -39,7 +45,7 @@ jobs:
       - name: Checkout Candy World review implementation
         uses: actions/checkout@v6
         with:
-          ref: implementation/candy-world-complete
+          ref: ${{ inputs.candy_ref }}
           path: source-candy
 
       - name: Configure GitHub Pages
@@ -88,7 +94,7 @@ jobs:
           metadata = {
               "project": "remix-2048",
               "preview": "candy-world",
-              "source_branch": "implementation/candy-world-complete",
+              "source_branch": "${{ inputs.candy_ref }}",
               "source_commit": os.environ["CANDY_COMMIT"],
               "production_root": "redesign/visual-foundation",
               "legacy_route": "/legacy/",
