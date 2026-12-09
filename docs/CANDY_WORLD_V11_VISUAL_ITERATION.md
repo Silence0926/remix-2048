@@ -49,3 +49,13 @@ The value remains text content in the existing cell. These rules alter only pres
 4. Confirm reduced-motion mode removes all newly added ambient motion.
 5. Re-run logic, browser acceptance, and Chromium / Firefox / WebKit checks on the exact PR head.
 6. Deploy only through the isolated Candy preview workflow after validation, then inspect the live build.
+
+## CI results (exact PR head)
+
+Commit: `d36c4752597777d8bc22bd564755343bf3b7f163`
+
+- Browser Acceptance Tests — run [48311407750](https://github.com/Silence0926/remix-2048/actions/runs/48311407750): **SUCCESS**, 53/53 tests passed. The suite includes the Candy World 2048 ultimate-tile rendering acceptance case on desktop and mobile.
+- Cross-browser Compatibility — run [48311407714](https://github.com/Silence0926/remix-2048/actions/runs/48311407714): **SUCCESS**. Chromium 1/1, Firefox 1/1, WebKit 1/1 smoke tests passed.
+- The acceptance report artifact is available from run 48311407750 (artifact ID `16289475947`).
+
+Important boundary: these automated tests validate gameplay and browser-engine compatibility, not subjective material quality, ambient motion aesthetics, or a physical handset. The v11 CSS still requires screenshot/live-preview inspection before visual acceptance.
