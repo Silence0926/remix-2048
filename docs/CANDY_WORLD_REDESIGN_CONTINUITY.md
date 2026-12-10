@@ -52,6 +52,15 @@ Important limitation:
 
 ## Initial code inspection (2026-12-10)
 
+Additional confirmed details:
+- The current web game is implemented in `web/index.html`, `web/styles.css`, and `web/app.js`; there is no `web/game.js`.
+- The board is rendered into `#board`; each cell receives `data-value` and accessible text in `renderBoard()`.
+- Existing companion score thresholds are 0, 256, 1024, 4096 and 12000, with names Gumdrop, Jellybean, Bonbon, Lolli and Prism. These thresholds and names are current behavior, not yet approved changes.
+- The companion SVG contains two overlapping evolution layer groups (`.mascot-evolution` and `.mascot-form-evolution`) with Jelly, Bonbon, Guardian and Prism shapes. The base creature remains largely the same across stages; inspect and consolidate before adding more layers.
+- Existing merge feedback already adds tier classes, a board-stage burst, a combo pulse and a 2048 toast. Do not duplicate these effects; improve the visual system around the existing hooks.
+- The stylesheet contains many historical duplicate overrides for Candy tile values. The v12 pass must avoid further uncontrolled stacking and should consolidate the final Candy-specific rules into one clearly labelled section where feasible.
+
+
 Relevant implementation files:
 - `web/index.html`: board, companion panel, SVG mascot, scene decorations.
 - `web/styles.css`: existing Candy World styles and accumulated v8–v11 overrides.
