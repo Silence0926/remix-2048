@@ -105,3 +105,28 @@ Figma: initial design + tile lab created; further Figma edits blocked temporaril
 Game implementation: not yet changed on v12.
 User visual acceptance: pending.
 Production release: not authorized.
+
+
+## Implementation log — 2026-12-10, v12 art pass 01
+
+Branch: `work/candy-world-redesign-v12`
+
+### Changes committed
+
+- `f4583eb` — changed the generated board track definition from `repeat(n, 1fr)` to `repeat(n, minmax(0, 1fr))`. This prevents content-based minimum sizing from forcing long-number columns beyond the available board width.
+- `1d064cf` — added a centralized v12 Candy World material layer at the end of `web/styles.css`:
+  - 2–4: soft gumdrop silhouette, rounded asymmetric contour and soft confection gloss.
+  - 8–16: wrapped bonbon family with diagonal wrapper striping and pinched contour.
+  - 32–64: translucent jelly family with internal highlight and deeper lower rim.
+  - 128–256: faceted sugar crystal family with angular contours and cut-face highlight.
+  - 512–1024: royal hard-candy / citrine family with sharper geometry and deeper bevel.
+  - 2048: unique crown-prism treatment with multi-hue facets, double rim and stronger reward halo.
+  - Board and cell sizing now explicitly allow grid children to shrink (`min-width: 0`, `max-width: 100%`, `box-sizing: border-box`).
+- No scoring, merge rules, storage, input handling, theme switching, or service-worker logic was changed.
+
+### Verification status
+
+- Source inspection confirms `createBoard()` sets the dynamic grid track count and `renderBoard()` updates text and `data-value` on existing cell buttons.
+- Automated CI has **not yet been run for these commits**. The branch name `work/*` does not match the repository's push-trigger patterns (`redesign/**`); CI will be requested through a draft pull request.
+- Visual acceptance is pending. These are implementation changes, not proof that the final art direction has passed.
+- Required next checks: 4×4/5×5/6×6, long tile labels (8192/16384), no overlap with companion, theme switching, mobile viewport, and reduced-motion behavior.
