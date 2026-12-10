@@ -48,7 +48,7 @@ Important limitation:
 - v11 latest known commit at handoff: `7b3d4f183595a4b5d5f685d59d85c6ab439bc7a6`
 - v11 PR #34 remains unmerged; preserve it as a baseline.
 - New isolated branch created for the next iteration: `work/candy-world-redesign-v12`
-- This branch currently starts from the v11 commit above. No app code changes have yet been made on v12.
+- This branch started from the v11 commit above. The first app changes are now committed and tracked in draft PR #36.
 
 ## Initial code inspection (2026-12-10)
 
@@ -79,7 +79,7 @@ Initial findings:
 - [x] Confirm v11 branch head and create isolated v12 branch.
 - [x] Inspect repository tree and identify real web app files.
 - [x] Create this continuity record before implementation work.
-- [ ] Read complete `renderCandyWorld()`, tile DOM render path, and companion SVG markup.
+- [x] Inspect `renderCandyWorld()`, tile DOM render path, and companion SVG markup.
 - [ ] Confirm which source directory the Candy World preview workflow actually deploys.
 - [ ] Capture a reproducible v11 baseline screenshot and runtime behavior.
 
@@ -100,7 +100,7 @@ Initial findings:
 
 ## Current status
 
-Status: **v12 branch and continuity record created; code inspection underway.**
+Status: **v12 first implementation pass committed; draft PR #36 open; automated checks running.**
 Figma: initial design + tile lab created; further Figma edits blocked temporarily by tool quota.
 Game implementation: not yet changed on v12.
 User visual acceptance: pending.
@@ -130,3 +130,6 @@ Branch: `work/candy-world-redesign-v12`
 - Automated CI has **not yet been run for these commits**. The branch name `work/*` does not match the repository's push-trigger patterns (`redesign/**`); CI will be requested through a draft pull request.
 - Visual acceptance is pending. These are implementation changes, not proof that the final art direction has passed.
 - Required next checks: 4×4/5×5/6×6, long tile labels (8192/16384), no overlap with companion, theme switching, mobile viewport, and reduced-motion behavior.
+
+
+Current PR: [#36 — Candy World v12 layered confection materials and board sizing](https://github.com/Silence0926/remix-2048/pull/36). Draft only; not merged. Latest implementation commit: `4114bdbb8e3151562017d36dfa716f9b2dc9caed`.
