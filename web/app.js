@@ -1512,7 +1512,7 @@ class Remix2048Web {
   }
 
   createBoard() {
-    this.refs.board.style.gridTemplateColumns = `repeat(${this.size}, 1fr)`;
+    this.refs.board.style.gridTemplateColumns = `repeat(${this.size}, minmax(0, 1fr))`;
     this.refs.board.innerHTML = "";
     for (let r = 0; r < this.size; r += 1) {
       for (let c = 0; c < this.size; c += 1) {
