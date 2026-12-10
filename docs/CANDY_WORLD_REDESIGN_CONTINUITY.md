@@ -133,3 +133,10 @@ Branch: `work/candy-world-redesign-v12`
 
 
 Current PR: [#36 — Candy World v12 layered confection materials and board sizing](https://github.com/Silence0926/remix-2048/pull/36). Draft only; not merged. Latest implementation commit: `4114bdbb8e3151562017d36dfa716f9b2dc9caed`.
+
+
+### Additional regression coverage — 2026-12-10
+
+- Added a Playwright regression test to `web/tests/browser/gameplay-acceptance.spec.cjs`: select a 6×6 board, force the last cell to display `16384`, and assert that the final cell remains inside the board and the document does not gain horizontal overflow on desktop and a 375px mobile viewport.
+- Web Game Logic Tests run #1217 completed successfully on the immediately preceding app/docs head (`ae80bfa`). This does not cover the newly added Playwright case.
+- Browser Acceptance run #755 for the latest head (`28c761e`) is pending. Earlier Browser Acceptance #754 and Cross-browser Compatibility #583 are still running against the prior PR revision. No pass is claimed for the new regression test until the latest run completes.
