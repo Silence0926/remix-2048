@@ -1690,3 +1690,100 @@ test("versionchange lifecycle callback failure cannot prevent connection closure
   });
   expect(result).toBe("versionchange");
 });
+
+
+test("database deletion emits versionchange with a null newVersion and closes the connection", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const databaseName = "phase100g-delete-" + crypto.randomUUID();
+    const events = [];
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName,
+      onLifecycleEvent(event) { events.push(event); }
+    });
+    await service.open();
+
+    const deletion = await new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase(databaseName);
+      request.onsuccess = () => resolve("deleted");
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error("Database deletion remained blocked."));
+    });
+
+    let operationCode;
+    try { await service.readProgress(); }
+    catch (error) { operationCode = error.code; }
+    const status = service.getStatus();
+    service.close();
+    return { deletion, events, operationCode, status };
+  });
+
+  expect(result.deletion).toBe("deleted");
+  expect(result.status).toBe("versionchange");
+  expect(result.operationCode).toBe("STORAGE_VERSION_CHANGED");
+  expect(result.events).toHaveLength(1);
+  expect(result.events[0]).toMatchObject({
+    type: "versionchange",
+    oldVersion: 1,
+    newVersion: null,
+    action: "connection-closed"
+  });
+});
+
+test("explicit close racing with database deletion remains closed and emits no stale lifecycle event", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const databaseName = "phase100g-close-race-" + crypto.randomUUID();
+    const events = [];
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName,
+      onLifecycleEvent(event) { events.push(event); }
+    });
+    await service.open();
+    service.close();
+
+    const deletion = await new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase(databaseName);
+      request.onsuccess = () => resolve("deleted");
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error("Closed connection unexpectedly blocked deletion."));
+    });
+    return { deletion, events, status: service.getStatus() };
+  });
+
+  expect(result.deletion).toBe("deleted");
+  expect(result.events).toHaveLength(0);
+  expect(result.status).toBe("closed");
+});
+
+test("versionchange handling remains functional when BroadcastChannel is unavailable", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const databaseName = "phase100g-no-broadcast-" + crypto.randomUUID();
+    const events = [];
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName,
+      BroadcastChannel: null,
+      onLifecycleEvent(event) { events.push(event); }
+    });
+    await service.open();
+
+    const upgraded = await new Promise((resolve, reject) => {
+      const request = indexedDB.open(databaseName, 2);
+      request.onupgradeneeded = () => {};
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const status = service.getStatus();
+    upgraded.close();
+    service.close();
+    return { events, status };
+  });
+
+  expect(result.status).toBe("versionchange");
+  expect(result.events).toHaveLength(1);
+  expect(result.events[0].newVersion).toBe(2);
+});
