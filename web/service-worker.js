@@ -38,6 +38,14 @@ self.addEventListener("install", (event) => {
   })());
 });
 
+function parseCacheVersion(cacheName) {
+  if (!cacheName.startsWith(CACHE_PREFIX)) return null;
+  const match = /^v(\d+)$/.exec(cacheName.slice(CACHE_PREFIX.length));
+  if (!match) return null;
+  const version = Number(match[1]);
+  return Number.isSafeInteger(version) ? version : null;
+}
+
 async function cleanupOldCaches() {
   let keys;
   try {
@@ -48,9 +56,30 @@ async function cleanupOldCaches() {
     return;
   }
 
+  const currentVersion = parseCacheVersion(CACHE_NAME);
+  if (currentVersion === null) {
+    // Unknown cache naming schemes are preserved rather than guessed at.
+    return;
+  }
+
+  const previousVersion = keys
+    .filter((key) => key.startsWith(CACHE_PREFIX))
+    .map(parseCacheVersion)
+    .filter((version) => version !== null && version < currentVersion)
+    .reduce((highest, version) => Math.max(highest, version), -1);
+
+  const retainedNames = new Set([CACHE_NAME]);
+  if (previousVersion >= 0) {
+    retainedNames.add(`${CACHE_PREFIX}v${previousVersion}`);
+  }
+
   await Promise.all(
     keys
-      .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+      .filter((key) =>
+        key.startsWith(CACHE_PREFIX) &&
+        parseCacheVersion(key) !== null &&
+        !retainedNames.has(key)
+      )
       .map(async (key) => {
         try {
           await caches.delete(key);

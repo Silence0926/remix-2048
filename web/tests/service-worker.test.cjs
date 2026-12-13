@@ -83,7 +83,7 @@ test("Service Worker keeps the previous cache intact until the new worker activa
   const activateWaits = [];
   await harness.dispatch("activate", { waitUntil(promise) { activateWaits.push(promise); } });
   await Promise.all(activateWaits);
-  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v42", "remix2048-web-v43"]);
+  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v42"], "the highest lower generation v43 must be retained");
 });
 
 test("a failed app-shell precache rejects installation and leaves old caches untouched", async () => {
@@ -116,19 +116,19 @@ test("Service Worker activation removes only stale caches in its own namespace",
   const waiting = [];
   await harness.dispatch("activate", { waitUntil(promise) { waiting.push(promise); } });
   await Promise.all(waiting);
-  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29", "remix2048-web-v30", "remix2048-web-v31", "remix2048-web-v32", "remix2048-web-v33", "remix2048-web-v34", "remix2048-web-v35", "remix2048-web-v36", "remix2048-web-v37", "remix2048-web-v38", "remix2048-web-v39", "remix2048-web-v40", "remix2048-web-v41", "remix2048-web-v42", "remix2048-web-v43", "remix2048-web-v44", "remix2048-web-v45"]);
+  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v25", "remix2048-web-v26", "remix2048-web-v27", "remix2048-web-v28", "remix2048-web-v29", "remix2048-web-v30", "remix2048-web-v31", "remix2048-web-v32", "remix2048-web-v33", "remix2048-web-v34", "remix2048-web-v35", "remix2048-web-v36", "remix2048-web-v37", "remix2048-web-v38", "remix2048-web-v39", "remix2048-web-v40", "remix2048-web-v41", "remix2048-web-v42", "remix2048-web-v43", "remix2048-web-v44"]);
   assert.equal(harness.calls.claimed, 1);
 });
 
 test("stale-cache deletion failures do not block Service Worker activation", async () => {
   const harness = createWorkerHarness({
-    cacheNames: ["remix2048-web-v43", "unrelated-cache"],
+    cacheNames: ["remix2048-web-v42", "remix2048-web-v43", "unrelated-cache"],
     deleteError: new Error("cache deletion blocked")
   });
   const waits = [];
   await harness.dispatch("activate", { waitUntil(promise) { waits.push(promise); } });
   await Promise.all(waits);
-  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v43"]);
+  assert.deepEqual(harness.calls.deleted, ["remix2048-web-v42"], "failed deletion of a stale generation must be tolerated");
   assert.equal(harness.calls.claimed, 1, "the new worker must still claim clients");
 });
 

@@ -153,7 +153,7 @@ test("the production Service Worker can be rolled back without deleting LocalSto
     await page.evaluate(() => window.phase100bProductionRegistration.update());
     await expect.poll(async () => {
       const names = await readCacheNames(page);
-      return names.includes("remix2048-web-v47") && !names.includes("remix2048-web-v46");
+      return names.includes("remix2048-web-v47") && names.includes("remix2048-web-v46");
     }, { timeout: 15000 }).toBe(true);
 
     const afterUpgrade = await readOriginStorage(page);
@@ -176,6 +176,22 @@ test("the production Service Worker can be rolled back without deleting LocalSto
     expect(afterRollback.progress.revision).toBe(17);
     expect(afterRollback.progress.stats.games).toBe(6);
     expect(afterRollback.integrity.canonicalization).toBe("remix2048-stable-json-v1");
+
+    // A later release retains only its immediate predecessor, bounding cache growth.
+    fixture.setCacheVersion("v47");
+    await page.waitForTimeout(1200);
+    await page.evaluate(() => window.phase100bProductionRegistration.update());
+    await expect.poll(async () => (await readCacheNames(page)).includes("remix2048-web-v47")).toBe(true);
+
+    fixture.setCacheVersion("v48");
+    await page.waitForTimeout(1200);
+    await page.evaluate(() => window.phase100bProductionRegistration.update());
+    await expect.poll(async () => {
+      const names = await readCacheNames(page);
+      return names.includes("remix2048-web-v48") &&
+        names.includes("remix2048-web-v47") &&
+        !names.includes("remix2048-web-v46");
+    }, { timeout: 15000 }).toBe(true);
   } finally {
     await context.close();
     await new Promise(resolve => fixture.server.close(resolve));

@@ -1396,7 +1396,7 @@ test("service worker activation deletes only obsolete Remix 2048 caches", async 
   let activation;
   harness.handlers.activate({ waitUntil(promise) { activation = promise; } });
   await activation;
-  assert.deepEqual(harness.deleted, ["remix2048-web-v4", "remix2048-web-v2"]);
+  assert.deepEqual(harness.deleted, ["remix2048-web-v2"], "the immediately preceding generation v4 must be retained");
   assert.equal(harness.claimed, true);
 });
 
