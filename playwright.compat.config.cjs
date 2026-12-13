@@ -3,8 +3,8 @@
 const { defineConfig } = require("@playwright/test");
 
 module.exports = defineConfig({
-  testDir: "./web/tests/browser-compat",
-  testMatch: "**/*.spec.cjs",
+  testDir: "./web/tests",
+  testMatch: ["browser/progress-storage.spec.cjs", "browser-compat/**/*.spec.cjs"],
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,

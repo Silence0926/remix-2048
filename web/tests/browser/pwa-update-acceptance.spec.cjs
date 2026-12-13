@@ -50,6 +50,13 @@ async function controlledWorkerVersion(page) {
   }));
 }
 
+async function waitForControlledWorkerVersion(page, expectedVersion) {
+  await expect.poll(() => controlledWorkerVersion(page), {
+    timeout: 15000,
+    intervals: [250, 500, 1000]
+  }).toBe(expectedVersion);
+}
+
 test("a real browser-managed Service Worker update takes over two tabs and preserves origin storage", async ({ browser }) => {
   const fixture = createPwaFixtureServer();
   await new Promise(resolve => fixture.server.listen(0, "127.0.0.1", resolve));
@@ -79,13 +86,16 @@ test("a real browser-managed Service Worker update takes over two tabs and prese
     await expect.poll(() => controlledWorkerVersion(secondTab)).toBe(1);
 
     fixture.setVersion(2);
+    // The second tab's initial registration performs an update check. Wait
+    // beyond the browser's update-check throttle before requesting the new worker.
+    await firstTab.waitForTimeout(1200);
     // A single update check is origin-wide for this registration. Triggering
     // duplicate concurrent checks from both tabs adds a race without improving
     // coverage; both controlled clients are still verified below.
     await firstTab.evaluate(async () => { await window.phase76Registration.update(); });
 
-    await expect.poll(() => controlledWorkerVersion(firstTab), { timeout: 15000 }).toBe(2);
-    await expect.poll(() => controlledWorkerVersion(secondTab), { timeout: 15000 }).toBe(2);
+    await waitForControlledWorkerVersion(firstTab, 2);
+    await waitForControlledWorkerVersion(secondTab, 2);
 
     const preserved = await firstTab.evaluate(() => ({
       active: JSON.parse(localStorage.getItem("remix2048_active_session_v1")),
