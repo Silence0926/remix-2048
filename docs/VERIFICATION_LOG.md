@@ -205,3 +205,17 @@ This is a source/configuration audit, not a production compliance approval.
 2. Prepare a complete privacy/terms revision based on the exact data flows and hosting setup; leave operator contact details as an explicit owner input rather than inventing them.
 3. Add automated PWA/installability and mobile viewport tests, then test on physical Android hardware when available.
 4. Build and validate a signed Android AAB only after the web/API and legal blockers are resolved.
+
+
+## 2026-12-13 — Remix root deployment and mobile regression discovery
+
+- **Candidate source branch:** `redesign/visual-foundation`
+- **Candidate application commit:** `74881f32b371a478295d9f128c9fb381969ec2d1`
+- **Deployment workflow commit:** `c08bf115f387aa0b1effb2ca9fd30c3d7ad60199`
+- **Pages run:** [#13 / 49059724474](https://github.com/Silence0926/remix-2048/actions/runs/49059724474), success.
+- **Live routes:** Remix root `/`; legacy single-theme app `/legacy/`; compatibility route `/remix-preview/`.
+- **Live content check:** root returned HTTP 200 and exposed Candy World, multi-theme controls, 4×4/5×5/6×6, Undo/Restart, and the Legacy version link. `/legacy/` returned HTTP 200 with the older single-theme UI. `/remix-preview/` resolved to the new Remix root.
+- **Isolated live browser checks:** grid size changes, theme cycling, keyboard merge/spawn, Undo and Restart passed; no JavaScript console errors were reported.
+- **Defect found:** at a 390px viewport, Hammer/Freeze action controls exceeded the available width (reported width 492px). This is a real mobile responsive defect; the public site is deployed, but mobile acceptance is not complete.
+- **Fix branch / PR:** `fix/mobile-action-tools-overflow`, PR #37. Added constrained mobile grid sizing and a dedicated Playwright regression test. Await CI and live retest before marking resolved.
+- **Release interpretation:** successful Pages deployment is not Google Play release readiness, physical-device acceptance, or subjective visual sign-off.
