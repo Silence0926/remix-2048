@@ -1,6 +1,6 @@
 # Candy World Redesign — Continuity & Execution Record
 
-Last updated: 2026-12-10
+Last updated: 2026-12-13
 Repository: `Silence0926/remix-2048`
 Active implementation branch: `work/candy-world-redesign-v12`
 Design workspace: [Call of Silence — Candy World Art Direction](https://www.figma.com/design/MQ5oz6OVRACK5fmrpI0lbt)
@@ -27,7 +27,7 @@ User-approved visual direction (E):
 - Record implementation, verification evidence, failures and remaining work in GitHub so a future collaborator can resume.
 - Keep the old version untouched and preserve v11 as a baseline.
 - Use an isolated branch for the redesign.
-- Do not merge or release without explicit user approval.
+- On 2026-12-13 the user granted full project execution authorization, including routine PR cleanup and merging validated changes. Production release still requires a separate release-readiness decision; never represent a staging merge as production approval.
 - Do not claim visual completion based on CI alone.
 - User has not yet described the serious old-version bug; do not guess what it is.
 
@@ -39,16 +39,17 @@ Pages / content:
 - Initial page: desktop game composition, mobile composition, initial reusable tile components, motion and responsive principles.
 - `Tile Lab & Motion`: six editable tile components — Gumdrop, Wrapped Bonbon, Jelly Crystal, Sugar Amethyst, Royal Citrine, Crown Prism — plus tier/material hierarchy and a four-beat merge storyboard.
 
-Important limitation:
-- Figma MCP Starter-plan write quota was reached on 2026-12-10. Do not imply further Figma edits have happened. Resume Figma work when the tool becomes available; do not wait idly for it.
+Current limitation (checked 2026-12-13):
+- The file and existing pages are present, but the authenticated Figma seat for the `Call of Silence` Starter plan is `View`, not `Full`/`Dev`. The Figma connector therefore cannot make further editable design changes under the current seat. Do not imply that the Figma design is complete or that new edits have been made. Continue implementation in the repository while awaiting an editable seat or restored write access.
 
 ## Repository baseline and branch
 
 - v11 branch: `work/candy-world-visual-v11`
 - v11 latest known commit at handoff: `7b3d4f183595a4b5d5f685d59d85c6ab439bc7a6`
-- v11 PR #34 remains unmerged; preserve it as a baseline.
-- New isolated branch created for the next iteration: `work/candy-world-redesign-v12`
-- This branch started from the v11 commit above. The first app changes are now committed and tracked in draft PR #36.
+- v11 was preserved as a historical baseline; PR #34 was closed on 2026-12-13 after v12 incorporated its relevant branch history.
+- v12 was implemented on `work/candy-world-redesign-v12` and merged into `preview/theme-candy-visual` through PR #36 on 2026-12-13.
+- PR #36 squash merge: `969e7cd19fd2fe712e491dd9dd4cd3cc1943cdb7`.
+- The overflow-only PR #35 was closed as superseded because v12 contains the same `minmax(0, 1fr)` grid-track correction and responsive shrink constraints.
 
 ## Initial code inspection (2026-12-10)
 
@@ -100,11 +101,11 @@ Initial findings:
 
 ## Current status
 
-Status: **v12 first implementation pass committed; draft PR #36 open; automated checks running.**
-Figma: initial design + tile lab created; further Figma edits blocked temporarily by tool quota.
-Game implementation: not yet changed on v12.
-User visual acceptance: pending.
-Production release: not authorized.
+Status: **v12 first implementation pass merged into the Candy preview branch; visual acceptance and live v12 preview verification remain pending.**
+Figma: the art-direction file and Tile Lab & Motion page exist, but current Figma seat is View-only; further editable design work is blocked by permissions.
+Game implementation: v12 changes are present on `preview/theme-candy-visual`; they are not yet promoted to `redesign/visual-foundation` or production.
+User visual acceptance: pending; automated CI is not visual sign-off.
+Production release: not performed.
 
 
 ## Implementation log — 2026-12-10, v12 art pass 01
@@ -140,3 +141,27 @@ Current PR: [#36 — Candy World v12 layered confection materials and board sizi
 - Added a Playwright regression test to `web/tests/browser/gameplay-acceptance.spec.cjs`: select a 6×6 board, force the last cell to display `16384`, and assert that the final cell remains inside the board and the document does not gain horizontal overflow on desktop and a 375px mobile viewport.
 - Web Game Logic Tests run #1217 completed successfully on the immediately preceding app/docs head (`ae80bfa`). This does not cover the newly added Playwright case.
 - Browser Acceptance run #755 for the latest head (`28c761e`) is pending. Earlier Browser Acceptance #754 and Cross-browser Compatibility #583 are still running against the prior PR revision. No pass is claimed for the new regression test until the latest run completes.
+
+
+## Execution update — 2026-12-13
+
+### User authorization
+The user explicitly authorized full project execution, including PR triage, code changes, testing, documentation and merging validated changes. This authorization permits routine staging-branch merges and cleanup; it does not justify skipping verification or calling a staging change a production release.
+
+### PR actions completed
+- PR #33 (live runtime evidence documentation) merged into `preview/theme-candy-visual`; squash commit: `470774201f2880e4c0f2566b83f4ca2b203c0b5b`.
+- PR #36 (Candy World v12 materials and board sizing) merged into `preview/theme-candy-visual`; squash commit: `969e7cd19fd2fe712e491dd9dd4cd3cc1943cdb7`.
+- PR #34 (v11 implementation branch) closed as superseded by the v12 branch history.
+- PR #35 (board overflow-only fix) closed as superseded by the same correction already present in v12.
+
+### Exact v12 CI evidence
+All three required workflows passed on PR #36 head `acffea831aa09cf5dfda715cb075719351749f3e`:
+- Web Game Logic Tests: run #1219, ID `48550945673`, success.
+- Browser Acceptance Tests: run #756, ID `48550945646`, success.
+- Cross-browser Compatibility: run #585, ID `48550945603`, success.
+
+### Current integration state
+- PR #22 remains open and now tracks the updated preview branch head `969e7cd19fd2fe712e491dd9dd4cd3cc1943cdb7` toward `redesign/visual-foundation`. Its Browser Acceptance workflow run #758 is still in progress; do not merge until it completes and the live preview is inspected.
+- PR #23 and #30 remain open but are divergent/conflicted historical Candy implementations. They are not to be merged blindly; inspect their unique assets/behavior before deciding whether to archive them.
+- The public Candy preview deployment has not yet been run for the v12 head. No v12 live-preview or user-visual-acceptance claim is made.
+- The production/default branch `main` remains untouched by these Candy staging merges.
