@@ -1,10 +1,11 @@
 name: Deploy 2048 Remix as the default GitHub Pages experience
+# Pages deployment is initiated from main; the job always checks out the latest redesign branch for the Remix app.
+# 2026-12-13: refresh the published root after the mobile action-toolbar regression fix (PR #37).
 
 on:
   push:
     branches:
       - main
-      - redesign/visual-foundation
     paths:
       - "web/**"
       - ".github/workflows/deploy-pages.yml"
