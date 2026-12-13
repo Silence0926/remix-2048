@@ -219,3 +219,20 @@ This is a source/configuration audit, not a production compliance approval.
 - **Defect found:** at a 390px viewport, Hammer/Freeze action controls exceeded the available width (reported width 492px). This is a real mobile responsive defect; the public site is deployed, but mobile acceptance is not complete.
 - **Fix branch / PR:** `fix/mobile-action-tools-overflow`, PR #37. Added constrained mobile grid sizing and a dedicated Playwright regression test. Await CI and live retest before marking resolved.
 - **Release interpretation:** successful Pages deployment is not Google Play release readiness, physical-device acceptance, or subjective visual sign-off.
+
+
+## 2026-12-13 — mobile toolbar fix deployed
+
+- **PR #37:** merged mobile action toolbar overflow fix; commit `467339d3a057ee0a9f7c8b7fc8c0263bdc75f3ad`.
+- **PR-head CI:** Browser Acceptance #764, Web Game Logic #1227 and Cross-browser Compatibility #593 all passed on `8edfd7b0cffbe2075aa6db9e88a85dce4e7aa614`.
+- **Pages deployment:** [run #15](https://github.com/Silence0926/remix-2048/actions/runs/49060222734) succeeded. It checks out the updated `redesign/visual-foundation` branch and publishes Remix at root with legacy under `/legacy/`.
+- **Mobile live fetch:** 390px mobile scrape returned HTTP 200 and included the board and Hammer/Freeze controls. The interactive Firecrawl session was unavailable because the service concurrency limit was reached, so no post-deploy exact DOM width measurement is claimed.
+- **Post-merge CI:** Web Game Logic #1228 passed; Browser Acceptance #765 and Cross-browser #594 were still running when this note was written.
+- The isolated Playwright regression added by PR #37 explicitly asserts the action row, power-tools group, Hammer and Freeze buttons fit within a 390px viewport.
+
+## Current public status
+
+- Remix multi-theme game: https://silence0926.github.io/remix-2048/
+- Legacy single-theme game: https://silence0926.github.io/remix-2048/legacy/
+- Google Play: no AAB submitted; no Play Console submission made.
+- Candy World user art-direction sign-off: pending.
