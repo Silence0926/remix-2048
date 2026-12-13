@@ -1534,3 +1534,38 @@ test("Candy World 2048 merge renders the ultimate crown prism on desktop and mob
     contentType: "image/png"
   });
 });
+
+
+test("mobile game action and power-tool controls stay inside a 390px viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+
+  const dimensions = await page.evaluate(() => {
+    const viewport = document.documentElement.clientWidth;
+    const row = document.querySelector(".action-row");
+    const groups = Array.from(document.querySelectorAll(".action-group"));
+    const powerTools = document.querySelector(".action-group.power-tools");
+    const buttons = Array.from(powerTools.querySelectorAll(".action-button"));
+    const rect = (element) => {
+      const box = element.getBoundingClientRect();
+      return { left: box.left, right: box.right, width: box.width };
+    };
+    return {
+      viewport,
+      page: document.documentElement.scrollWidth,
+      row: rect(row),
+      groups: groups.map(rect),
+      powerTools: rect(powerTools),
+      buttons: buttons.map(rect)
+    };
+  });
+
+  expect(dimensions.page).toBeLessThanOrEqual(dimensions.viewport);
+  expect(dimensions.row.right).toBeLessThanOrEqual(dimensions.viewport + 0.5);
+  expect(dimensions.powerTools.right).toBeLessThanOrEqual(dimensions.viewport + 0.5);
+  expect(dimensions.powerTools.width).toBeLessThanOrEqual(dimensions.row.width + 0.5);
+  for (const button of dimensions.buttons) {
+    expect(button.right).toBeLessThanOrEqual(dimensions.viewport + 0.5);
+    expect(button.width).toBeLessThanOrEqual(dimensions.powerTools.width + 0.5);
+  }
+});
