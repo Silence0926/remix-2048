@@ -5,10 +5,10 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-async function restoreDeterministicRound(page, grid) {
-  await page.evaluate((savedGrid) => {
-    window.name = JSON.stringify({ remix2048Fixture: true, grid: savedGrid });
-  }, grid);
+async function restoreDeterministicRound(page, grid, score = 0) {
+  await page.evaluate(({ savedGrid, savedScore }) => {
+    window.name = JSON.stringify({ remix2048Fixture: true, grid: savedGrid, score: savedScore });
+  }, { savedGrid: grid, savedScore: score });
   await page.reload();
   await expect(page.locator("#board .cell")).toHaveCount(grid.length * grid.length);
   await expect(page.locator("#toast")).toContainText("Your previous round has been restored.");
@@ -19,12 +19,14 @@ test.beforeEach(async ({ page }) => {
     try {
       let fixture = null;
       let pendingCompletion = null;
+      let fixtureScore = 0;
       let hasFixture = false;
       try {
         const candidate = JSON.parse(window.name || "null");
         if (candidate && candidate.remix2048Fixture === true) {
           hasFixture = true;
           if (Array.isArray(candidate.grid)) fixture = candidate.grid;
+          if (Number.isFinite(candidate.score)) fixtureScore = candidate.score;
           if (candidate.pendingCompletion && typeof candidate.pendingCompletion === "object") {
             pendingCompletion = candidate.pendingCompletion;
           }
@@ -38,7 +40,7 @@ test.beforeEach(async ({ page }) => {
         if (fixture) {
         const state = {
           grid: fixture,
-          score: 0,
+          score: fixtureScore,
           comboStreak: 0,
           gameOver: false,
           maxTile: Math.max(...fixture.flat()),
@@ -112,6 +114,85 @@ test("all five visual themes cycle and persist after reload", async ({ page }) =
   await expect(page.locator("html")).toHaveAttribute("data-theme", "candy");
 });
 
+test("Candy World companion is theme-scoped and remains below the board on mobile", async ({ page }) => {
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "candy");
+  const companion = page.locator("#candyCompanion");
+  await expect(companion).toBeVisible();
+  await expect(companion.locator(".candy-mascot")).toBeVisible();
+  await expect(page.locator("#companionName")).toHaveText("Gumdrop");
+  await test.info().attach("candy-world-desktop", { body: await page.screenshot({ animations: "disabled" }), contentType: "image/png" });
+  await test.info().attach("candy-companion-detail", { body: await companion.screenshot({ animations: "disabled" }), contentType: "image/png" });
+
+  await page.locator("#themeBtn").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "ocean");
+  await expect(companion).toBeHidden();
+
+  for (let i = 0; i < 4; i += 1) await page.locator("#themeBtn").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "candy");
+  await expect(companion).toBeVisible();
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  const boardBox = await page.locator(".board-stage").boundingBox();
+  const companionBox = await companion.boundingBox();
+  expect(boardBox).not.toBeNull();
+  expect(companionBox).not.toBeNull();
+  expect(companionBox.y).toBeGreaterThanOrEqual(boardBox.y + boardBox.height - 1);
+  expect(companionBox.x).toBeGreaterThanOrEqual(0);
+  expect(companionBox.x + companionBox.width).toBeLessThanOrEqual(376);
+  await test.info().attach("candy-world-mobile", { body: await page.screenshot({ animations: "disabled" }), contentType: "image/png" });
+});
+
+
+test("Candy World companion scales through all five stages on desktop and mobile", async ({ page }) => {
+  const grid = [
+    [2, 0, 0, 0],
+    [0, 4, 0, 0],
+    [0, 0, 8, 0],
+    [0, 0, 0, 16]
+  ];
+  const stages = [
+    { score: 0, name: "Gumdrop", stage: "1", desktop: 104, mobile: 58 },
+    { score: 256, name: "Jellybean", stage: "2", desktop: 112, mobile: 64 },
+    { score: 1024, name: "Bonbon", stage: "3", desktop: 122, mobile: 70 },
+    { score: 4096, name: "Lolli", stage: "4", desktop: 136, mobile: 76 },
+    { score: 12000, name: "Prism", stage: "5", desktop: 150, mobile: 82 }
+  ];
+  const creature = page.locator("#companionCreature");
+  const companion = page.locator("#candyCompanion");
+
+  for (const item of stages) {
+    await restoreDeterministicRound(page, grid, item.score);
+    await expect(companion).toHaveAttribute("data-stage", item.stage);
+    await expect(page.locator("#companionName")).toHaveText(item.name);
+    await expect.poll(
+      () => creature.evaluate((node) => Number.parseFloat(getComputedStyle(node).width)),
+      { message: `desktop companion stage ${item.stage} width`, timeout: 1500 }
+    ).toBe(item.desktop);
+    await test.info().attach(`candy-companion-desktop-stage-${item.stage}`, {
+      body: await companion.screenshot({ animations: "disabled" }),
+      contentType: "image/png"
+    });
+  }
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const item of stages) {
+    await restoreDeterministicRound(page, grid, item.score);
+    await expect(companion).toHaveAttribute("data-stage", item.stage);
+    await expect.poll(
+      () => creature.evaluate((node) => Number.parseFloat(getComputedStyle(node).width)),
+      { message: `mobile companion stage ${item.stage} width`, timeout: 1500 }
+    ).toBe(item.mobile);
+    const boardBox = await page.locator(".board-stage").boundingBox();
+    const companionBox = await companion.boundingBox();
+    expect(companionBox.y).toBeGreaterThanOrEqual(boardBox.y + boardBox.height - 1);
+    expect(companionBox.x + companionBox.width).toBeLessThanOrEqual(376);
+    await test.info().attach(`candy-companion-mobile-stage-${item.stage}`, {
+      body: await companion.screenshot({ animations: "disabled" }),
+      contentType: "image/png"
+    });
+  }
+});
+
 test("board size selection rebuilds the grid with the selected dimensions", async ({ page }) => {
   await page.getByLabel("Grid size").selectOption("5");
   await expect(page.locator("#board .cell")).toHaveCount(25);
@@ -126,6 +207,46 @@ test("board size selection rebuilds the grid with the selected dimensions", asyn
     getComputedStyle(board).gridTemplateColumns.trim().split(" ").filter(Boolean).length
   );
   expect(sixColumnTracks).toBe(6);
+});
+
+test("6x6 board keeps long-value tiles inside its grid on desktop and mobile", async ({ page }) => {
+  await page.getByLabel("Grid size").selectOption("6");
+  const board = page.locator("#board");
+  await expect(board.locator(".cell")).toHaveCount(36);
+  const lastCell = board.locator(".cell").last();
+  await lastCell.evaluate((cell) => {
+    cell.dataset.value = "16384";
+    cell.textContent = "16384";
+  });
+
+  const desktop = await page.evaluate(() => {
+    const boardRect = document.querySelector("#board").getBoundingClientRect();
+    const cellRect = document.querySelector("#board .cell:last-child").getBoundingClientRect();
+    return {
+      viewport: document.documentElement.clientWidth,
+      page: document.documentElement.scrollWidth,
+      boardRight: boardRect.right,
+      cellRight: cellRect.right,
+      columns: getComputedStyle(document.querySelector("#board")).gridTemplateColumns.trim().split(" ").length
+    };
+  });
+  expect(desktop.columns).toBe(6);
+  expect(desktop.cellRight).toBeLessThanOrEqual(desktop.boardRight + 0.5);
+  expect(desktop.page).toBeLessThanOrEqual(desktop.viewport);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  const mobile = await page.evaluate(() => {
+    const boardRect = document.querySelector("#board").getBoundingClientRect();
+    const cellRect = document.querySelector("#board .cell:last-child").getBoundingClientRect();
+    return {
+      viewport: document.documentElement.clientWidth,
+      page: document.documentElement.scrollWidth,
+      boardRight: boardRect.right,
+      cellRight: cellRect.right
+    };
+  });
+  expect(mobile.cellRight).toBeLessThanOrEqual(mobile.boardRight + 0.5);
+  expect(mobile.page).toBeLessThanOrEqual(mobile.viewport);
 });
 
 test("pause overlay appears and the round resumes", async ({ page }) => {
@@ -1317,4 +1438,40 @@ test("damaged canonical progress remains read-only and points to portable backup
     backup: localStorage.getItem("remix2048_progress_v2_backup")
   }));
   expect(copiesAfterRejectedImport).toEqual(canonicalCopies);
+});
+
+
+test("Candy World 2048 merge renders the ultimate crown prism on desktop and mobile", async ({ page }) => {
+  const nearVictory = [
+    [1024, 1024, 0, 0],
+    [2, 4, 8, 16],
+    [4, 8, 16, 32],
+    [8, 16, 32, 64]
+  ];
+  await restoreDeterministicRound(page, nearVictory);
+  await page.locator("#pauseBtn").click();
+  await page.keyboard.press("ArrowLeft");
+
+  const ultimate = page.locator('#board .cell[data-value="2048"]');
+  await expect(ultimate).toHaveCount(1);
+  await expect.poll(() => ultimate.evaluate((node) => getComputedStyle(node).clipPath)).not.toBe("none");
+  await expect.poll(() => ultimate.evaluate((node) => getComputedStyle(node).animationName)).toBe("candy-ultimate-crown");
+  await expect(page.locator(".board-stage")).toHaveClass(/candy-ultimate-burst/);
+  await test.info().attach("candy-world-2048-ultimate-desktop", {
+    body: await page.locator(".board-stage").screenshot({ animations: "disabled" }),
+    contentType: "image/png"
+  });
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(ultimate).toBeVisible();
+  const tileBox = await ultimate.boundingBox();
+  const boardBox = await page.locator("#board").boundingBox();
+  expect(tileBox).not.toBeNull();
+  expect(boardBox).not.toBeNull();
+  expect(tileBox.x).toBeGreaterThanOrEqual(boardBox.x);
+  expect(tileBox.x + tileBox.width).toBeLessThanOrEqual(boardBox.x + boardBox.width + 1);
+  await test.info().attach("candy-world-2048-ultimate-mobile", {
+    body: await page.locator(".board-stage").screenshot({ animations: "disabled" }),
+    contentType: "image/png"
+  });
 });
