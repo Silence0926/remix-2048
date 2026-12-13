@@ -174,3 +174,14 @@ Commercial release remains **NOT READY**. Web deployment is a public beta step, 
 - Google Play submission or approval.
 
 The IndexedDB Phase 99–100J line remains isolated research/prototype work; it has not replaced LocalStorage in the production game. No player-data migration or storage cutover has occurred.
+
+
+## 2026-12-13 — web deployment and mobile toolbar follow-up
+
+The WEB-01 public web deployment gate is now **deployed**, with evidence:
+- Pages deployment run #13 first switched the root to Remix and retained the legacy version at `/legacy/`.
+- Pages deployment run #15 redeployed after the mobile toolbar correction and completed successfully: https://github.com/Silence0926/remix-2048/actions/runs/49060222734
+- The mobile action toolbar overflow discovered at 390px was addressed in PR #37. Its exact PR-head browser, logic and cross-browser CI checks all passed. The regression test now asserts the action row, power-tools group and both tool buttons remain inside a 390px viewport.
+- A mobile-mode live scrape after redeployment returned HTTP 200 and retained the board and both tool controls. A post-deploy interactive DOM measurement was not completed due to the browser automation concurrency limit; do not claim a manual physical-device pass.
+
+Commercial / Google Play readiness remains **NOT READY**. The remaining gates include physical Android device validation, privacy and data inventory, durable backend/backup decisions, signed AAB generation, Play Console account and listing setup, testing-track requirements, policy declarations, and a separate user acceptance of the final Candy World art direction.
