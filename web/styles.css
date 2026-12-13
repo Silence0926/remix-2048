@@ -2794,3 +2794,33 @@ html[data-theme="candy"] .cell[data-value="2048"] { font-size:clamp(1.05rem,3vw,
 @media (prefers-reduced-motion:reduce) {
   html[data-theme="candy"] .cell[data-value] { transition:none!important; }
 }
+
+
+/* Mobile action controls: prevent intrinsic button text from widening the tools grid. */
+@media (max-width:620px) {
+  .action-row,
+  .action-group,
+  .action-group.power-tools {
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+  }
+  .action-row { align-items:stretch; }
+  .action-group {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+  .action-group.power-tools {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .action-group .action-button {
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+  }
+  .action-group .action-button > span:not(.action-icon) {
+    min-width:0;
+    overflow-wrap:anywhere;
+  }
+}
