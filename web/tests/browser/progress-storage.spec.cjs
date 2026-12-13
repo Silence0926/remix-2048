@@ -1787,3 +1787,95 @@ test("versionchange handling remains functional when BroadcastChannel is unavail
   expect(result.events).toHaveLength(1);
   expect(result.events[0].newVersion).toBe(2);
 });
+
+
+test("an in-flight write transaction completes before a requested schema upgrade proceeds", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const databaseName = "phase100h-inflight-" + crypto.randomUUID();
+    const owner = { ownerId: "phase100h-owner", sessionEpoch: "phase100h-epoch" };
+    const lifecycleEvents = [];
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName,
+      validateOwner: token => token.ownerId === owner.ownerId && token.sessionEpoch === owner.sessionEpoch,
+      onLifecycleEvent(event) { lifecycleEvents.push(event); }
+    });
+    await service.open();
+
+    const originalTransaction = IDBDatabase.prototype.transaction;
+    let resolveTransactionStarted;
+    const transactionStarted = new Promise(resolve => { resolveTransactionStarted = resolve; });
+    let observed = false;
+    IDBDatabase.prototype.transaction = function (...args) {
+      const transaction = Reflect.apply(originalTransaction, this, args);
+      if (!observed && this.name === databaseName && args[1] === "readwrite") {
+        observed = true;
+        resolveTransactionStarted();
+      }
+      return transaction;
+    };
+
+    let checkpoint;
+    try {
+      checkpoint = service.checkpointActiveSession({
+        score: 2048,
+        payload: "x".repeat(512 * 1024)
+      }, owner, 1);
+      await transactionStarted;
+    } finally {
+      IDBDatabase.prototype.transaction = originalTransaction;
+    }
+
+    const upgrade = await new Promise((resolve, reject) => {
+      const request = indexedDB.open(databaseName, 2);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains("upgradeMarker")) {
+          request.result.createObjectStore("upgradeMarker");
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => {};
+    });
+    const checkpointResult = await checkpoint;
+    const statusAfterUpgrade = service.getStatus();
+    let staleReadCode;
+    try { await service.readProgress(); }
+    catch (error) { staleReadCode = error.code; }
+
+    const stored = await new Promise((resolve, reject) => {
+      const transaction = upgrade.transaction("records", "readonly");
+      const request = transaction.objectStore("records").get("activeSession");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const version = upgrade.version;
+    upgrade.close();
+    service.close();
+
+    return {
+      checkpointResult,
+      statusAfterUpgrade,
+      staleReadCode,
+      storedScore: stored && stored.snapshot && stored.snapshot.score,
+      storedSequence: stored && stored.sequence,
+      version,
+      lifecycleEvents
+    };
+  });
+
+  expect(result.checkpointResult).toMatchObject({ status: "committed", sequence: 1 });
+  expect(result.version).toBe(2);
+  expect(result.statusAfterUpgrade).toBe("versionchange");
+  expect(result.staleReadCode).toBe("STORAGE_VERSION_CHANGED");
+  expect(result.storedScore).toBe(2048);
+  expect(result.storedSequence).toBe(1);
+  expect(result.lifecycleEvents).toHaveLength(1);
+  expect(result.lifecycleEvents[0]).toMatchObject({
+    type: "versionchange",
+    oldVersion: 1,
+    newVersion: 2,
+    action: "connection-closed"
+  });
+});

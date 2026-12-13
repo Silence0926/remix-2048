@@ -1,6 +1,6 @@
 # Phase 100G — IndexedDB Version-Change Edge-Case Acceptance
 
-**Status:** Test-only validation increment; implementation candidate remains isolated  
+**Status:** Test-only validation increment; all three required CI workflows passed  
 **Parent implementation:** Phase 100F, commit `17d01b625a817bf4d3277554bd3c1bfc366caa6e`  
 **Scope:** Browser acceptance tests for lifecycle cases not directly exercised by Phase 100F
 
@@ -30,10 +30,14 @@ This phase does not change production application behavior or authorize IndexedD
 
 ## 4. Validation status
 
-The three new cases are automated Playwright browser tests. They must pass the repository's Web Game Logic Tests, Browser Acceptance Tests, and Cross-browser Compatibility workflows before this increment can be considered validated.
+The three new cases are automated Playwright browser tests. All three required GitHub Actions workflows passed on commit `9680e7170d0c9fe424eb7b7ee675d1442bcc845a`:
 
-Passing these tests would not establish real-device reliability, prove crash recovery, or authorize a production storage cutover.
+- Web Game Logic Tests — run `47462998595`
+- Browser Acceptance Tests — run `47462998517`
+- Cross-browser Compatibility — run `47462998614`
+
+Passing these tests does not establish real-device reliability, prove crash recovery, or authorize a production storage cutover.
 
 ## 5. Next boundary
 
-If these tests pass, the next useful increment is a controlled in-flight transaction lifecycle test, followed by a broader IndexedDB multi-tab upgrade matrix. Any migration from LocalStorage v2/v3 remains a separate, explicitly reviewed project with backup, rollback, and data-integrity acceptance criteria.
+The next increment is Phase 100H: a controlled in-flight transaction lifecycle test, followed by a broader IndexedDB multi-tab upgrade matrix. Any migration from LocalStorage v2/v3 remains a separate, explicitly reviewed project with backup, rollback, and data-integrity acceptance criteria.

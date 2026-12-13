@@ -120,7 +120,7 @@ Implemented on the follow-up branch:
 - Exceptions thrown by the lifecycle consumer are contained and cannot prevent connection closure.
 - Added browser tests for a real v1→v2 upgrade, event payload, stale-operation rejection, and callback failure isolation.
 
-The implementation does not automatically reopen the database, migrate records, or change the requested database version. CI results are pending for this branch; do not treat the implementation as accepted until all required workflows pass.
+The implementation does not automatically reopen the database, migrate records, or change the requested database version. The implementation candidate's three required GitHub Actions workflows passed on commit `17d01b625a817bf4d3277554bd3c1bfc366caa6e`: Web Game Logic Tests (run `47462691805`), Browser Acceptance Tests (run `47462691740`), and Cross-browser Compatibility (run `47462691738`). This is automated CI evidence, not real-device acceptance.
 
 ## 7. Exit criteria
 
