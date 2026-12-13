@@ -1624,3 +1624,69 @@ test("a lower requested database version reports a typed version mismatch withou
   expect(result.deleteCalls).toBe(0);
   expect(result.state).toBe("failed");
 });
+
+
+test("versionchange closes the live connection and exposes a distinct lifecycle event", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const databaseName = "phase100f-versionchange-" + crypto.randomUUID();
+    const events = [];
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName,
+      onLifecycleEvent(event) { events.push(event); }
+    });
+    await service.open();
+
+    const upgraded = await new Promise((resolve, reject) => {
+      const request = indexedDB.open(databaseName, 2);
+      request.onupgradeneeded = () => {};
+      request.onsuccess = () => resolve({ version: request.result.version, db: request.result });
+      request.onerror = () => reject(request.error);
+    });
+
+    let operationCode;
+    try { await service.readProgress(); }
+    catch (error) { operationCode = error.code; }
+    const status = service.getStatus();
+    upgraded.db.close();
+    service.close();
+    return { events, status, operationCode, upgradedVersion: upgraded.version };
+  });
+
+  expect(result.upgradedVersion).toBe(2);
+  expect(result.status).toBe("versionchange");
+  expect(result.operationCode).toBe("STORAGE_VERSION_CHANGED");
+  expect(result.events).toHaveLength(1);
+  expect(result.events[0]).toMatchObject({
+    type: "versionchange",
+    oldVersion: 1,
+    newVersion: 2,
+    databaseName: expect.any(String),
+    action: "connection-closed"
+  });
+});
+
+test("versionchange lifecycle callback failure cannot prevent connection closure", async ({ page }) => {
+  await page.goto("/");
+  await page.addScriptTag({ url: "/progress-storage.js" });
+  const result = await page.evaluate(async () => {
+    const databaseName = "phase100f-callback-error-" + crypto.randomUUID();
+    const service = window.Remix2048ProgressStorage.createProgressStorage({
+      databaseName,
+      onLifecycleEvent() { throw new Error("consumer callback failure"); }
+    });
+    await service.open();
+    const upgraded = await new Promise((resolve, reject) => {
+      const request = indexedDB.open(databaseName, 2);
+      request.onupgradeneeded = () => {};
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const status = service.getStatus();
+    upgraded.close();
+    service.close();
+    return status;
+  });
+  expect(result).toBe("versionchange");
+});
