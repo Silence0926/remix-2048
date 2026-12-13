@@ -236,3 +236,10 @@ This is a source/configuration audit, not a production compliance approval.
 - Legacy single-theme game: https://silence0926.github.io/remix-2048/legacy/
 - Google Play: no AAB submitted; no Play Console submission made.
 - Candy World user art-direction sign-off: pending.
+
+
+### Post-merge confirmation
+The push workflows on merged application commit `467339d3a057ee0a9f7c8b7fc8c0263bdc75f3ad` have now all completed successfully:
+- Browser Acceptance Tests #765 — success.
+- Web Game Logic Tests #1228 — success.
+- Cross-browser Compatibility #594 — success.
