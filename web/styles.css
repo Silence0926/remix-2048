@@ -2597,3 +2597,200 @@ html[data-theme="candy"] .candy-companion[data-stage="5"] .form-prism { opacity:
 @media(prefers-reduced-motion:reduce) {
   html[data-theme="candy"] .mascot-form-evolution > g { transition:none!important; }
 }
+
+
+/* Candy World v11 — stronger value-tier identity and a restrained living atmosphere.
+   Presentation-only: board values, game state, input and persistence are untouched. */
+html[data-theme="candy"] .cell[data-value="128"] {
+  border-radius: 30% 18% 30% 18%;
+  border: 2px solid rgba(255,246,255,.92);
+  background-color: #b98ce8;
+  background-image:
+    radial-gradient(ellipse at 28% 18%,rgba(255,255,255,.92) 0 5%,transparent 6%),
+    repeating-conic-gradient(from 12deg at 50% 50%,rgba(255,255,255,.23) 0 9deg,rgba(92,48,142,.08) 9deg 18deg),
+    linear-gradient(145deg,#f1c8ff 0%,#c18be9 48%,#8052b8 100%);
+  box-shadow: inset 0 3px 0 rgba(255,255,255,.8),inset 0 -6px 0 rgba(75,37,115,.2),0 6px 12px rgba(91,54,130,.22);
+  text-shadow: 0 1px 0 rgba(255,255,255,.7);
+}
+html[data-theme="candy"] .cell[data-value="256"] {
+  border-radius: 15% 28% 15% 28%;
+  border: 2px solid rgba(255,249,235,.9);
+  background-color: #e4a5b9;
+  background-image:
+    repeating-linear-gradient(135deg,rgba(255,255,255,.24) 0 3px,transparent 3px 9px),
+    radial-gradient(ellipse at 25% 18%,rgba(255,255,255,.82),transparent 34%),
+    linear-gradient(145deg,#ffd5bd 0%,#e99bb5 48%,#a94d83 100%);
+  box-shadow: inset 0 3px 0 rgba(255,255,255,.76),inset 0 -6px 0 rgba(105,42,83,.2),0 7px 13px rgba(139,62,105,.22);
+  text-shadow: 0 1px 0 rgba(255,255,255,.7);
+}
+html[data-theme="candy"] .cell[data-value="512"] {
+  border-radius: 50% 18% 50% 18%;
+  border: 2px solid rgba(239,245,255,.96);
+  background-color: #657dc7;
+  background-image:
+    radial-gradient(circle at 28% 22%,rgba(255,255,255,.95) 0 4%,transparent 5%),
+    repeating-conic-gradient(from 0deg,rgba(255,255,255,.3) 0 7deg,rgba(26,43,105,.08) 7deg 14deg),
+    linear-gradient(145deg,#b9d7ff 0%,#718cdb 46%,#344d9a 100%);
+  box-shadow: inset 0 3px 0 rgba(255,255,255,.8),inset 0 -7px 0 rgba(22,34,83,.25),0 8px 15px rgba(37,55,117,.28);
+  text-shadow: 0 1px 2px rgba(24,35,85,.35);
+}
+html[data-theme="candy"] .cell[data-value="1024"] {
+  border-radius: 16% 16% 30% 30%;
+  border: 2px solid rgba(255,248,211,.98);
+  background-color: #d89b38;
+  background-image:
+    radial-gradient(ellipse at 50% 8%,rgba(255,255,255,.95),transparent 30%),
+    repeating-conic-gradient(from 22deg,rgba(255,255,255,.3) 0 8deg,rgba(111,67,18,.08) 8deg 16deg),
+    linear-gradient(145deg,#fff1a8 0%,#e9b64f 45%,#a86626 100%);
+  box-shadow: inset 0 3px 0 rgba(255,255,255,.9),inset 0 -7px 0 rgba(106,60,12,.24),0 8px 17px rgba(154,96,27,.32),0 0 0 1px rgba(255,224,133,.5);
+  color: #68401e;
+  text-shadow: 0 1px 0 rgba(255,255,255,.65);
+}
+html[data-theme="candy"] .cell[data-value="2048"] {
+  border-radius: 24% 24% 34% 34%;
+  border: 3px solid rgba(255,255,245,.98);
+  background-color: #e7a85d;
+  background-image:
+    radial-gradient(ellipse at 50% 12%,rgba(255,255,255,.98) 0 4%,transparent 5%),
+    repeating-conic-gradient(from -8deg at 50% 50%,rgba(255,255,255,.42) 0 7deg,rgba(104,58,143,.12) 7deg 14deg),
+    linear-gradient(135deg,#fff4b8 0%,#ffca83 26%,#ed8eb0 54%,#9b83d8 78%,#70c8d4 100%);
+  box-shadow: inset 0 4px 0 rgba(255,255,255,.95),inset 0 -8px 0 rgba(87,51,119,.2),0 0 0 2px rgba(255,222,151,.55),0 9px 18px rgba(137,75,133,.28),0 0 30px rgba(255,194,111,.62);
+  color: #573b61;
+  text-shadow: 0 1px 0 rgba(255,255,255,.82);
+}
+
+/* Slow drifting sugar-clouds and floating candy accents add motion without JS or input cost. */
+html[data-theme="candy"] .theme-scene::before,
+html[data-theme="candy"] .theme-scene::after {
+  content: "";
+  position: absolute;
+  display: block;
+  width: clamp(150px,24vw,290px);
+  height: clamp(70px,11vw,126px);
+  border-radius: 999px;
+  opacity: .23;
+  filter: blur(1px);
+  background:
+    radial-gradient(ellipse at 22% 65%,rgba(255,255,255,.95) 0 22%,transparent 23%),
+    radial-gradient(ellipse at 43% 42%,rgba(255,255,255,.95) 0 31%,transparent 32%),
+    radial-gradient(ellipse at 67% 60%,rgba(255,255,255,.95) 0 25%,transparent 26%);
+  animation: candy-cloud-drift 34s ease-in-out infinite alternate;
+}
+html[data-theme="candy"] .theme-scene::before { top: 17%; left: -7%; }
+html[data-theme="candy"] .theme-scene::after { right: -8%; bottom: 18%; animation-delay: -17s; transform: scale(.82); }
+html[data-theme="candy"] .scene-accent { animation: candy-float 8s ease-in-out infinite; }
+html[data-theme="candy"] .scene-accent-two { animation-delay: -4s; }
+html[data-theme="candy"] .scene-orb-one { animation: candy-orbit-drift 19s ease-in-out infinite alternate; }
+html[data-theme="candy"] .scene-orb-two { animation: candy-orbit-drift 23s ease-in-out infinite alternate-reverse; }
+html[data-theme="candy"][data-candy-stage="3"] .theme-scene::before,
+html[data-theme="candy"][data-candy-stage="3"] .theme-scene::after { opacity: .3; }
+html[data-theme="candy"][data-candy-stage="4"] .theme-scene::before,
+html[data-theme="candy"][data-candy-stage="4"] .theme-scene::after,
+html[data-theme="candy"][data-candy-stage="5"] .theme-scene::before,
+html[data-theme="candy"][data-candy-stage="5"] .theme-scene::after { opacity: .38; }
+html[data-theme="candy"][data-candy-stage="5"] .scene-accent { filter: drop-shadow(0 0 8px rgba(255,210,130,.75)); }
+@keyframes candy-cloud-drift {
+  from { translate: -3vw 0; }
+  to { translate: 7vw 10px; }
+}
+@keyframes candy-float {
+  0%,100% { translate: 0 0; }
+  50% { translate: 0 -15px; }
+}
+@keyframes candy-orbit-drift {
+  from { translate: 0 -5px; rotate: -5deg; }
+  to { translate: 0 12px; rotate: 7deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="candy"] .theme-scene::before,
+  html[data-theme="candy"] .theme-scene::after,
+  html[data-theme="candy"] .scene-accent,
+  html[data-theme="candy"] .scene-orb-one,
+  html[data-theme="candy"] .scene-orb-two {
+    animation: none !important;
+    translate: none !important;
+    rotate: none !important;
+  }
+}
+
+
+/* v12 Candy World art pass 01: distinct confection silhouettes and tactile materials. */
+html[data-theme="candy"] .candy-board-layout,
+html[data-theme="candy"] .candy-board-layout > *,
+html[data-theme="candy"] .board-stage,
+html[data-theme="candy"] .board { min-width:0; }
+html[data-theme="candy"] .candy-board-layout { grid-template-columns:minmax(0,1fr) minmax(150px,190px); }
+html[data-theme="candy"] .board {
+  width:100%; box-sizing:border-box; grid-template-columns:repeat(var(--board-columns,4),minmax(0,1fr));
+  border:5px solid #ffe9c4; border-radius:27px;
+  background:linear-gradient(145deg,rgba(255,240,210,.2),rgba(38,12,31,.3)),linear-gradient(155deg,#8b4b66 0%,#67324e 52%,#4d263f 100%);
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.9),inset 0 -11px 20px rgba(39,13,31,.42),0 4px 0 #d29a8d,0 9px 0 #87465e,0 15px 0 #592d47,0 25px 42px rgba(65,26,47,.32);
+}
+html[data-theme="candy"] .cell[data-value] {
+  min-width:0; max-width:100%; box-sizing:border-box; overflow:hidden; position:relative;
+  border:1px solid rgba(255,255,255,.82); color:#543047;
+  text-shadow:0 1px 0 rgba(255,255,255,.68),0 2px 2px rgba(76,37,58,.12);
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.92),inset 0 -5px 0 rgba(89,42,70,.16),0 4px 0 rgba(91,43,68,.22),0 8px 13px rgba(63,24,47,.18);
+  background-image:radial-gradient(ellipse at 28% 13%,rgba(255,255,255,.86) 0 5%,rgba(255,255,255,.22) 18%,transparent 43%),linear-gradient(145deg,rgba(255,255,255,.2),transparent 48%,rgba(75,35,61,.12));
+  transition:border-radius .24s ease,box-shadow .24s ease,filter .24s ease;
+}
+html[data-theme="candy"] .cell[data-value="2"],
+html[data-theme="candy"] .cell[data-value="4"] {
+  border-radius:42% 42% 38% 38% / 34% 34% 42% 42%;
+  background-color:#ffd9b7;
+  background-image:radial-gradient(ellipse at 28% 13%,rgba(255,255,255,.92) 0 6%,rgba(255,255,255,.24) 19%,transparent 44%),linear-gradient(150deg,#fff9e8 0%,#ffd9b7 54%,#efa0a7 100%);
+  box-shadow:inset 0 3px 0 #fff,inset 0 -5px 0 rgba(190,104,119,.22),0 4px 0 #d58b91,0 8px 12px rgba(85,39,60,.17);
+}
+html[data-theme="candy"] .cell[data-value="4"] { background-image:radial-gradient(ellipse at 28% 13%,rgba(255,255,255,.92) 0 6%,transparent 22%),linear-gradient(150deg,#fff5d8 0%,#ffc98e 52%,#e98b8d 100%); }
+html[data-theme="candy"] .cell[data-value="8"],
+html[data-theme="candy"] .cell[data-value="16"] {
+  border-radius:24% 34% 24% 34% / 38% 24% 38% 24%;
+  background-color:#ffb36f;
+  background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.26) 0 4px,transparent 4px 10px),linear-gradient(145deg,#fff0c9 0%,#ffb36f 50%,#d96779 100%);
+  box-shadow:inset 0 3px 0 #fff7e4,inset 0 -5px 0 rgba(135,53,70,.24),0 4px 0 #bd6575,0 8px 13px rgba(85,39,60,.18);
+}
+html[data-theme="candy"] .cell[data-value="16"] { background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.3) 0 3px,transparent 3px 8px),linear-gradient(145deg,#fff0c9 0%,#ff9b7e 50%,#c94d77 100%); }
+html[data-theme="candy"] .cell[data-value="32"],
+html[data-theme="candy"] .cell[data-value="64"] {
+  border-radius:30% 22% 34% 22% / 24% 34% 22% 34%;
+  background-color:#8fe0c9;
+  background-image:radial-gradient(circle at 30% 24%,rgba(255,255,255,.92) 0 5%,transparent 6%),linear-gradient(145deg,#f4fff0 0%,#8fe0c9 43%,#458e9d 100%);
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.95),inset 0 -6px 0 rgba(30,91,102,.28),0 4px 0 #397d8b,0 9px 14px rgba(36,86,93,.22);
+}
+html[data-theme="candy"] .cell[data-value="64"] { background-image:radial-gradient(circle at 30% 24%,rgba(255,255,255,.92) 0 5%,transparent 6%),linear-gradient(145deg,#f5f6ff 0%,#82b9ee 44%,#5863b1 100%); }
+html[data-theme="candy"] .cell[data-value="128"],
+html[data-theme="candy"] .cell[data-value="256"] {
+  border-radius:26% 26% 18% 18%;
+  background-color:#d7a8f3;
+  background-image:linear-gradient(30deg,transparent 42%,rgba(255,255,255,.34) 43% 46%,transparent 47%),linear-gradient(150deg,#fff2ff 0%,#d7a8f3 48%,#8058b6 100%);
+  box-shadow:inset 0 3px 0 #fff,inset 0 -7px 0 rgba(69,39,109,.3),0 4px 0 #8058b6,0 10px 15px rgba(68,43,104,.25);
+}
+html[data-theme="candy"] .cell[data-value="256"] { border-radius:18% 30% 18% 30%;background-image:linear-gradient(30deg,transparent 42%,rgba(255,255,255,.4) 43% 46%,transparent 47%),linear-gradient(150deg,#fff0f7 0%,#c9a1f5 46%,#674aab 100%); }
+html[data-theme="candy"] .cell[data-value="512"],
+html[data-theme="candy"] .cell[data-value="1024"] {
+  border-radius:18%;
+  background-color:#f6c76d;
+  background-image:linear-gradient(45deg,transparent 45%,rgba(255,255,255,.42) 46% 49%,transparent 50%),linear-gradient(135deg,#fff9d7 0%,#f6c76d 38%,#d77b56 72%,#8f4c78 100%);
+  box-shadow:inset 0 3px 0 #fff,inset 0 -7px 0 rgba(106,56,66,.32),0 4px 0 #a75e68,0 10px 18px rgba(95,48,66,.28);
+}
+html[data-theme="candy"] .cell[data-value="1024"] { border-radius:12% 28% 12% 28%;background-image:linear-gradient(45deg,transparent 43%,rgba(255,255,255,.48) 44% 48%,transparent 49%),linear-gradient(135deg,#fff8c9 0%,#f3bd56 34%,#ce765b 68%,#684b91 100%); }
+html[data-theme="candy"] .cell[data-value="2048"] {
+  border:2px solid #fff4c5; border-radius:22% 22% 12% 12%; color:#59334e;
+  background-color:#e7b4d8;
+  background-image:linear-gradient(135deg,transparent 34%,rgba(255,255,255,.7) 35% 38%,transparent 39%),linear-gradient(45deg,transparent 48%,rgba(255,255,255,.52) 49% 52%,transparent 53%),conic-gradient(from 25deg at 50% 48%,#fff2a8,#f5a8c9,#a7d9ee,#b7a3f2,#fff0a8,#fff2a8);
+  box-shadow:inset 0 4px 0 #fff,inset 0 -8px 0 rgba(91,49,83,.25),0 0 0 2px rgba(255,255,255,.55),0 5px 0 #bd8a9b,0 12px 24px rgba(181,112,159,.38),0 0 28px rgba(255,220,145,.48);
+}
+html[data-theme="candy"] .cell[data-value="128"],
+html[data-theme="candy"] .cell[data-value="256"],
+html[data-theme="candy"] .cell[data-value="512"],
+html[data-theme="candy"] .cell[data-value="1024"],
+html[data-theme="candy"] .cell[data-value="2048"] { font-size:clamp(1.05rem,3vw,1.7rem); }
+@media (max-width:700px) {
+  html[data-theme="candy"] .candy-board-layout { grid-template-columns:minmax(0,1fr); }
+  html[data-theme="candy"] .candy-board-layout .candy-companion { max-width:100%; }
+  html[data-theme="candy"] .candy-board-layout .board-stage,
+  html[data-theme="candy"] .board { width:100%;min-width:0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-theme="candy"] .cell[data-value] { transition:none!important; }
+}

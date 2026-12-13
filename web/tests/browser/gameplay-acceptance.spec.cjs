@@ -209,6 +209,46 @@ test("board size selection rebuilds the grid with the selected dimensions", asyn
   expect(sixColumnTracks).toBe(6);
 });
 
+test("6x6 board keeps long-value tiles inside its grid on desktop and mobile", async ({ page }) => {
+  await page.getByLabel("Grid size").selectOption("6");
+  const board = page.locator("#board");
+  await expect(board.locator(".cell")).toHaveCount(36);
+  const lastCell = board.locator(".cell").last();
+  await lastCell.evaluate((cell) => {
+    cell.dataset.value = "16384";
+    cell.textContent = "16384";
+  });
+
+  const desktop = await page.evaluate(() => {
+    const boardRect = document.querySelector("#board").getBoundingClientRect();
+    const cellRect = document.querySelector("#board .cell:last-child").getBoundingClientRect();
+    return {
+      viewport: document.documentElement.clientWidth,
+      page: document.documentElement.scrollWidth,
+      boardRight: boardRect.right,
+      cellRight: cellRect.right,
+      columns: getComputedStyle(document.querySelector("#board")).gridTemplateColumns.trim().split(" ").length
+    };
+  });
+  expect(desktop.columns).toBe(6);
+  expect(desktop.cellRight).toBeLessThanOrEqual(desktop.boardRight + 0.5);
+  expect(desktop.page).toBeLessThanOrEqual(desktop.viewport);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  const mobile = await page.evaluate(() => {
+    const boardRect = document.querySelector("#board").getBoundingClientRect();
+    const cellRect = document.querySelector("#board .cell:last-child").getBoundingClientRect();
+    return {
+      viewport: document.documentElement.clientWidth,
+      page: document.documentElement.scrollWidth,
+      boardRight: boardRect.right,
+      cellRight: cellRect.right
+    };
+  });
+  expect(mobile.cellRight).toBeLessThanOrEqual(mobile.boardRight + 0.5);
+  expect(mobile.page).toBeLessThanOrEqual(mobile.viewport);
+});
+
 test("pause overlay appears and the round resumes", async ({ page }) => {
   await page.locator("#pauseBtn").click();
   await expect(page.locator("#pauseMask")).toBeVisible();
