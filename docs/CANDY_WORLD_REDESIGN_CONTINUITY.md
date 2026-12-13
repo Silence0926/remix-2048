@@ -186,7 +186,7 @@ All three required workflows passed on PR #36 head `acffea831aa09cf5dfda715cb075
 - PR #37 added mobile `width/min-width/max-width` constraints to the action row, grid groups and buttons, plus a dedicated 390px Playwright regression assertion.
 - PR #37 merged as `467339d3a057ee0a9f7c8b7fc8c0263bdc75f3ad`.
 - PR CI on the exact PR head passed: Browser Acceptance #764, Web Game Logic #1227, Cross-browser #593.
-- The merged branch triggered fresh push CI (#765, #1228, #594); the logic test passed, while browser and cross-browser jobs were still running at the time of this note.
+- Post-merge push CI on application commit `467339d3a057ee0a9f7c8b7fc8c0263bdc75f3ad` completed successfully: Browser Acceptance #765, Web Game Logic #1228, and Cross-browser Compatibility #594 all passed.
 - The root was redeployed with the fix (Pages run #15 succeeded). A live mobile scrape returned HTTP 200 and the toolbar controls remained present. A second interactive live measurement could not be completed because the Firecrawl browser concurrency limit was reached; the 390px regression is therefore backed by the passing Playwright test, not a claimed post-deploy manual width measurement.
 
 ### Figma status
