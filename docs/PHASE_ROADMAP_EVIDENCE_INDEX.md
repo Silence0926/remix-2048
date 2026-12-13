@@ -194,3 +194,13 @@ Items 1–4 are downstream web-publication/Android release gates. They do not ju
 - No merge to `main`, public deployment, production data migration, or release without explicit user approval.
 - Preserve the legacy single-theme version while validating the multi-theme Remix version.
 - Update this evidence index as new phase records are recovered or new acceptance evidence is produced.
+
+
+## 2026-12-13 — phase 99 / 100J research line disposition
+
+The stacked Phase 100A–100J increments were merged sequentially into their isolated parent branch chain, ending with the Phase 100J blocked-upgrade test. Their merge commits are recorded in GitHub PR history (#3–#14). This did **not** merge the IndexedDB prototype into the Remix application or change production persistence.
+
+- Phase 99 root branch: `phase99/indexeddb-prototype`.
+- The root integration PR #2 was closed because its old base diverged from the updated Remix candidate; the research branch and its descendants remain available.
+- Current production save behavior remains LocalStorage; no IndexedDB schema cutover or user-data migration is claimed.
+- Treat the Phase 99–100J chain as an isolated validated research track, not a release blocker that requires blind integration.
