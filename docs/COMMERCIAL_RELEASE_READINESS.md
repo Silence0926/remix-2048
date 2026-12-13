@@ -185,3 +185,6 @@ The WEB-01 public web deployment gate is now **deployed**, with evidence:
 - A mobile-mode live scrape after redeployment returned HTTP 200 and retained the board and both tool controls. A post-deploy interactive DOM measurement was not completed due to the browser automation concurrency limit; do not claim a manual physical-device pass.
 
 Commercial / Google Play readiness remains **NOT READY**. The remaining gates include physical Android device validation, privacy and data inventory, durable backend/backup decisions, signed AAB generation, Play Console account and listing setup, testing-track requirements, policy declarations, and a separate user acceptance of the final Candy World art direction.
+
+
+Post-merge confirmation: on application commit `467339d3a057ee0a9f7c8b7fc8c0263bdc75f3ad`, Browser Acceptance #765, Web Game Logic #1228 and Cross-browser Compatibility #594 all passed. The 390px toolbar regression assertion is therefore green on both the PR head and merged candidate.
