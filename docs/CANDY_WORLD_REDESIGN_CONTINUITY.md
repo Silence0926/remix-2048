@@ -101,11 +101,11 @@ Initial findings:
 
 ## Current status
 
-Status: **v12 first implementation pass merged into the Candy preview branch; visual acceptance and live v12 preview verification remain pending.**
+Status: **v12 merged into the Candy preview branch and promoted into the Remix candidate; the new candidate is live at the public root. Visual/art-direction acceptance remains pending.**
 Figma: the art-direction file and Tile Lab & Motion page exist, but current Figma seat is View-only; further editable design work is blocked by permissions.
-Game implementation: v12 changes are present on `preview/theme-candy-visual`; they are not yet promoted to `redesign/visual-foundation` or production.
+Game implementation: v12 is present in `preview/theme-candy-visual` and was integrated into `redesign/visual-foundation` through PR #22. The Remix candidate is now deployed at the public root; legacy is preserved under `/legacy/`.
 User visual acceptance: pending; automated CI is not visual sign-off.
-Production release: not performed.
+Production release: Google Play release not performed. The web beta is publicly deployed.
 
 
 ## Implementation log — 2026-12-10, v12 art pass 01
@@ -165,3 +165,33 @@ All three required workflows passed on PR #36 head `acffea831aa09cf5dfda715cb075
 - PR #23 and #30 remain open but are divergent/conflicted historical Candy implementations. They are not to be merged blindly; inspect their unique assets/behavior before deciding whether to archive them.
 - The public Candy preview deployment has not yet been run for the v12 head. No v12 live-preview or user-visual-acceptance claim is made.
 - The production/default branch `main` remains untouched by these Candy staging merges.
+
+
+## 2026-12-13 — default web deployment and mobile toolbar correction
+
+### Candidate integration
+- PR #22 merged v12 into `redesign/visual-foundation`; integration commit `9dd2585e...`.
+- QA coverage PRs #15, #17 and #18 were merged into the Remix candidate branch.
+- The candidate source branch is `redesign/visual-foundation`; current code head after mobile correction is `467339d3a057ee0a9f7c8b7fc8c0263bdc75f3ad`.
+
+### Public web deployment
+- Deployment run #13 first promoted Remix to the root and preserved legacy under `/legacy/`.
+- Deployment run #15 redeployed after the mobile toolbar fix: `https://github.com/Silence0926/remix-2048/actions/runs/49060222734`, success.
+- Public root: `https://silence0926.github.io/remix-2048/`.
+- Legacy: `https://silence0926.github.io/remix-2048/legacy/`.
+- Compatibility route `/remix-preview/` resolves to the Remix root.
+
+### Mobile toolbar defect
+- Live browser acceptance found the Hammer/Freeze power-tools group expanding to 492px at 390px viewport width.
+- PR #37 added mobile `width/min-width/max-width` constraints to the action row, grid groups and buttons, plus a dedicated 390px Playwright regression assertion.
+- PR #37 merged as `467339d3a057ee0a9f7c8b7fc8c0263bdc75f3ad`.
+- PR CI on the exact PR head passed: Browser Acceptance #764, Web Game Logic #1227, Cross-browser #593.
+- The merged branch triggered fresh push CI (#765, #1228, #594); the logic test passed, while browser and cross-browser jobs were still running at the time of this note.
+- The root was redeployed with the fix (Pages run #15 succeeded). A live mobile scrape returned HTTP 200 and the toolbar controls remained present. A second interactive live measurement could not be completed because the Firecrawl browser concurrency limit was reached; the 390px regression is therefore backed by the passing Playwright test, not a claimed post-deploy manual width measurement.
+
+### Figma status
+- The Figma file `Call of Silence` exists, but the current authenticated seat is View-only on Starter and the Figma MCP call limit has been reached. No additional editable Figma nodes or visual acceptance screenshots are claimed. Continue source implementation and keep the Figma design pending until editing access is available.
+
+### Release boundary
+- The new multi-theme web app is now the public default. This is not Google Play submission or final commercial release.
+- User visual acceptance of the complete Candy World art direction remains pending.
