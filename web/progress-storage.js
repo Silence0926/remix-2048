@@ -287,7 +287,12 @@
         request.onerror = () => {
           clearBlockedTimer();
           setState("failed");
-          reject(fail(blocked ? "STORAGE_BLOCKED" : "STORAGE_UNAVAILABLE", "open", request.error || undefined));
+          const cause = request.error || undefined;
+          if (cause && cause.name === "VersionError") {
+            reject(fail("STORAGE_VERSION_MISMATCH", "open", cause));
+            return;
+          }
+          reject(fail(blocked ? "STORAGE_BLOCKED" : "STORAGE_UNAVAILABLE", "open", cause));
         };
         request.onsuccess = () => {
           clearBlockedTimer();
